@@ -411,8 +411,8 @@ textarea, input { width: 100%; max-width: 360px; font: inherit; font-size: 16px;
 #v-settings.page .setlist, #v-settings:not(.page) .setpage { display: none; }
 .sheet:empty { display: none !important; }
 .toast { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
-  background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s;
-  pointer-events: none; white-space: nowrap; }
+  background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 18px; font-size: 14px; opacity: 0; transition: opacity .2s;
+  pointer-events: none; width: max-content; max-width: min(92vw, 520px); text-align: center; }
 .toast.on { opacity: .92; }
 .utoast { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 19; display: none; align-items: center; gap: 10px;
   background: var(--ink); color: var(--bg); padding: 10px 12px 10px 14px; border-radius: 14px; font-size: 13px; box-shadow: var(--shadow); }
