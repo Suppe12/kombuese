@@ -23,6 +23,8 @@ More: [recipes](docs/screenshots/desktop-recipes.webp), [a recipe](docs/screensh
 [shopping list](docs/screenshots/phone-shopping.webp), [pantry](docs/screenshots/phone-pantry.webp),
 [settings](docs/screenshots/desktop-settings.webp) – all with the demo data below.
 
+Short videos about Kombüse: [TikTok](https://www.tiktok.com/@kombuesegit) · [Instagram](https://www.instagram.com/kombuesegit/)
+
 ## Try it
 
 Start an empty installation with a demo household – 22 recipes, swipe cards, a week plan with a meal prep day,
@@ -75,6 +77,11 @@ installation. Then set the household language under ⚙️ Settings → Househol
 - [Backup and moving](docs/backup.md)
 - [HTTP API](docs/api.md) – and in every installation the interactive API docs (Swagger UI) at `/api/docs`, the
   OpenAPI 3.1 description at `/api/openapi.json`
+
+## Follow the project
+
+New features and how they work, in about a minute each:
+[TikTok @kombuesegit](https://www.tiktok.com/@kombuesegit) · [Instagram @kombuesegit](https://www.instagram.com/kombuesegit/)
 
 ## Credits
 
