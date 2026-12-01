@@ -23,7 +23,7 @@ More: [recipes](docs/screenshots/desktop-recipes.webp), [a recipe](docs/screensh
 [shopping list](docs/screenshots/phone-shopping.webp), [pantry](docs/screenshots/phone-pantry.webp),
 [settings](docs/screenshots/desktop-settings.webp) – all with the demo data below.
 
-Short videos about Kombüse: [TikTok](https://www.tiktok.com/@kombuesegit) · [Instagram](https://www.instagram.com/kombuesegit/)
+Website: [suppe12.github.io/kombuese](https://suppe12.github.io/kombuese/) · Short videos: [TikTok](https://www.tiktok.com/@kombuesegit) · [Instagram](https://www.instagram.com/kombuesegit/)
 
 ## Try it
 

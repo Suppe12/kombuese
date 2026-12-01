@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kombüse – the self-hosted kitchen app</title>
+<meta name="description" content="Swipe dishes, plan the week, meal prep step by step, a shopping list that knows your cupboard. Free, open source, runs on your own server.">
+<meta property="og:title" content="Kombüse – the self-hosted kitchen app">
+<meta property="og:description" content="Swipe dishes, plan the week, meal prep step by step. Free, open source, on your own server.">
+<meta property="og:image" content="https://suppe12.github.io/kombuese/screenshots/desktop-week.webp">
+<meta name="theme-color" content="#1c1714">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg: #1c1714; --card: #2a231e; --line: #3d342d; --text: #fbf4ec; --muted: #c9b8a6; --acc: #ef6c45; --gold: #e0a422; --green: #2f8f5b; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow-x: hidden; }
+  a { color: var(--acc); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(140px); opacity: .45; pointer-events: none; z-index: 0; }
+  .wrap { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; gap: 12px; padding: 22px 0; }
+  header.top img { width: 40px; height: 40px; border-radius: 10px; }
+  header.top b { font-size: 22px; font-weight: 900; letter-spacing: -.5px; }
+  header.top b span, h1 span.u { color: var(--acc); }
+  header.top nav { margin-left: auto; display: flex; gap: 18px; font-weight: 600; font-size: 16px; }
+  header.top nav a { color: var(--muted); text-decoration: none; }
+  header.top nav a:hover { color: var(--text); }
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; padding: 40px 0 70px; }
+  h1 { font-size: clamp(42px, 5vw, 68px); line-height: 1; letter-spacing: -2.5px; margin: 0 0 18px; font-weight: 900; }
+  h1 .acc { color: var(--acc); }
+  .ipa { color: var(--gold); font-weight: 600; font-size: 17px; margin-bottom: 18px; }
+  .lead { font-size: 21px; color: var(--muted); max-width: 560px; margin: 0 0 30px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 14px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 15px 26px; border-radius: 999px; font-weight: 800; font-size: 17px; text-decoration: none; }
+  .btn.main { background: var(--acc); color: #fff; box-shadow: 0 14px 40px rgba(239,108,69,.35); }
+  .btn.ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  .badges { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; font-size: 15px; color: var(--muted); }
+  .badges span { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); }
+  .phones { position: relative; height: 620px; }
+  .phone { position: absolute; width: 270px; padding: 11px; border-radius: 44px; background: #0d0b0a; box-shadow: 0 0 0 2px var(--line), 0 40px 90px rgba(0,0,0,.6); }
+  .phone img { display: block; width: 100%; border-radius: 34px; }
+  .phone.a { left: 4%; top: 40px; transform: rotate(-7deg); }
+  .phone.b { right: 2%; top: 0; transform: rotate(5deg); box-shadow: 0 0 0 2px var(--line), 0 40px 90px rgba(0,0,0,.6), 0 0 140px rgba(239,108,69,.3); }
+  section { padding: 70px 0; }
+  h2 { font-size: clamp(32px, 4.4vw, 52px); letter-spacing: -1.5px; line-height: 1.05; margin: 0 0 14px; font-weight: 900; }
+  .sub { color: var(--muted); font-size: 20px; max-width: 680px; margin: 0 0 40px; }
+  .story { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .story div { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 26px; }
+  .story b { display: block; font-size: 22px; margin-bottom: 6px; }
+  .story .x { color: #e5483b; font-size: 30px; font-weight: 900; }
+  .feat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .feat div { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 26px; }
+  .feat .e { font-size: 34px; }
+  .feat b { display: block; font-size: 21px; margin: 8px 0 6px; }
+  .feat p { margin: 0; color: var(--muted); font-size: 16.5px; }
+  .shot { margin-top: 40px; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 100px rgba(0,0,0,.5); }
+  .shot img { display: block; width: 100%; }
+  .values { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; text-align: center; }
+  .values div { padding: 30px 20px; border-radius: 24px; background: linear-gradient(160deg, rgba(239,108,69,.16), rgba(123,75,214,.12)); border: 1px solid var(--line); }
+  .values b { display: block; font-size: 26px; margin: 8px 0 4px; }
+  .values .check { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--green); font-weight: 900; font-size: 28px; }
+  .values p { margin: 0; color: var(--muted); font-size: 16.5px; }
+  pre { background: #120f0d; border: 1px solid var(--line); border-radius: 18px; padding: 22px; overflow-x: auto; font-size: 15.5px; line-height: 1.6; color: #f1e6d8; }
+  pre .c { color: #8f7f70; }
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: start; }
+  .follow { text-align: center; }
+  .follow .btns { justify-content: center; }
+  footer { border-top: 1px solid var(--line); padding: 30px 0 50px; color: var(--muted); font-size: 15px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+  footer a { color: var(--muted); }
+  @media (max-width: 860px) {
+    .hero, .steps { grid-template-columns: 1fr; }
+    .phones { height: 470px; margin-top: 10px; }
+    .phone { width: 205px; border-radius: 34px; padding: 8px; }
+    .phone img { border-radius: 27px; }
+    .story, .feat, .values { grid-template-columns: 1fr; }
+    header.top nav a.hide { display: none; }
+    section { padding: 50px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="blob" style="width:900px;height:900px;background:#ef6c45;left:-380px;top:-320px"></div>
+<div class="blob" style="width:800px;height:800px;background:#7b4bd6;right:-360px;top:420px"></div>
+
+<div class="wrap">
+  <header class="top">
+    <img src="icon.svg" alt="">
+    <b>Komb<span>ü</span>se</b>
+    <nav><a class="hide" href="#features">Features</a><a class="hide" href="#install">Install</a><a href="https://github.com/Suppe12/kombuese">GitHub</a></nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>The kitchen app<br>that <span class="acc">plans with you.</span></h1>
+      <div class="ipa">Kombüse [kɔmˈbyːzə] · German for a ship's galley</div>
+      <p class="lead">Swipe dishes like dating profiles, plan the week, meal prep step by step and get a shopping list that knows your cupboard. Free, open source, on your own server.</p>
+      <div class="btns">
+        <a class="btn main" href="#install">Install it →</a>
+        <a class="btn ghost" href="https://github.com/Suppe12/kombuese">★ View on GitHub</a>
+      </div>
+      <div class="badges"><span>No subscription</span><span>Self-hosted</span><span>AGPL-3.0</span><span>English &amp; German</span></div>
+    </div>
+    <div class="phones">
+      <div class="phone a"><img src="screenshots/phone-discover.webp" alt="Swipe dishes"></div>
+      <div class="phone b"><img src="screenshots/phone-mealprep.webp" alt="Meal prep mode"></div>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>Why I built it</h2>
+    <p class="sub">Every meal app I tried wanted a subscription. And none of them helped on the one day it gets hard: meal prep.</p>
+    <div class="story">
+      <div><span class="x">✕</span><b>$60 a year</b>just to unlock recipes and meal plans.</div>
+      <div><span class="x">✕</span><b>3 recipes, 3 tabs</b>and no idea which step comes first.</div>
+      <div><span class="x">✕</span><b>“You pick.”</b>40 minutes of scrolling, then pasta again.</div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything from <span style="color:var(--acc)">“what do we eat?”</span><br>to the full fridge</h2>
+    <p class="sub">One app for the whole household, on your phone and your computer.</p>
+    <div class="feat">
+      <div><span class="e">💞</span><b>Swipe &amp; match</b><p>Right = yum, up = this week. A dish is saved when everyone at home likes it. Say why on “no” – the AI learns.</p></div>
+      <div><span class="e">📅</span><b>Week plan</b><p>The AI proposes a week with leftovers and freezer meals, for your number of people. You accept or swap single dishes.</p></div>
+      <div><span class="e">🔪</span><b>Meal prep mode</b><p>All recipes of the prep day interleaved into one plan, step by step, with timers. The oats happen while the goulash braises.</p></div>
+      <div><span class="e">🛒</span><b>Smart shopping list</b><p>Merged, rounded to packs, minus what is already in your cupboard. Optional sync to Bring!</p></div>
+      <div><span class="e">🎬</span><b>Recipes from anywhere</b><p>Paste a link, a TikTok, Instagram or YouTube video, or snap a cookbook page – it becomes a recipe with nutrition.</p></div>
+      <div><span class="e">🤖</span><b>AI your way</b><p>Claude, any OpenAI-compatible or local model, your own agent through the built-in MCP server – or no AI at all.</p></div>
+    </div>
+    <div class="shot"><img src="screenshots/desktop-week.webp" alt="Week plan with a meal prep day on the desktop"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="values">
+      <div><span class="check">✓</span><b>No subscription</b><p>Free forever. No premium tier, no locked recipes.</p></div>
+      <div><span class="check">✓</span><b>Your data stays home</b><p>Runs on your own server, a Raspberry Pi is enough.</p></div>
+      <div><span class="check">✓</span><b>Open source</b><p>AGPL-3.0. Read the code, change it, share it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap steps">
+    <div>
+      <h2>Up and running<br>in two minutes</h2>
+      <p class="sub">You need a computer that runs Docker: a home server, a NAS or a Raspberry Pi. Try it first with a demo household – 22 recipes, a week plan and a meal prep day.</p>
+      <div class="btns">
+        <a class="btn main" href="https://github.com/Suppe12/kombuese/blob/main/docs/installation.md">Installation guide</a>
+        <a class="btn ghost" href="https://github.com/Suppe12/kombuese/tree/main/docs">All docs</a>
+      </div>
+    </div>
+    <pre><span class="c"># get the example setup</span>
+git clone https://github.com/Suppe12/kombuese.git
+cd kombuese
+cp docker-compose.example.yml docker-compose.yml
+
+<span class="c"># start with the demo household</span>
+KOMBUESE_DEMO=true docker compose up -d
+
+<span class="c"># then open http://&lt;your-server&gt;:9926</span></pre>
+  </div>
+</section>
+
+<section class="follow">
+  <div class="wrap">
+    <h2>Follow along</h2>
+    <p class="sub" style="margin:0 auto 30px">Short videos about new features and how they work, about a minute each.</p>
+    <div class="btns">
+      <a class="btn ghost" href="https://www.tiktok.com/@kombuesegit">TikTok @kombuesegit</a>
+      <a class="btn ghost" href="https://www.instagram.com/kombuesegit/">Instagram @kombuesegit</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Kombüse · a non-commercial open source hobby project by Suppe12</span>
+    <a href="https://github.com/Suppe12/kombuese">Source code</a>
+    <a href="https://github.com/Suppe12/kombuese/blob/main/LICENSE">License (AGPL-3.0)</a>
+    <a href="https://github.com/Suppe12/kombuese/issues">Contact &amp; issues</a>
+    <span>This site uses no cookies and no tracking.</span>
+  </div>
+</footer>
+</body>
+</html>
