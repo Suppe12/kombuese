@@ -36,7 +36,7 @@ backups keep working; English aliases may come with a later major version.
 | Area | Endpoints |
 |---|---|
 | App | `GET /api/version` (version, changelog), `GET /api/config`, `GET /api/status`, `GET /api/work` (waiting AI jobs) |
-| Account | `/auth/status`, `/auth/setup`, `/auth/setup/import`, `/auth/login`, `/auth/logout`, `/auth/oidc/start[?invite=]`, `GET /api/me` (with `household`, `instance_admin`, own `prefs`), `POST /api/me/password` |
+| Account | `/auth/status`, `/auth/setup`, `/auth/setup/import`, `/auth/login`, `/auth/logout`, `/auth/oidc/start[?invite=]`, `GET /api/me` (with `household`, `instance_admin`, own `prefs`, `tour_seen`), `POST /api/me/password`, `POST /api/me/tour {"seen"}` (guided tour finished or skipped; `false` shows it again, session only) |
 | Invitations | `GET /auth/invite?code=` (household, role, expiry), `POST /auth/invite {"code", "username", "password", "display_name"}` (creates the account, signs in), admins: `GET/POST /api/invites {"role", "days", "note"}` (answer with `code` and `link`, shown once), `POST /api/invites/<id>/revoke` |
 | People | `GET /api/household` (also `name`, `people`, `people_count`, `members` with `prefs`), admins `POST /api/household {"name", "people"}`, `POST /api/members/<id> {"display_name", "diet", "no_spicy", "dislikes", "notes"}` (own account, admins any member) |
 | Households | instance admins: `GET /api/households`, `POST /api/households {"name", "language"}` (answer with `invite` for the first admin), `POST /api/households/<id> {"name"} \| {"delete": true}`, `POST /api/households/<id>/invites` |

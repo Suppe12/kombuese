@@ -86,6 +86,11 @@ def init():
         """)
         if "remember" not in {r[1] for r in c.execute("PRAGMA table_info(sessions)")}:
             c.execute("ALTER TABLE sessions ADD COLUMN remember INTEGER NOT NULL DEFAULT 1")
+        if "tour_seen" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+            # guided tour of the app (index.html): shown once per account. Accounts that signed in before the tour
+            # existed count as having seen it; accounts that never signed in still get it on their first sign-in.
+            c.execute("ALTER TABLE users ADD COLUMN tour_seen TEXT")
+            c.execute("UPDATE users SET tour_seen=? WHERE last_login IS NOT NULL", (now(),))
 
 
 # ---------- passwords ----------
@@ -190,6 +195,19 @@ def change_own_password(user, old, new):
         # security review: other devices signed in with the old password are signed out, this one stays
         c.execute("DELETE FROM sessions WHERE user_id=? AND token_hash<>?", (u["id"], _sha(user.get("session") or "")))
     return {"ok": True}
+
+
+def tour_seen(uid):
+    with store.con() as c:
+        r = c.execute("SELECT tour_seen FROM users WHERE id=?", (uid,)).fetchone()
+    return bool(r and r["tour_seen"])
+
+
+def set_tour_seen(uid, seen=True):
+    """The guided tour was finished or skipped (seen=False: show it again on the next start)."""
+    with store.lock, store.con() as c:
+        c.execute("UPDATE users SET tour_seen=? WHERE id=?", (now() if seen else None, uid))
+    return {"ok": True, "tour_seen": bool(seen)}
 
 
 # ---------- sessions ----------

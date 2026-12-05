@@ -207,6 +207,7 @@ SCHEMAS = {
         "id": i(), "username": s(), "display_name": nullable(s()), "email": nullable(s()), "role": s(enum=["admin", "member"]),
         "via": s("How you are signed in", enum=["session", "token", "agent", "internal"]), "oidc": b(),
         "household": obj({"id": i(), "name": s()}), "instance_admin": b(), "households": i("Only for instance admins"),
+        "tour_seen": b("The guided tour of the app was finished or skipped (always true for API tokens)"),
         "prefs": obj(desc="Own preferences (diet, no_spicy, dislikes, notes)")}),
     "User": obj({"id": i(), "username": s(), "display_name": nullable(s()), "email": nullable(s()),
                  "role": s(enum=["admin", "member"]), "disabled": i(), "created": s(), "last_login": nullable(s())}),
@@ -343,6 +344,10 @@ post("/auth/invite", "account", "Redeem an invitation: create the account and si
 get("/api/me", "account", "Own account, household and preferences", ok=ref("Me"))
 post("/api/me/password", "account", "Change own password (ends your other sessions)", access="session",
      body=obj({"old": s(format="password"), "new": s(format="password")}, ["old", "new"]), example={"old": "…", "new": "…"}, ok=OK)
+post("/api/me/tour", "account", "Mark the guided tour as seen (or show it again)", access="session",
+     desc="The app shows its guided tour once per account, on the first sign-in, and calls this when it is finished or "
+          "skipped. `seen: false` shows it again on the next start.",
+     body=obj({"seen": b("Default true")}), example={"seen": True}, ok=obj({"ok": b(), "tour_seen": b()}))
 
 # ================= admin =================
 get("/api/users", "admin", "Accounts of the household", access="admin", ok=arr(ref("User")))

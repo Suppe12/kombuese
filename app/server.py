@@ -879,7 +879,9 @@ class H(BaseHTTPRequestHandler):
         hid = me["household_id"]
         if p == "/api/me" and method == "GET":
             out = {**{k: me.get(k) for k in ("id", "username", "display_name", "email", "role", "via")}, "oidc": auth.oidc_enabled(),
-                   "household": households.info(hid), "instance_admin": households.instance_admin(me)}
+                   "household": households.info(hid), "instance_admin": households.instance_admin(me),
+                   # the guided tour only concerns people in the app; tokens and AI runs never get it
+                   "tour_seen": auth.tour_seen(me["id"]) if me["via"] == "session" else True}
             if households.instance_admin(me):
                 out["households"] = len(households.ids())
             if households.voter(me):
@@ -919,6 +921,13 @@ class H(BaseHTTPRequestHandler):
                 return True
             b = self.body()
             self.send(200, auth.change_own_password(me, b.get("old"), b.get("new")))
+            return True
+        if p == "/api/me/tour" and method == "POST":  # guided tour finished or skipped, {"seen": false} shows it again
+            if me["via"] != "session":
+                self.send(403, {"error": "nicht erlaubt"})
+                return True
+            b = self.body()
+            self.send(200, auth.set_tour_seen(me["id"], not (isinstance(b, dict) and b.get("seen") is False)))
             return True
         if p == "/api/notify" and method == "POST":  # notification to every configured channel
             b = self.body()

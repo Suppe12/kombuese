@@ -48,6 +48,15 @@ can be revoked, role member or admin). The invited person opens the link (or ent
 invitation" on the sign-in page), chooses a username and password, or signs in with OIDC, and lands in that household.
 Only a hash of the code is stored, so it is shown once. Creating an account with a start password still works.
 
+**Guided tour:** on its first sign-in every account gets a short tour of the app (home, discover, saved, recipes, week,
+shopping, pantry, settings): one step per area with the element highlighted and a short text. It can be skipped or
+ended at any step and started again under ⚙️ Settings → About → *Tour of the app*. The server remembers per account
+that it was seen (`tour_seen`, `POST /api/me/tour`), so it does not come back on the next device. The tour only shows
+what the account can use: members hear about language, appearance, notifications and their account in the settings,
+not about the admin pages; AI features (refill, link and photo import, week proposals) are only mentioned when the
+household's AI runs inside the app (provider Anthropic or OpenAI-compatible, not *off* or *External*). Accounts that
+had already signed in before the update that brought the tour count as having seen it.
+
 **API tokens** (⚙️ Settings → API tokens, or `tools/admin.py create-token`) are for scripts, AI workers and MCP
 clients: header `Authorization: Bearer kmb_…`. A token belongs to the household it was created in and only sees that
 household's data. A token with the scope *calendar* only opens the iCal feed

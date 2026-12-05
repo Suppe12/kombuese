@@ -621,13 +621,38 @@ header h1 { cursor: pointer; }
 .shrow { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .shrow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .shrow .btn { padding: 7px 12px; font-size: 13px; }
+/* Guided tour: a spotlight on one element (its shadow dims the rest) and a small card next to it */
+.tour { position: fixed; inset: 0; z-index: 30; display: none; }
+.tour.on { display: block; }
+.tspot { position: fixed; border-radius: 14px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(15, 10, 6, .68); pointer-events: none;
+  transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; }
+.tspot.none { left: 50%; top: 40%; width: 0; height: 0; border: 0; }
+.tspot.jump { transition: none; }  /* from a step without an element: appear in place instead of flying in from the middle */
+.tbox { position: fixed; left: 16px; right: 16px; max-width: 380px; margin: 0 auto; background: var(--card); color: var(--ink);
+  border-radius: 18px; box-shadow: var(--shadow); padding: 16px 18px 14px; max-height: calc(100% - 32px); overflow-y: auto; }
+.tbox.mid { top: 50%; transform: translateY(-50%); }
+.tbox h3 { margin: 0 34px 6px 0; font-size: 19px; }
+.tbox p { margin: 6px 0; font-size: 15px; }
+.tbox .tx { position: absolute; top: 8px; right: 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 20px;
+  width: 36px; height: 36px; border-radius: 50%; }
+.tbox .tdots { display: flex; gap: 5px; margin: 12px 0 2px; }
+.tbox .tdots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.tbox .tdots i.on { background: var(--accent); }
+.tbox .row2 { display: flex; gap: 8px; margin-top: 12px; }
+.tbox .row2 .btn { flex: 1; padding: 11px 14px; }
+.tarr { position: absolute; width: 14px; height: 14px; background: var(--card); transform: rotate(45deg); left: var(--ax, 50%); margin-left: -7px; }
+.tbox.up .tarr { bottom: -6px; }
+.tbox.down .tarr { top: -6px; }
+.tbox.mid .tarr { display: none; }
+@media (min-width: 600px) { .tbox:not(.mid) { right: auto; width: 360px; margin: 0; } }
+@media (prefers-reduced-motion: reduce) { .tspot { transition: none; } }
 </style>
 </head>
 <body>
 <header>
   <h1 id="logo" onclick="show('home')" title="Home" data-t-title="nav.home"><img src="icon.svg" alt="" class="logo"><b>Kom<span>büse</span></b></h1>
   <button class="hbtn" id="t-likes" onclick="show('likes')" data-t="nav.saved">♥ Saved<span id="nlikes"></span></button>
-  <button class="hbtn" onclick="settingsSheet()" title="Settings" data-t-title="settings.title" style="padding:6px 9px">⚙️</button>
+  <button class="hbtn" id="setBtn" onclick="settingsSheet()" title="Settings" data-t-title="settings.title" style="padding:6px 9px">⚙️</button>
 </header>
 <main>
   <section class="view on" id="v-home"><div id="home" class="scroll"></div></section>
@@ -678,6 +703,7 @@ header h1 { cursor: pointer; }
 <div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div class="in" id="sheetIn"></div></div>
 <div class="toast" id="toast"></div>
 <div class="utoast" id="utoast"><span></span><button data-t="common.undo">↶ Undo</button></div>
+<div class="tour" id="tour"><div class="tspot none" id="tourSpot"></div><div class="tbox mid" id="tourBox" role="dialog" aria-modal="true" aria-labelledby="tourH"></div></div>
 
 <script src="i18n.js"></script>
 <script>
@@ -833,6 +859,7 @@ async function setList() {
         ${act('📖', "window.open('api/docs', '_blank', 'noopener')", t('tokens.docs'), t('settings.docsInfo'))}
         ${item('💾', 'backupSheet', t('settings.backup'), t('settings.backupInfo'))}</div>`) : '')
     + grp(t('settings.gAbout'), `<div class="mpl">${item('ℹ️', 'versionSheet', t('settings.whatsNew'), V ? 'v' + esc(V.version) + ' by ' + esc(V.autor) : '', 1)}
+      ${ME && ME.via === 'session' ? act('🧭', 'tourStart()', t('tour.again'), t('tour.againInfo')) : ''}
       ${V ? link('📜', V.source_url, t('version.source'), t('settings.sourceInfo')) : ''}</div>`) + '</div>';
 }
 // ----- Connections: Bring, Yazio, Telegram, ntfy; passwords never come back into the app -----
@@ -3373,6 +3400,103 @@ new MutationObserver(() => {
   if (!on && SHEET_FOCUS) { const f = SHEET_FOCUS; SHEET_FOCUS = null; if (f.focus && document.contains(f)) f.focus({ preventScroll: true }); }
 }).observe($('#sheet'), { attributes: true, attributeFilter: ['class'] });
 
+// ----- Guided tour: once per account on its first sign-in (tour_seen on the server, so on every device), again under
+// ⚙️ → About. Each step shows a view, puts a spotlight on one element and explains it. Only what the account can use:
+// members do not hear about the household settings, and the AI is only promised when it runs inside the app. -----
+let TOUR = null;
+function tourSteps(members) {
+  const admin = ME && ME.role === 'admin', ai = AI_PROVIDER === 'anthropic' || AI_PROVIDER === 'openai';
+  const hh = ME && ME.household && ME.household.name, name = ME ? ME.display_name || ME.username : '';
+  const both = (a, b) => t(a) + (b ? ' ' + t(b) : '');
+  return [
+    { title: t('tour.welcomeTitle', { name: esc(name) }), text: t('tour.welcome') + (hh && !admin ? ' ' + t('tour.household', { name: esc(hh) }) : '') },
+    { el: '#t-home', view: 'home', title: t('tour.homeTitle'), text: t('tour.home') },
+    { el: '#v-deck .controls', view: 'deck', title: t('tour.deckTitle'), text: both('tour.deck', ai && 'tour.deckAi') },
+    { el: '#t-likes', view: 'likes', title: t('tour.likesTitle'), text: t(members > 1 ? 'tour.likesShared' : 'tour.likes') },
+    { el: '#t-recipes', view: 'recipes', title: t('tour.recipesTitle'), text: t(ai ? 'tour.recipesAi' : 'tour.recipes') },
+    { el: '#t-week', view: 'week', title: t('tour.weekTitle'), text: both('tour.week', ai && 'tour.weekAi') },
+    { el: '#t-shop', view: 'shop', title: t('tour.shopTitle'), text: t('tour.shop') },
+    { el: '#t-pantry', view: 'pantry', title: t('tour.pantryTitle'), text: t('tour.pantry') },
+    { el: '#setBtn', view: 'home', title: t('tour.settingsTitle'), text: t(admin ? 'tour.settingsAdmin' : 'tour.settingsMember') },
+    { title: t('tour.doneTitle'), text: t('tour.done') + (IOS && !STANDALONE() ? `</p><p class="muted">${t('tour.doneIos')}` : '') },
+  ];
+}
+async function tourStart() {
+  ME = ME || await fetch('api/me').then(x => x.json()).catch(() => null);
+  if (!ME || typeof ME.id !== 'number') return;
+  if (!AI_PROVIDER) AI_PROVIDER = await fetch('api/ai/status').then(x => x.json()).then(s => s.provider || '').catch(() => '');
+  const hh = await fetch('api/household').then(x => x.json()).catch(() => null);  // several members: likes become matches
+  if ($('#sheet').classList.contains('on')) await closeSheet();
+  const from = SET.on ? SET.prev : (['home', 'deck', 'recipes', 'week', 'pantry', 'shop', 'likes'].find(v => $('#v-' + v).classList.contains('on')) || 'home');
+  TOUR = { i: 0, steps: tourSteps(hh && hh.members ? hh.members.length : 1), from, focus: document.activeElement };
+  $('#tour').classList.add('on');
+  tourShow();
+}
+function tourShow() {
+  const st = TOUR.steps[TOUR.i], n = TOUR.steps.length, last = TOUR.i === n - 1;
+  if (st.view && !$('#v-' + st.view).classList.contains('on')) show(st.view);
+  $('#tourBox').innerHTML = `<button class="tx" onclick="tourEnd()" title="${t('tour.close')}" aria-label="${t('tour.close')}">✕</button>
+    <h3 id="tourH">${st.title}</h3><p>${st.text}</p>
+    <div class="tdots" aria-label="${t('tour.step', { i: TOUR.i + 1, n })}">${TOUR.steps.map((x, k) => `<i class="${k === TOUR.i ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="row2">${TOUR.i ? `<button class="btn ghost" onclick="tourGo(-1)">${t('tour.back')}</button>` : `<button class="btn ghost" onclick="tourEnd()">${t('tour.skip')}</button>`}
+      <button class="btn" id="tourNext" onclick="${last ? 'tourEnd()' : 'tourGo(1)'}">${t(last ? 'tour.finish' : TOUR.i ? 'tour.next' : 'tour.start')}</button></div><i class="tarr"></i>`;
+  tourPlace();
+  requestAnimationFrame(tourPlace);  // once more after the view has laid out
+  if (DESK.matches) $('#tourNext').focus({ preventScroll: true });
+}
+function tourPlace() {
+  if (!TOUR) return;
+  const st = TOUR.steps[TOUR.i], spot = $('#tourSpot'), box = $('#tourBox');
+  const el = st.el && document.querySelector(st.el), r = el && el.getBoundingClientRect();
+  box.style.top = box.style.bottom = box.style.left = '';
+  if (!r || !r.width || !r.height) { spot.className = 'tspot none'; spot.style.cssText = ''; box.className = 'tbox mid'; return; }
+  const pad = 6, W = window.innerWidth, H = window.innerHeight, gap = 14;
+  spot.className = 'tspot' + (spot.classList.contains('none') ? ' jump' : '');
+  spot.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px`;
+  const below = r.top + r.height / 2 < H / 2;  // the card goes on the side with more room
+  box.className = 'tbox ' + (below ? 'down' : 'up');
+  if (below) box.style.top = (r.bottom + pad + gap) + 'px'; else box.style.bottom = (H - r.top + pad + gap) + 'px';
+  const cx = r.left + r.width / 2;
+  if (W >= 600) box.style.left = Math.min(Math.max(16, cx - box.offsetWidth / 2), W - box.offsetWidth - 16) + 'px';
+  box.style.setProperty('--ax', Math.min(Math.max(22, cx - box.getBoundingClientRect().left), box.offsetWidth - 22) + 'px');
+}
+function tourGo(d) {
+  if (!TOUR) return;
+  TOUR.i = Math.min(Math.max(0, TOUR.i + d), TOUR.steps.length - 1);
+  tourShow();
+}
+function tourEnd() {  // finished, skipped or closed: seen, on the server and (if that fails) on this device
+  if (!TOUR) return;
+  const { from, focus } = TOUR; TOUR = null;
+  $('#tour').classList.remove('on');
+  show(from);
+  if (focus && focus.focus && document.contains(focus)) focus.focus({ preventScroll: true });
+  if (ME) {
+    try { localStorage.setItem('ft-tour', String(ME.id)); } catch (e) {}
+    if (ME.via === 'session' && !ME.tour_seen) api('me/tour', { seen: true }).then(r => { if (r && !r.error) ME.tour_seen = true; }).catch(() => {});
+  }
+}
+// Automatically once after the first sign-in. Not while a link opened something else (it waits for the next start).
+function tourAuto() {
+  if (!ME || ME.via !== 'session' || ME.tour_seen || TOUR) return;
+  let here = false; try { here = localStorage.getItem('ft-tour') === String(ME.id); } catch (e) {}
+  if (here) return api('me/tour', { seen: true }).catch(() => {});  // seen on this device while the server was unreachable
+  if (SET.on || $('#sheet').classList.contains('on') || $('#recipe').classList.contains('on') || $('#cook').classList.contains('on')) return;
+  tourStart();
+}
+window.addEventListener('resize', () => { if (TOUR) tourPlace(); });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (TOUR) tourPlace(); });
+window.addEventListener('keydown', e => {  // while the tour is open, its keys only: Escape ends, arrows turn, Tab stays in the card
+  if (!TOUR) return;
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); tourEnd(); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); if (e.key === 'ArrowLeft') tourGo(-1); else if (TOUR.i < TOUR.steps.length - 1) tourGo(1); }
+  else if (e.key === 'Tab') {
+    const f = [...$('#tourBox').querySelectorAll('button')], i = f.indexOf(document.activeElement);
+    e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+  }
+}, true);
+
 markMeal();
 loadStack().then(refreshStatus);
 setInterval(refreshStatus, 20000);
@@ -3389,6 +3513,7 @@ whoReady().then(() => {
   if (SHOPQ.offline && START === 'home' && (shopCache() || shopQueue().length)) { show('shop'); toast(t('shop.offlineStart')); }
   else if (shopQueue().length) syncShop().then(r => { if (r || shopOn()) loadShop(); });
   pushReconcile();
+  setTimeout(tourAuto, 600);  // after the first view has settled
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshStatus(); loadMoreSoon(); } });
 </script>
