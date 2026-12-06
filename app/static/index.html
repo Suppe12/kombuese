@@ -444,6 +444,13 @@ header h1 { cursor: pointer; }
 .hmeal .n { flex: 1; min-width: 0; }
 .hmeal .n b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hmeal .n small { color: var(--muted); font-size: 12px; }
+.hai { background: var(--card); border-radius: 16px; padding: 10px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-top: 10px; font-size: 14px; }
+.hai .l { display: flex; justify-content: space-between; gap: 8px; }
+.hai .bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; margin-top: 6px; }
+.hai .bar i { display: block; height: 100%; background: var(--like); }
+.hai.high .bar i { background: var(--plan); }
+.hai.full .bar i { background: var(--nope); }
+.hai small { display: block; color: var(--muted); margin-top: 4px; }
 .htiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .htile { background: var(--card); border-radius: 16px; padding: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .htile i { font-style: normal; font-size: 20px; }
@@ -2067,17 +2074,25 @@ function cookIngredients() {
     `<li style="padding:5px 0">${esc(i.text || i.notiz)}</li>`).join('')}</ul><div class="row2"><button class="btn" onclick="closeSheet()">${t('cook.backToStep')}</button></div>`;
   $('#sheet').classList.add('on');
 }
+// Timers are kept on the device with their end time: iOS reloads the home screen app after it was left,
+// so they keep running and ring (or show as done) when the app comes back.
+function timersSave() { try { localStorage.setItem('ft-timers', JSON.stringify(TIMERS)); } catch (e) {} }
+function timersLoad() {
+  try { const a = JSON.parse(localStorage.getItem('ft-timers') || '[]'); if (Array.isArray(a)) TIMERS = a.filter(x => x && x.end > Date.now() - 6 * 3600e3); } catch (e) {}
+  if (TIMERS.length && !tmT) tmT = setInterval(tickTimers, 1000);
+}
 function timerStart(sec, label) {
-  TIMERS.push({ id: Date.now(), label, end: Date.now() + sec * 1000, done: false });
+  TIMERS.push({ id: Date.now(), label, end: Date.now() + sec * 1000, done: false }); timersSave();
   toast(t('cook.timerRunning', { label })); renderTimers();
   if (!tmT) tmT = setInterval(tickTimers, 1000);
 }
+function timerDrop(id) { TIMERS = TIMERS.filter(x => x.id !== id); timersSave(); renderTimers(); }
 function beep() {
   try { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
     g.gain.setValueAtTime(.25, actx.currentTime); o.start(); o.stop(actx.currentTime + .35); } catch (e) {}
 }
 function tickTimers() {
-  for (const tm of TIMERS) if (!tm.done && Date.now() >= tm.end) { tm.done = true; toast(t('cook.timerUp', { label: tm.label })); }
+  for (const tm of TIMERS) if (!tm.done && Date.now() >= tm.end) { tm.done = true; timersSave(); toast(t('cook.timerUp', { label: tm.label })); }
   if (TIMERS.some(tm => tm.done)) beep();
   if (!TIMERS.length) { clearInterval(tmT); tmT = null; }
   renderTimers();
@@ -2085,8 +2100,9 @@ function tickTimers() {
 function renderTimers() {
   const el = $('#cookTimers'); if (!el) return;
   el.innerHTML = TIMERS.map(tm => { const left = Math.max(0, Math.round((tm.end - Date.now()) / 1000));
-    return `<span class="${tm.done ? 'alarm' : ''}" onclick="TIMERS=TIMERS.filter(x=>x.id!==${tm.id});renderTimers()">${tm.done ? t('cook.timerDone') : `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`} · ${esc(tm.label)} ✕</span>`; }).join('');
+    return `<span class="${tm.done ? 'alarm' : ''}" onclick="timerDrop(${tm.id})">${tm.done ? t('cook.timerDone') : `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`} · ${esc(tm.label)} ✕</span>`; }).join('');
 }
+timersLoad();
 function planSheet() {
   const d = new Date(); d.setDate(d.getDate() + 1);
   $('#sheetIn').innerHTML = `<h3>${t('plan.heading', { name: esc(REC.name) })}</h3><div class="form"><div class="two">
@@ -3247,9 +3263,10 @@ async function loadHome() {
   if (!HOME) $('#home').innerHTML = `<div class="foot">${t('home.loading')}</div>`;
   const next = new Date(); next.setDate(next.getDate() + 7);
   const get = p => fetch(p).then(json).catch(offline);
-  const [w1, w2, wp, , , , nut] = await Promise.all([get('api/woche'), get('api/woche?start=' + isoD(next)), get('api/wochenplan'), loadShop(), loadFreezer(true),
-    RECIPES ? null : fetch('api/rezepte').then(x => x.json()).then(r => { if (Array.isArray(r)) RECIPES = r; }).catch(() => {}), nutGet()]);
-  const h = { w1, w2, wp, nut, entries: [].concat(w1.eintraege || [], w2.eintraege || []), mp: null };
+  const [w1, w2, wp, , , , nut, ais] = await Promise.all([get('api/woche'), get('api/woche?start=' + isoD(next)), get('api/wochenplan'), loadShop(), loadFreezer(true),
+    RECIPES ? null : fetch('api/rezepte').then(x => x.json()).then(r => { if (Array.isArray(r)) RECIPES = r; }).catch(() => {}), nutGet(),
+    fetch('api/ai/status').then(x => x.json()).catch(() => ({}))]);
+  const h = { w1, w2, wp, nut, aiDay: ais && ais.day_percent, entries: [].concat(w1.eintraege || [], w2.eintraege || []), mp: null };
   const prep = !w1.error && h.entries.find(e => isPrep(e) && e.date >= w1.heute);
   if (prep) { h.mp = await fetch('api/mealprep?datum=' + prep.date).then(r => r.json()).catch(() => null); if (h.mp) h.mp.tag = prep.date; }
   HOME = h; renderHome();
@@ -3328,7 +3345,12 @@ function renderHome() {
     ${tile("show('pantry');setPtab('freezer')", '🧊', soon.length || fz.length, soon.length ? t('home.expiring', { n: soon.length }) : fz.length ? t('home.freezerOk', { n: fz.length }) : t('home.freezerEmpty'),
       soon.length ? `<small>${soon.slice(0, 3).map(x => `${esc(x.name)} <span class="tag ${shelfLife(x)[0]}">${shelfLife(x)[1]}</span>`).join('<br>')}</small>` : '')}
     ${tile(fresh ? "show('deck')" : 'openRefill()', '🃏', fresh, fresh ? t('home.newCards', { n: fresh }) : t('home.noCards'))}</div>`;
-  el.innerHTML = head + jobs + `<div class="hgrid">${cards.join('')}</div>` + tiles;
+  el.innerHTML = head + jobs + `<div class="hgrid">${cards.join('')}</div>` + tiles + homeAi();
+}
+function homeAi() {  // how much of the household's daily AI cost limit is used today (only with AI in the app and a limit)
+  const p = HOME.aiDay; if (p == null) return '';
+  return `<div class="hai ${p >= 100 ? 'full' : p >= 80 ? 'high' : ''}"><div class="l"><span>🤖 ${t('home.aiToday')}</span><b>${p} %</b></div>
+    <div class="bar"><i style="width:${p}%"></i></div>${p >= 100 ? `<small>${t('home.aiFull')}</small>` : ''}</div>`;
 }
 // Live: a job that ends or new cards redraw the start page (status comes from refreshStatus, no extra request)
 setInterval(() => {

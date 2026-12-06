@@ -1,6 +1,9 @@
 """AI settings, /api/work for an outside worker, SSRF protection of /api/scrape, the MCP server at /mcp."""
 import json
+import os
+import sqlite3
 import unittest
+from datetime import datetime, timedelta
 
 try:
     from .harness import FakeSite, ServerTestCase, free_port
@@ -77,6 +80,26 @@ class AiSettingsTest(ServerTestCase):
         self.ok(worker.post("/api/cards", [{"url": "https://example.org/r/1", "title": "Karte 1"},
                                            {"url": "https://example.org/r/2", "title": "Karte 2", "meal": "fruehstueck"}]))
         self.assertEqual(self.ok(worker.get("/api/work"))["stack"], 2)
+
+    def test_day_percent_for_everyone(self):
+        # without AI in the app there is nothing to show
+        m, _ = self.member()
+        self.assertIsNone(self.ok(m.get("/api/ai/status"))["day_percent"])
+        self.ok(self.admin.post("/api/ai", {"provider": "openai", "base_url": dead_url(), "model": "fake-model", "day_budget": 4}))
+        self.assertEqual(self.ok(m.get("/api/ai/status"))["day_percent"], 0)
+        # today's runs count, yesterday's do not; the share stops at 100
+        now = datetime.now()
+        with sqlite3.connect(os.path.join(self.server.data, "food-tinder.db")) as c:
+            c.execute("INSERT INTO ai_runs(job, started, state, cost) VALUES('refill', ?, 'done', 1.0)", (now.isoformat(timespec="seconds"),))
+            c.execute("INSERT INTO ai_runs(job, started, state, cost) VALUES('refill', ?, 'done', 3.0)",
+                      ((now - timedelta(days=1)).isoformat(timespec="seconds"),))
+        self.assertEqual(self.ok(m.get("/api/ai/status"))["day_percent"], 25)
+        with sqlite3.connect(os.path.join(self.server.data, "food-tinder.db")) as c:
+            c.execute("INSERT INTO ai_runs(job, started, state, cost) VALUES('refill', ?, 'done', 9.0)", (now.isoformat(timespec="seconds"),))
+        self.assertEqual(self.ok(m.get("/api/ai/status"))["day_percent"], 100)
+        # no daily limit: nothing to show
+        self.ok(self.admin.post("/api/ai", {"day_budget": 0}))
+        self.assertIsNone(self.ok(m.get("/api/ai/status"))["day_percent"])
 
     def test_active_provider_makes_work_idle(self):
         # an OpenAI-compatible provider pointing to a dead local port: active, but nothing is requested

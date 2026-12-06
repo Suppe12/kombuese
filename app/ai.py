@@ -145,6 +145,14 @@ def spent_today():
     return float(r["s"])
 
 
+def day_percent(s=None):
+    """Share of today's cost limit already used, in percent (0–100), or None when the app runs no AI itself or has no daily limit."""
+    s = s or settings()
+    if s["provider"] not in ("anthropic", "openai") or not s["day_budget"]:
+        return None
+    return min(100, round(100 * spent_today() / s["day_budget"]))
+
+
 def _price(s, model):
     if s["provider"] == "anthropic":
         base = next((v for k, v in ANTHROPIC_MODELS.items() if model.startswith(k)), ANTHROPIC_MODELS["claude-opus-5-5"])

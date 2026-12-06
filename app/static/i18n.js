@@ -117,6 +117,8 @@ TEXTS.de = {
   'home.freezerEmpty': "Gefrierschrank ist leer",
   'home.newCards': { one: "neues Gericht zum Swipen", other: "neue Gerichte zum Swipen" },
   'home.noCards': "Keine neuen Gerichte, Nachschub holen",
+  'home.aiToday': "KI-Tageslimit heute",
+  'home.aiFull': "Tageslimit erreicht: Neue KI-Läufe starten erst morgen wieder.",
   // ---- Version ----
   'version.new': "Neu: Version {v}, unten antippen für Details",
   'version.update': "Version {v} ist erschienen",
@@ -1221,6 +1223,8 @@ TEXTS.en = {
   'home.freezerEmpty': "Freezer is empty",
   'home.newCards': { one: "new dish to swipe", other: "new dishes to swipe" },
   'home.noCards': "No new dishes, get more",
+  'home.aiToday': "AI daily limit today",
+  'home.aiFull': "Daily limit reached: new AI runs start again tomorrow.",
   // ---- Version ----
   'version.new': "New: version {v}, tap at the bottom for details",
   'version.update': "Version {v} is out",

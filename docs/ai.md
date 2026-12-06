@@ -62,6 +62,7 @@ scheduled does not run jobs twice.
 Settings → AI holds a **limit per run** and a **limit per day** in US dollars (default 2 and 5); a run stops when one
 is reached, and the job is marked failed. Prices are built in for the Claude models (including web searches); for other
 providers enter the price per million input and output tokens (0 for local models). There is also a turn limit per run.
+The start page shows every member how much of today's limit is used, in percent (`day_percent` in `/api/ai/status`).
 
 The **run list** shows every run with model, turns, tokens, searches, cost and a log of each tool call and its result.
 The **test button** makes one small call with a tool, to check key, model and tool support.

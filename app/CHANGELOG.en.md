@@ -2,6 +2,10 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## Unreleased
+- Timers in cooking and meal prep mode keep running when you leave the app and come back; timers that ran out meanwhile ring then
+- Start page: how much of the daily AI limit is used today, in percent (shown when the AI runs in the app and a daily limit is set)
+
 ## 1.1.0 – 2026-12-05
 - Short tour of the app on an account's first sign-in: home, discover, saved, recipes, week, shopping, pantry and settings. Can be skipped, starts again any time under ⚙️ → About, counts per account on every device
 

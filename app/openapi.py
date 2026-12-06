@@ -662,7 +662,8 @@ get("/api/rezept", "nutrition", "Nutrients per serving of a recipe", query=[("sl
 
 # ================= AI settings =================
 get("/api/ai/status", "AI jobs", "Does the app run AI jobs itself, in which language, what runs now",
-    ok=obj({"provider": s(), "language": s(), "running": nullable(obj())}))
+    ok=obj({"provider": s(), "language": s(), "running": nullable(obj()),
+            "day_percent": nullable(i("Share of today's cost limit used, 0–100; null without AI in the app or without a daily limit"))}))
 get("/api/ai", "AI jobs", "AI settings and the last runs (the key never comes back)", access="admin",
     ok=obj({"settings": obj({"provider": s(enum=["extern", "anthropic", "openai"]), "model": s(), "has_key": b()}), "runs": arr(obj()),
             "today": n("Cost today"), "running": nullable(obj()), "anthropic_models": arr(s()), "sdk": nullable(s())}))

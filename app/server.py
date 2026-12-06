@@ -780,7 +780,8 @@ class H(BaseHTTPRequestHandler):
         me = self.user
         if p == "/api/ai/status" and method == "GET":  # for everyone: does the AI run inside the app, which language?
             s = ai.settings()
-            self.send(200, {"provider": s["provider"], "language": s["language"], "running": jobs.current()})
+            self.send(200, {"provider": s["provider"], "language": s["language"], "running": jobs.current(),
+                            "day_percent": ai.day_percent(s)})
             return True
         if me["role"] != "admin" or me["via"] != "session":
             self.send(403, {"error": "Nur für Admins"})
