@@ -2,7 +2,7 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
-## Noch nicht veröffentlicht
+## 1.2.0 – 2026-12-06
 - Timer im Koch- und Mealprep-Modus laufen weiter, wenn man die App verlässt und zurückkommt; abgelaufene Timer melden sich dann
 - Startseite: Wie viel vom KI-Tageslimit heute verbraucht ist, in Prozent (sichtbar, wenn die KI in der App läuft und ein Tageslimit gesetzt ist)
 

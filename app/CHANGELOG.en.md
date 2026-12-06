@@ -2,7 +2,7 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
-## Unreleased
+## 1.2.0 – 2026-12-06
 - Timers in cooking and meal prep mode keep running when you leave the app and come back; timers that ran out meanwhile ring then
 - Start page: how much of the daily AI limit is used today, in percent (shown when the AI runs in the app and a daily limit is set)
 
