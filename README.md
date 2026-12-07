@@ -44,7 +44,8 @@ The demo only fills an installation without accounts; to start over, stop the co
 - **Discover:** a stack of dishes to swipe (no / like / cook this week), filled by an AI run that searches recipe sites
   and learns from your choices and your reasons for “no”
 - **Recipes:** your own collection with photos, scaled ingredients, nutrition per serving, star ratings, editing,
-  import from a link, **recipes from cooking videos** (TikTok, Instagram, YouTube, with Whisper), **PDF export**
+  import from a link, **recipes from cooking videos** (TikTok, Instagram, YouTube, with Whisper), **PDF export**,
+  **cookbooks** you can download as one PDF with a cover, contents and page numbers
 - **Week:** meal plan with leftovers and frozen portions (with microwave reheating times for your microwave's watt), AI week plan proposals, a **meal prep mode** that interleaves
   several recipes step by step, a **cooking mode** with timers and screen wake lock
 - **Pantry:** freezer with expiry dates, **cupboard** with shelf-stable stock, a **barcode scanner** (Open Food Facts)

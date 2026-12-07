@@ -29,6 +29,7 @@ TAGS = [
     ("connections", "Bring!, Yazio, Telegram, ntfy and notifications."),
     ("backup", "Backup download and import (instance admins)."),
     ("push", "Web Push per device."),
+    ("cookbooks", "Cookbooks: collections of recipes of the household, as one PDF with cover, contents and page numbers."),
     ("sharing", "Public links of single recipes and the public pages behind them."),
     ("images", "Card and recipe images."),
     ("MCP", "MCP server for AI clients (JSON-RPC over HTTP)."),
@@ -219,6 +220,11 @@ SCHEMAS = {
                           "role": s(), "expires": s()}),
     "MemberPrefs": obj({"display_name": s(), "diet": s(), "no_spicy": b(), "dislikes": s(), "notes": s()},
                        desc="Preferences of a member, used by the AI runs"),
+    "Cookbook": obj({"id": i(), "name": s(), "untertitel": s("Subtitle"), "owner": nullable(i("Account that made it")),
+                     "owner_name": s(), "erstellt": s("Created"), "geaendert": nullable(s("Changed")), "anzahl": i("Number of recipes"),
+                     "slugs": arr(s(), "Recipes in order"), "bilder": arr(s(), "Recipes with a photo (up to 6, for the cover)"),
+                     "darf": b("May the asking account change it (owner or admin)"),
+                     "rezepte": arr(ref("RecipeSummary"), "Only for a single book")}),
     "Share": obj({"id": i(), "url": s("Public address …/s/<token>"), "token": s(), "slug": s(), "name": s(),
                   "erstellt": s("Created"), "aufrufe": i("Views"), "zuletzt": nullable(s("Last view")), "von": nullable(i("Shared by (account id)"))}),
     "Version": obj({"version": s(), "autor": s(), "changelog": s("Markdown"), "update": nullable(obj(desc="Newer release, if known")),
@@ -241,6 +247,7 @@ PARAMS = {
     "invite_id": (i(), "Invitation id", 1),
     "household_id": (i(), "Household id", 2),
     "share_id": (i(), "Shared link id", 1),
+    "book_id": (i(), "Cookbook id", 1),
     "pantry_id": (i(), "Cupboard entry id", 1),
     "freezer_id": (i(), "Freezer entry id", 1),
     "run_id": (i(), "AI run id", 1),
@@ -731,6 +738,28 @@ post("/api/push/test", "push", "Send a test message to a device", access="sessio
 get("/api/push/pending", "push", "Messages waiting for a device (service worker after a push; each delivered once)", access="push",
     query=[("id", i(), "Device id from /api/push/subscribe")],
     ok=obj({"items": arr(obj({"id": i(), "title": s(), "text": s(), "view": s(), "created": s()}))}), errors=(404,))
+
+# ================= cookbooks =================
+CB_RIGHTS = "Everyone in the household sees every cookbook; the account that made it and admins change it (else 403)."
+get("/api/kochbuecher", "cookbooks", "All cookbooks of the household", ok=arr(ref("Cookbook")))
+post("/api/kochbuecher", "cookbooks", "New cookbook", body=obj({"name": s(), "untertitel": s()}, required=("name",)),
+     example={"name": "Herbstküche", "untertitel": "Was warm macht"}, ok=ref("Cookbook"), errors=(400,))
+get("/api/kochbuecher/{book_id}", "cookbooks", "A cookbook with its recipes in order", ok=ref("Cookbook"), errors=(404,))
+post("/api/kochbuecher/{book_id}", "cookbooks", "Rename a cookbook or change the order", desc=CB_RIGHTS,
+     body=obj({"name": s(), "untertitel": s(), "reihenfolge": arr(s(), "Recipe slugs in the new order")}),
+     example={"name": "Herbstküche"}, ok=ref("Cookbook"), errors=(400, 403, 404))
+post("/api/kochbuecher/{book_id}/weg", "cookbooks", "Delete a cookbook (the recipes stay)", desc=CB_RIGHTS, body=obj(), example={},
+     ok=obj({"ok": b()}), errors=(403, 404))
+post("/api/kochbuecher/{book_id}/rezepte", "cookbooks", "Put a recipe into a cookbook or take it out", desc=CB_RIGHTS,
+     body=obj({"slug": s(), "drin": b("false = take it out")}, required=("slug",)), example={"slug": "kuerbissuppe"},
+     ok=ref("Cookbook"), errors=(403, 404))
+get("/kochbuch/{book_id}.pdf", "cookbooks", "Cookbook as a PDF (needs Gotenberg)",
+    desc="Cover with a photo collage, contents with page numbers, every recipe (servings as in the recipe) on new pages, back cover. "
+         "Every recipe is rendered once to count its pages; large books take a while the first time. At most 150 recipes.",
+    query=[("lang", s(enum=["de", "en"]), "Language")], ok_type="application/pdf", ok=s(contentMediaType="application/pdf"),
+    errors=(400, 404, 502))
+get("/kochbuch/{book_id}/druck", "cookbooks", "The page the cookbook PDF is rendered from (HTML)",
+    query=[("pdf", s(), "1 = layout for the PDF"), ("lang", s(enum=["de", "en"]), "Language")], ok_type=HTML, ok=s(), errors=(404,))
 
 # ================= sharing =================
 get("/api/rezepte/{slug}/teilen", "sharing", "The public link of a recipe, or null", ok=obj({"link": nullable(ref("Share"))}), errors=(404,))

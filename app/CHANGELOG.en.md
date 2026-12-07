@@ -2,6 +2,10 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## Unreleased
+- Cookbooks: collect recipes in your own cookbooks (a recipe can be in several), under Recipes → 📚 Cookbooks. Each cookbook as a PDF with a cover (photo collage and title), contents with page numbers, all its recipes and a designed back cover. The whole household sees every cookbook; the one who made it and admins can change it
+- Long links in recipe notes (e.g. photo credits) wrap on phones instead of making the page scroll sideways
+
 ## 1.2.0 – 2026-12-06
 - Timers in cooking and meal prep mode keep running when you leave the app and come back; timers that ran out meanwhile ring then
 - Start page: how much of the daily AI limit is used today, in percent (shown when the AI runs in the app and a daily limit is set)

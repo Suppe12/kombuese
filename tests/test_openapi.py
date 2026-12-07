@@ -27,7 +27,7 @@ STATIC = re.compile(r"/(|index\.html|login|setup|manifest\.json|sw\.js|icon\.svg
 # routes the server answers by prefix (no == / fullmatch in the source): (path, the source text that answers it)
 PREFIX_ROUTES = {"/auth/invite": 'p.startswith("/auth/invite")'}
 TAGS = {"app", "account", "admin", "households", "recipes", "swipe cards", "week", "meal prep", "shopping", "pantry",
-        "nutrition", "AI jobs", "connections", "backup", "push", "sharing", "images", "MCP"}
+        "nutrition", "AI jobs", "connections", "backup", "push", "cookbooks", "sharing", "images", "MCP"}
 
 
 def b64u(raw):

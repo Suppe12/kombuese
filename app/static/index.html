@@ -288,7 +288,7 @@ textarea, input { width: 100%; max-width: 360px; font: inherit; font-size: 16px;
 .nutr div { background: var(--card); border-radius: 12px; padding: 8px; text-align: center; }
 .nutr b { display: block; font-size: 17px; }
 .nutr small { color: var(--muted); font-size: 11px; }
-.note { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; white-space: pre-line; }
+.note { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }  /* long links (photo credits) wrap instead of widening the page */
 .note b { display: block; margin-bottom: 3px; }
 /* Reheating */
 .rh { white-space: normal; border-left: 3px solid var(--accent, #ef6c45); }
@@ -625,6 +625,24 @@ header h1 { cursor: pointer; }
 .recipe .acts button { font-size: 11px; padding: 8px 1px; hyphens: auto; }
 @media (min-width: 1000px) { .recipe .acts { grid-template-columns: repeat(6, 110px); gap: 6px; } .recipe .acts button { font-size: 12px; } }
 .slink { max-width: none; font-size: 14px; }
+/* Cookbooks */
+.recipe .acts { grid-template-columns: repeat(4, 1fr); }  /* seven actions with 📚 Kochbuch: two rows on the phone */
+@media (min-width: 700px) { .recipe .acts { grid-template-columns: repeat(7, 1fr); } }
+@media (min-width: 1000px) { .recipe .acts { grid-template-columns: repeat(7, 110px); } }
+.bcard .img { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 2px; background: var(--chip); }
+.bcard .img.n1, .bcard .img.n0 { grid-template: 1fr / 1fr; }
+.bcard .img span { background: var(--chip) center/cover; }
+.bcard .img.n0 { background: linear-gradient(135deg, #ff8a5c, #c8432a); display: flex; align-items: center; justify-content: center; font-size: 40px; }
+.bcard.neu .img { background: var(--chip); display: flex; align-items: center; justify-content: center; font-size: 34px; color: var(--muted); }
+.bhead { background: var(--card); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.bhead h3 { margin: 6px 0 2px; font-size: 21px; }
+.bhead .row2 { margin-top: 10px; }
+.bklist label { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.bklist label input { width: 20px; height: 20px; flex: none; }
+.bklist label small { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.bklist label.ro { opacity: .55; }
+.bknew { display: flex; gap: 8px; margin-top: 12px; }
+.bknew input { flex: 1; max-width: none; }
 .shrow { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .shrow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .shrow .btn { padding: 7px 12px; font-size: 13px; }
@@ -1737,6 +1755,7 @@ async function loadRecipes() {
   const r = await fetch('api/rezepte').then(json).catch(offline);
   if (r.error) { $('#recipes').innerHTML = `<div class="foot">${t('recipes.unavailable')}<br>${esc(r.error)}</div>`; return; }
   RECIPES = r; renderRecipes();
+  loadBooks().then(renderRecipes);
 }
 function timeText(z) {
   if (!z) return '';
@@ -1745,8 +1764,10 @@ function timeText(z) {
 }
 function renderRecipes() {
   if (!RECIPES) return;
-  $('#rfilter').innerHTML = RFILTERS.map(f => `<button class="${f === RFILTER ? 'on' : ''}" onclick="RFILTER='${f}';renderRecipes()">${f === 'all' ? t('recipes.all') : f === 'fav' ? t('recipes.fav') : rcat(f)}</button>`).join('');
+  const inBooks = RFILTER === 'books' || RFILTER.startsWith('b:');
+  $('#rfilter').innerHTML = ['all', 'books', ...RFILTERS.slice(1)].map(f => `<button class="${f === RFILTER || (f === 'books' && inBooks) ? 'on' : ''}" onclick="RFILTER='${f}';renderRecipes()">${f === 'all' ? t('recipes.all') : f === 'books' ? t('books.chip') : f === 'fav' ? t('recipes.fav') : rcat(f)}</button>`).join('');
   const q = ($('#rq').value || '').trim().toLowerCase();
+  if (inBooks) return renderBooks(q);
   const list = RECIPES.filter(r => (!q || (r.name + ' ' + r.tags.join(' ')).toLowerCase().includes(q)) &&
     (RFILTER === 'all' || (RFILTER === 'fav' ? (r.bewertung || 0) >= 4 : r.kategorien.includes(RFILTER) || r.tags.includes(RFILTER))));
   $('#recipes').innerHTML = !list.length ? `<div class="foot">${t('recipes.none')}</div>` : `<div class="rgrid">${list.map(r => `
@@ -1793,7 +1814,8 @@ function renderRecipe(keepScroll) {
         <button onclick="planSheet()"><i>📅</i>${t('recipe.plan')}</button>
         <button onclick="toList()"><i>🛒</i>${t('recipe.toList')}</button>
         <button onclick="recipePdf()"><i>📄</i>PDF</button>
-        <button onclick="shareSheet()"><i>🔗</i>${t('recipe.share')}</button></div>
+        <button onclick="shareSheet()"><i>🔗</i>${t('recipe.share')}</button>
+        <button onclick="bookSheet()"><i>📚</i>${t('recipe.cookbook')}</button></div>
       <div class="rcols"><div class="rc-ing"><div class="sec">${t('recipe.ingredients')}</div>
       <div class="portbar"><div class="step"><button onclick="recServings(-1)">−</button><span>${SERVINGS}<small>${t('recipe.servings')}</small></span><button onclick="recServings(1)">+</button></div>
         <span class="muted">${t('recipe.original', { n: r.portionen })} ${r.ertrag && !/^\d+$/.test(r.ertrag) ? '(' + esc(r.ertrag) + ')' : ''}</span></div>
@@ -1912,12 +1934,17 @@ function editRecipe(isNew) {
 // (no back, no sharing). Instead a sheet with "Share / Save" (share menu of iOS, needs HTTPS) and
 // "View" through the other address of Kombüse: that lies outside the app and opens in Safari with "Done" and sharing.
 let PDF_FILE = null;
-async function recipePdf() {
-  const r = REC, n = SERVINGS, path = `rezept/${r.slug}.pdf?portionen=${n}&lang=${r.sprache || LANG}`;  // PDF in the language of the recipe
+function recipePdf() {  // PDF in the language of the recipe
+  const r = REC, n = SERVINGS;
+  pdfSheet(r.name, t('pdf.servings', { n }), `rezept/${r.slug}.pdf?portionen=${n}&lang=${r.sprache || LANG}`,
+    r.name.replace(/[\\/:*?"<>|]+/g, '-') + (n != r.portionen ? ' ' + t('pdf.fileServings', { n }) : '') + '.pdf');
+}
+// PDF of a recipe or a cookbook: on the phone fetched first and handed to the share sheet, else opened in a new tab
+async function pdfSheet(title, info, path, fileName) {
   const other = (CONFIG.urls.find(u => { try { return new URL(u).host !== location.host; } catch (e) { return false; } }) || location.origin) + '/';
   const share = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] }));
   PDF_FILE = null;
-  $('#sheetIn').innerHTML = `<h3>📄 ${esc(r.name)}</h3><p class="muted">${t('pdf.servings', { n })}${share ? t('pdf.creating') : ''}</p>
+  $('#sheetIn').innerHTML = `<h3>📄 ${esc(title)}</h3><p class="muted">${esc(info)}${share ? t('pdf.creating') : ''}</p>
     <div class="row2" style="flex-direction:column">
       ${share ? `<button class="btn" id="bPdfShare" disabled onclick="pdfShare()">${t('pdf.share')}</button>` : ''}
       <a class="btn ${share ? 'ghost' : ''}" style="text-align:center;text-decoration:none" href="${other + path}" target="_blank" rel="noopener">${share ? t('pdf.view') : t('pdf.viewThere')}</a>
@@ -1926,15 +1953,119 @@ async function recipePdf() {
   if (!share) return;
   try {
     const blob = await fetch(path).then(x => { if (!x.ok) throw new Error('PDF failed'); return x.blob(); });
-    const name = r.name.replace(/[\\/:*?"<>|]+/g, '-') + (n != r.portionen ? ' ' + t('pdf.fileServings', { n }) : '') + '.pdf';
-    PDF_FILE = new File([blob], name, { type: 'application/pdf' });
-    const b = $('#bPdfShare'); if (b) { b.disabled = false; $('#sheetIn p.muted').textContent = t('pdf.servings', { n }) + t('pdf.ready'); }
+    PDF_FILE = new File([blob], fileName, { type: 'application/pdf' });
+    const b = $('#bPdfShare'); if (b) { b.disabled = false; $('#sheetIn p.muted').textContent = info + t('pdf.ready'); }
   } catch (e) { toast(t('pdf.failed')); }
 }
 async function pdfShare() {
   if (!PDF_FILE) return;
   try { await navigator.share({ files: [PDF_FILE], title: PDF_FILE.name }); closeSheet(); }
   catch (e) { if (e.name !== 'AbortError') toast(t('pdf.shareFailed')); }
+}
+// ----- Cookbooks (app/cookbooks.py): collections of recipes in the household, as one PDF with cover, contents and
+// page numbers. Everyone sees every book; the one who made it and admins change it (book.darf) -----
+let BOOKS = null;
+async function loadBooks() {
+  const r = await fetch('api/kochbuecher').then(json).catch(offline);
+  if (!r.error) BOOKS = r;
+  return r;
+}
+const bookOf = id => (BOOKS || []).find(b => b.id === id);
+const bookThumb = b => {
+  const ids = b.bilder.map(s => (RECIPES || []).find(r => r.slug === s)).filter(Boolean).slice(0, 4).map(r => r.id);
+  return ids.length ? `<div class="img n${ids.length >= 4 ? 4 : 1}">${(ids.length >= 4 ? ids : ids.slice(0, 1)).map(id => `<span style="background-image:url('${recipeImg(id)}')"></span>`).join('')}</div>`
+    : '<div class="img n0">📚</div>';
+};
+function renderBooks(q) {
+  const el = $('#recipes');
+  if (!BOOKS) { el.innerHTML = `<div class="foot">${t('recipes.loading')}</div>`; loadBooks().then(x => { if (!x.error) renderRecipes(); else el.innerHTML = `<div class="foot">${esc(x.error)}</div>`; }); return; }
+  if (RFILTER.startsWith('b:')) {
+    const b = bookOf(+RFILTER.slice(2));
+    if (!b) { RFILTER = 'books'; return renderRecipes(); }
+    const list = b.slugs.map(s => RECIPES.find(r => r.slug === s)).filter(r => r && (!q || (r.name + ' ' + r.tags.join(' ')).toLowerCase().includes(q)));
+    el.innerHTML = `<div class="bhead"><button class="hbtn" onclick="RFILTER='books';renderRecipes()">${t('books.back')}</button>
+      <h3>${esc(b.name)}</h3><div class="muted">${[b.untertitel ? esc(b.untertitel) : '', t('books.count', { n: b.anzahl }), b.owner_name ? esc(t('books.by', { name: b.owner_name })) : ''].filter(Boolean).join(' · ')}</div>
+      <div class="row2"><button class="btn" onclick="bookPdf(${b.id})" ${b.anzahl ? '' : 'disabled'}>📄 PDF</button>${b.darf ? `<button class="btn ghost" onclick="bookEdit(${b.id})">${t('books.edit')}</button>` : ''}</div></div>` +
+      (!b.anzahl ? `<div class="foot">${t('books.empty')}</div>` : !list.length ? `<div class="foot">${t('recipes.none')}</div>` : `<div class="rgrid">${list.map(r => `
+      <div class="rcard" onclick="openRecipe('${r.slug}')"><div class="img" style="${r.bild ? `background-image:url('${recipeImg(r.id)}')` : ''}"></div>
+        <div class="tx"><b>${esc(r.name)}</b><small>${[timeText(r.zeit), r.kcal ? Math.round(r.kcal) + ' kcal' : ''].filter(Boolean).join(' · ')}</small></div></div>`).join('')}</div>`);
+    return;
+  }
+  const list = BOOKS.filter(b => !q || (b.name + ' ' + b.untertitel).toLowerCase().includes(q));
+  el.innerHTML = (BOOKS.length ? '' : `<div class="foot" style="padding-top:6px">${t('books.none')}</div>`) + `<div class="rgrid">${list.map(b => `
+    <div class="rcard bcard" onclick="RFILTER='b:${b.id}';renderRecipes()">${bookThumb(b)}
+      <div class="tx"><b>${esc(b.name)}</b><small>${t('books.count', { n: b.anzahl })}</small></div></div>`).join('')}
+    <div class="rcard bcard neu" onclick="bookEdit(0)"><div class="img">＋</div><div class="tx"><b>${t('books.new')}</b><small>&nbsp;</small></div></div></div>`;
+}
+// 📚 in a recipe: tick the books it belongs to, or make a new one with it
+async function bookSheet() {
+  $('#sheetIn').innerHTML = `<h3>${t('books.title')}</h3><p class="muted">${t('recipe.loading')}</p>`; $('#sheet').classList.add('on');
+  const r = await loadBooks();
+  if (r.error) { $('#sheetIn').innerHTML = `<h3>${t('books.title')}</h3><p>${esc(r.error)}</p><div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>`; return; }
+  renderBookSheet();
+}
+function renderBookSheet() {
+  const slug = REC.slug;
+  $('#sheetIn').innerHTML = `<h3>${t('books.title')}</h3><p class="muted">${esc(t('books.pick', { name: REC.name }))}</p>
+    <div class="bklist">${BOOKS.map(b => `<label class="${b.darf ? '' : 'ro'}"><input type="checkbox" ${b.slugs.includes(slug) ? 'checked' : ''} ${b.darf ? '' : 'disabled'}
+      onchange="bookToggle(${b.id}, this.checked)"><span>${esc(b.name)}</span><small>${b.darf ? t('books.count', { n: b.anzahl }) : esc(t('books.by', { name: b.owner_name || '?' }))}</small></label>`).join('')}</div>
+    <div class="bknew"><input id="bkNew" maxlength="80" placeholder="${esc(t('books.namePh'))}" onkeydown="if(event.key==='Enter')bookCreate(true)">
+      <button class="btn" onclick="bookCreate(true)">${t('books.create')}</button></div>
+    <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>`;
+}
+function bookPut(b) { const i = BOOKS.findIndex(x => x.id === b.id); if (i >= 0) BOOKS[i] = b; else BOOKS.push(b); BOOKS.sort((x, y) => x.name.localeCompare(y.name)); }
+async function bookToggle(id, inside) {
+  const r = await api(`kochbuecher/${id}/rezepte`, { slug: REC.slug, drin: inside }).catch(offline);
+  if (r.error) { toast(r.error); return renderBookSheet(); }
+  bookPut(r); renderBookSheet(); renderRecipes();
+  toast(t(inside ? 'books.added' : 'books.removed', { name: r.name }));
+}
+async function bookCreate(withRecipe) {
+  const name = ($('#bkNew').value || '').trim(), sub = $('#bkSub') ? $('#bkSub').value.trim() : '';
+  if (!name) return $('#bkNew').focus();
+  let r = await api('kochbuecher', { name, untertitel: sub }).catch(offline);
+  if (r.error) return toast(r.error);
+  if (withRecipe) { r = await api(`kochbuecher/${r.id}/rezepte`, { slug: REC.slug }).catch(offline); if (r.error) return toast(r.error); }
+  bookPut(r);
+  if (withRecipe) { renderBookSheet(); toast(t('books.added', { name: r.name })); }
+  else { closeSheet(); RFILTER = 'b:' + r.id; }
+  renderRecipes();
+}
+// new book (id 0) or name, subtitle, order and delete of an existing one
+function bookEdit(id) {
+  const b = id ? bookOf(id) : { name: '', untertitel: '' };
+  $('#sheetIn').innerHTML = `<h3>${id ? esc(b.name) : t('books.new')}</h3>
+    <label class="muted">${t('books.name')}</label><input id="bkNew" maxlength="80" value="${esc(b.name)}" placeholder="${esc(t('books.namePh'))}">
+    <label class="muted" style="display:block;margin-top:10px">${t('books.sub')}</label><input id="bkSub" maxlength="120" value="${esc(b.untertitel)}" placeholder="${esc(t('books.subPh'))}">
+    <div class="row2"><button class="btn" onclick="${id ? `bookSave(${id})` : 'bookCreate(false)'}">${id ? t('books.save') : t('books.create')}</button>
+      <button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>
+    ${id && b.anzahl > 1 ? `<p style="margin-top:14px"><a href="#" class="muted" onclick="bookSort(${id});return false">${t('books.sortAz')}</a></p>` : ''}
+    ${id ? `<p style="margin-top:8px"><a href="#" class="muted" onclick="bookDelete(${id});return false">${t('books.delete')}</a></p>` : ''}`;
+  $('#sheet').classList.add('on');
+  setTimeout(() => $('#bkNew') && $('#bkNew').focus(), 50);
+}
+async function bookSave(id) {
+  const r = await api(`kochbuecher/${id}`, { name: $('#bkNew').value, untertitel: $('#bkSub').value }).catch(offline);
+  if (r.error) return toast(r.error);
+  bookPut(r); closeSheet(); renderRecipes(); toast(t('books.saved'));
+}
+async function bookSort(id) {
+  const b = bookOf(id), names = Object.fromEntries((RECIPES || []).map(r => [r.slug, r.name]));
+  const order = [...b.slugs].sort((x, y) => (names[x] || x).localeCompare(names[y] || y, LANG));
+  const r = await api(`kochbuecher/${id}`, { reihenfolge: order }).catch(offline);
+  if (r.error) return toast(r.error);
+  bookPut(r); closeSheet(); renderRecipes(); toast(t('books.saved'));
+}
+async function bookDelete(id) {
+  const b = bookOf(id);
+  if (!window.confirm(t('books.deleteAsk', { name: b.name }))) return;
+  const r = await api(`kochbuecher/${id}/weg`, {}).catch(offline);
+  if (r.error) return toast(r.error);
+  BOOKS = BOOKS.filter(x => x.id !== id); RFILTER = 'books'; closeSheet(); renderRecipes(); toast(t('books.deleted'));
+}
+function bookPdf(id) {
+  const b = bookOf(id);
+  pdfSheet(b.name, t('books.pdfInfo'), `kochbuch/${id}.pdf?lang=${LANG}`, b.name.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf');
 }
 // ----- Share a recipe by link: a public, read-only page of this recipe, revocable -----
 async function shareSheet() {

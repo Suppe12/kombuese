@@ -44,6 +44,8 @@ import pantry
 import photos
 import scrape
 import share
+import cookbooks
+import cookbook_pdf
 import updates
 import video
 import week
@@ -546,7 +548,7 @@ class H(BaseHTTPRequestHandler):
             if self.user and self.user["scope"] == "calendar":
                 self.send(403, {"error": "Dieses Token gilt nur für den Kalender"})
                 return True
-            if self.user and self.user["via"] == "internal" and not (method == "GET" and p.startswith(("/rezept/", "/mimg/"))):
+            if self.user and self.user["via"] == "internal" and not (method == "GET" and p.startswith(("/rezept/", "/mimg/", "/kochbuch/"))):
                 self.send(403, {"error": "nicht erlaubt"})
                 return True
             if self.user and self.user["via"] == "agent" and (not p.startswith("/api/") or p.startswith(("/api/me", "/api/users", "/api/tokens", "/api/integrations", "/api/ai", "/api/notify", "/api/backup", "/api/household", "/api/invites", "/api/members", "/api/push"))):
@@ -711,6 +713,40 @@ class H(BaseHTTPRequestHandler):
                 self.send(404, {"error": "unbekannt"})
         except store.Error as e:
             self.send(404, {"error": str(e)})
+        return True
+
+    def _cookbooks(self, method, p):
+        """Cookbooks: everyone in the household sees them, the one who made a book and the admins change it.
+        GET/POST /api/kochbuecher (list, new {name, untertitel}), GET/POST /api/kochbuecher/<id> (one with its recipes,
+        change {name, untertitel, reihenfolge}), POST /api/kochbuecher/<id>/weg, POST /api/kochbuecher/<id>/rezepte
+        {slug, drin}."""
+        me = self.user
+        m = re.fullmatch(r"/api/kochbuecher(?:/(\d+)(/weg|/rezepte)?)?", p)
+        try:
+            if not m:
+                self.send(404, {"error": "unbekannt"})
+            elif not m.group(1) and method == "GET":
+                self.send(200, cookbooks.list_all(me))
+            elif not m.group(1) and method == "POST":
+                if me["via"] == "agent":
+                    raise PermissionError("nicht erlaubt")
+                b = self.body()
+                self.send(200, cookbooks.create(b.get("name"), b.get("untertitel"), me))
+            elif not m.group(2) and method == "GET":
+                self.send(200, cookbooks.get(m.group(1), me))
+            elif not m.group(2) and method == "POST":
+                self.send(200, cookbooks.update(m.group(1), self.body(), me))
+            elif m.group(2) == "/weg" and method == "POST":
+                self.send(200, cookbooks.delete(m.group(1), me))
+            elif m.group(2) == "/rezepte" and method == "POST":
+                b = self.body()
+                self.send(200, cookbooks.set_recipe(m.group(1), str(b.get("slug") or ""), b.get("drin", True) is not False, me))
+            else:
+                self.send(404, {"error": "unbekannt"})
+        except PermissionError as e:
+            self.send(403, {"error": str(e)})
+        except store.Error as e:
+            self.send(404 if "nicht gefunden" in str(e) else 400, {"error": str(e)})
         return True
 
     def _integrations(self, method, p):
@@ -901,6 +937,8 @@ class H(BaseHTTPRequestHandler):
             return self._households(method, p)
         if p.startswith("/api/freigaben") or re.fullmatch(r"/api/rezepte/[a-z0-9-]{1,120}/teilen", p):  # shared links
             return self._shares(method, p)
+        if p.startswith("/api/kochbuecher"):  # cookbooks of the household
+            return self._cookbooks(method, p)
         if p.startswith("/api/invites"):  # invitations into this household, its admins
             if me["role"] != "admin" or me["via"] != "session":
                 self.send(403, {"error": "Nur für Admins"})
@@ -1042,6 +1080,19 @@ class H(BaseHTTPRequestHandler):
                     return self.send(404, {"error": str(e)})
                 except printing.Error as e:
                     return self.send(502, {"error": str(e)})
+            m = re.fullmatch(r"/kochbuch/(\d+)(\.pdf|/druck)", p)
+            if m:  # cookbook: the PDF (cover, contents, recipes, back cover) or the page Gotenberg renders it from
+                lang = q.get("lang", ["de"])[0]
+                try:
+                    if m.group(2) == "/druck":
+                        return self.send(200, cookbook_pdf.html(m.group(1), lang, self.user), "text/html; charset=utf-8", {"Cache-Control": "no-cache"})
+                    data = cookbook_pdf.pdf(m.group(1), lang, self.user)
+                    name = re.sub(r"[^A-Za-z0-9-]+", "-", store.slugify(cookbooks.get(m.group(1), self.user)["name"]).title()) + ".pdf"
+                    return self.send(200, data, "application/pdf", {"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "no-cache"})
+                except store.Error as e:
+                    return self.send(404, {"error": str(e)})
+                except cookbook_pdf.Error as e:
+                    return self.send(400 if "Rezepte" in str(e) else 502, {"error": str(e)})
             m = re.fullmatch(r"/rezept/([a-z0-9-]{1,120})/druck", p)
             if m:  # print view / PDF (?portionen=4&drucken=1 opens the print dialog right away)
                 try:
@@ -2095,6 +2146,7 @@ def init_household():
     pantry.init()
     ai.init()
     household.init()
+    cookbooks.init()
     with db() as con:  # images of a photo import that no longer waits are removed (also leftovers older than 2 days)
         st = meta_get(con, "fotoimport", {})
     photos.clear(st.get("bilder_key") if st.get("state") in ("requested", "running") else None)

@@ -97,16 +97,19 @@ h2 { font-size: 13pt; color: #ef6c45; margin: 0 0 2mm; break-after: avoid; page-
 PDF_CSS = ".blatt { width: 182mm; max-width: none; padding: 0; margin: 0; } .knopf { display: none; }"
 PDF_JS = """<script>
 (function () {
-  const sp = document.querySelector('.spalten'), L = sp.children[0], R = sp.children[1];
-  const N = document.querySelector('.notizen'), H = document.querySelector('.hinweise');
-  if (N) {
-    R.appendChild(N); if (H) R.appendChild(H);
-    if (R.offsetHeight > L.offsetHeight + 15) { sp.after(N); if (H) N.after(H); }
-  } else if (H) {
-    R.appendChild(H); if (R.offsetHeight > L.offsetHeight + 15) sp.after(H);
-  }
-  const mm = 96 / 25.4, seite = (297 - 13 - 14) * mm, b = document.querySelector('.blatt'), h = b.scrollHeight;
-  if (h > seite && h < seite * 1.12) b.style.zoom = (seite / h * 0.985).toFixed(3);
+  const mm = 96 / 25.4, seite = (297 - 13 - 14) * mm;
+  document.querySelectorAll('.blatt').forEach(b => {  // one sheet per recipe (a cookbook has many)
+    const sp = b.querySelector('.spalten'), L = sp.children[0], R = sp.children[1];
+    const N = b.querySelector('.notizen'), H = b.querySelector('.hinweise');
+    if (N) {
+      R.appendChild(N); if (H) R.appendChild(H);
+      if (R.offsetHeight > L.offsetHeight + 15) { sp.after(N); if (H) N.after(H); }
+    } else if (H) {
+      R.appendChild(H); if (R.offsetHeight > L.offsetHeight + 15) sp.after(H);
+    }
+    const h = b.scrollHeight;
+    if (h > seite && h < seite * 1.12) b.style.zoom = (seite / h * 0.985).toFixed(3);
+  });
 })();
 </script>"""
 
@@ -145,9 +148,9 @@ def _share_bar(token, portions, orig, _):
             f'<a class="b" href="/s/{_e(token)}.pdf{pdf_q}">📄 PDF</a></div>')
 
 
-def recipe_page(r, portions_arg=None, print_now=False, pdf=False, lang="de", share=None):
-    """share: token of a public link (share.py) → public page: photo and PDF through /s/<token>, servings form, no script."""
-    lang = "en" if lang == "en" else "de"  # ?lang= comes straight from the URL and goes into <html lang>: no reflected HTML (security review)
+def recipe_sheet(r, portions_arg=None, lang="de", share=None):
+    """The sheet of one recipe (<div class="blatt">): the print view shows one, a cookbook (cookbook_pdf.py) many."""
+    lang = "en" if lang == "en" else "de"
     _ =(lambda x: EN.get(x, x)) if lang == "en" else (lambda x: x)  # noqa: E731
     _u = (lambda x: UNITS_EN.get(x, x)) if lang == "en" else (lambda x: x)  # noqa: E731
     portions = float(portions_arg or r["portionen"] or 1)
@@ -202,13 +205,7 @@ def recipe_page(r, portions_arg=None, print_now=False, pdf=False, lang="de", sha
     if share and short and re.fullmatch(r"https?://[^\s\"'<>]+", r.get("quelle") or ""):
         source = f'<a href="{_e(r["quelle"])}" rel="noopener noreferrer nofollow">{_e(short)}</a>'
     footer = " · ".join(x for x in (hints, f"<b>{_('Quelle')}:</b> " + source if short else "") if x)
-    head = ('<meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer">'
-            f"<style>{SHARE_CSS}</style>") if share else ""
-    bar = (_share_bar(share, portions, orig, _) if share else
-           f"""<div class="knopf"><button class="g" onclick="history.length > 1 ? history.back() : window.close()">{_("Zurück")}</button><button onclick="location.href = location.pathname.replace(/\\/druck$/, '.pdf') + location.search.replace(/&?drucken=1/, '')">📄 PDF</button></div>""")
-    return f"""<!doctype html>
-<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{_e(r["name"])}</title><style>{CSS}</style>{head}</head><body><div class="blatt">
+    return f"""<div class="blatt">
 <div class="kopf{'' if photo else ' ohnebild'}"><div>
   <h1 class="serif">{_e(r["name"])}</h1>
   <div class="meta"><b>{_e(portions_text)}</b>{f" · {_e(times)}" if times else ""}</div>
@@ -223,7 +220,22 @@ def recipe_page(r, portions_arg=None, print_now=False, pdf=False, lang="de", sha
 {f'<div class="notizen"><h2 class="serif">{_("Notizen")}</h2>{notes}</div>' if notes else ""}
 {f'<p class="hinweise">{footer}</p>' if footer else ""}
 {f'<p class="geteilt">{_("Geteilt mit Kombüse")}</p>' if share else ""}
-</div>
+</div>"""
+
+
+def recipe_page(r, portions_arg=None, print_now=False, pdf=False, lang="de", share=None):
+    """share: token of a public link (share.py) → public page: photo and PDF through /s/<token>, servings form, no script."""
+    lang = "en" if lang == "en" else "de"  # ?lang= comes straight from the URL and goes into <html lang>: no reflected HTML (security review)
+    _ =(lambda x: EN.get(x, x)) if lang == "en" else (lambda x: x)  # noqa: E731
+    portions = float(portions_arg or r["portionen"] or 1)
+    orig = float(r["portionen"] or 1)
+    head = ('<meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer">'
+            f"<style>{SHARE_CSS}</style>") if share else ""
+    bar = (_share_bar(share, portions, orig, _) if share else
+           f"""<div class="knopf"><button class="g" onclick="history.length > 1 ? history.back() : window.close()">{_("Zurück")}</button><button onclick="location.href = location.pathname.replace(/\\/druck$/, '.pdf') + location.search.replace(/&?drucken=1/, '')">📄 PDF</button></div>""")
+    return f"""<!doctype html>
+<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_e(r["name"])}</title><style>{CSS}</style>{head}</head><body>{recipe_sheet(r, portions_arg, lang, share)}
 {bar}
 {"<script>window.addEventListener('load', () => setTimeout(() => window.print(), 600));</script>" if print_now else ""}
 {f"<style>{PDF_CSS}</style>{PDF_JS}" if pdf else ""}
@@ -244,20 +256,28 @@ class Error(Exception):
 
 
 def pdf(slug, portions_arg=None, lang="de"):
+    return render(f"/rezept/{slug}/druck?pdf=1&lang={'en' if lang == 'en' else 'de'}" + (f"&portionen={portions_arg:g}" if portions_arg else ""))
+
+
+def render(path, timeout=70, wait_for=None):
+    """PDF of one of our own pages (path below SELF_URL), rendered by Gotenberg. wait_for: JavaScript expression
+    Chromium waits for (true) before printing."""
     import urllib.error
     import urllib.request
     import uuid
-    url = f"{SELF_URL}/rezept/{slug}/druck?pdf=1&lang={'en' if lang == 'en' else 'de'}" + (f"&portionen={portions_arg:g}" if portions_arg else "")
+    url = SELF_URL + path
     import households  # internal key of the household: without a login Gotenberg may only load the print view and images
     fields = {"url": url, "printBackground": "true", "preferCssPageSize": "true", "waitDelay": "0.3s",
               "extraHttpHeaders": json.dumps({"Authorization": "Bearer " + households.internal_token()})}
+    if wait_for:
+        fields["waitForExpression"] = wait_for
     boundary = uuid.uuid4().hex
     body = b"".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items())
     body += f"--{boundary}--\r\n".encode()
     req = urllib.request.Request(PDF_SERVICE, data=body, method="POST",
                                  headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
     try:
-        with urllib.request.urlopen(req, timeout=70) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
     except urllib.error.HTTPError as e:
         raise Error(f"PDF-Dienst: HTTP {e.code} {e.read()[:200].decode('utf-8', 'replace')}") from None
