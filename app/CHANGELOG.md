@@ -2,7 +2,7 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
-## Noch nicht veröffentlicht
+## 1.3.0 – 2026-12-07
 - Kochbücher: Rezepte in eigenen Kochbüchern sammeln (ein Rezept kann in mehreren stecken), unter Rezepte → 📚 Kochbücher. Jedes Kochbuch als PDF mit Deckblatt (Foto-Collage und Titel), Inhaltsverzeichnis mit Seitenzahlen, allen Rezepten und gestalteter Rückseite. Der ganze Haushalt sieht alle Kochbücher, ändern dürfen wer es angelegt hat und Admins
 - Lange Links in Rezeptnotizen (z. B. Bildnachweise) brechen am Handy um, statt die Seite seitlich verschiebbar zu machen
 

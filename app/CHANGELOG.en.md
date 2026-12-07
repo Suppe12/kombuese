@@ -2,7 +2,7 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
-## Unreleased
+## 1.3.0 – 2026-12-07
 - Cookbooks: collect recipes in your own cookbooks (a recipe can be in several), under Recipes → 📚 Cookbooks. Each cookbook as a PDF with a cover (photo collage and title), contents with page numbers, all its recipes and a designed back cover. The whole household sees every cookbook; the one who made it and admins can change it
 - Long links in recipe notes (e.g. photo credits) wrap on phones instead of making the page scroll sideways
 
