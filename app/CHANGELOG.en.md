@@ -2,6 +2,11 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 1.3.2 – 2026-12-07
+- Liked dishes become recipes right after “Get more”, otherwise after 5 instead of 10 minutes without swiping
+- Many likes at once (e.g. 37) all go through in one import run: it takes them ten at a time instead of a long list being cut off and a few waiting for the next run. `GET /api/likes` has `?limit=` for this
+- If what is left of today's AI limit is probably not enough for a job (estimated from the last runs of the same kind), it waits until midnight instead of stopping halfway. The start page then says briefly what is waiting
+
 ## 1.3.1 – 2026-12-07
 - PDF on a computer: “Download” saves the file right away (instead of opening the Windows share dialog), “View” opens it on the same address, so no new sign-in
 - PDF in the home screen app: “View” opens the PDF through a link that is valid for 30 minutes and needs no sign-in

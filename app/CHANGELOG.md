@@ -2,6 +2,11 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 1.3.2 – 2026-12-07
+- Gelikte Gerichte werden gleich nach „Nachschub holen“ zu Rezepten, sonst schon nach 5 statt 10 Minuten ohne Swipen
+- Viele Likes auf einmal (z. B. 37) gehen in einem Import-Lauf ganz durch: er holt sie in Zehnerpaketen, statt dass eine lange Liste abgeschnitten wird und ein paar bis zum nächsten Lauf liegen bleiben. `GET /api/likes` kennt dafür `?limit=`
+- Reicht das restliche KI-Tageslimit für eine Aktion voraussichtlich nicht (geschätzt aus den letzten Läufen derselben Art), wartet sie bis Mitternacht, statt mittendrin abzubrechen. Die Startseite zeigt dann einen kurzen Hinweis, was wartet
+
 ## 1.3.1 – 2026-12-07
 - PDF am Computer: „Herunterladen“ speichert die Datei direkt (statt das Teilen-Fenster von Windows zu öffnen), „Ansehen“ öffnet sie auf derselben Adresse, also ohne erneute Anmeldung
 - PDF in der Homescreen-App: „Ansehen“ öffnet das PDF über einen Link, der 30 Minuten gilt und keine Anmeldung braucht
