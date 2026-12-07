@@ -2,7 +2,7 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
-## Noch nicht veröffentlicht
+## 1.3.1 – 2026-12-07
 - PDF am Computer: „Herunterladen“ speichert die Datei direkt (statt das Teilen-Fenster von Windows zu öffnen), „Ansehen“ öffnet sie auf derselben Adresse, also ohne erneute Anmeldung
 - PDF in der Homescreen-App: „Ansehen“ öffnet das PDF über einen Link, der 30 Minuten gilt und keine Anmeldung braucht
 - Nach der Anmeldung geht es zur Seite, die man öffnen wollte (z. B. einem PDF), statt zur Startseite

@@ -2,7 +2,7 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
-## Unreleased
+## 1.3.1 – 2026-12-07
 - PDF on a computer: “Download” saves the file right away (instead of opening the Windows share dialog), “View” opens it on the same address, so no new sign-in
 - PDF in the home screen app: “View” opens the PDF through a link that is valid for 30 minutes and needs no sign-in
 - After signing in you land on the page you wanted to open (e.g. a PDF) instead of the start page
