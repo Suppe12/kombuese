@@ -475,6 +475,11 @@ post("/api/fotoimport/state", "AI jobs", "State of the photo import (from the ru
 get("/rezept/{slug}/druck", "recipes", "Print view of a recipe (HTML)",
     query=[("portionen", n(), "Servings"), ("drucken", s(), "1 = open the print dialog"), ("pdf", s(), "1 = layout for the PDF"),
            ("lang", s(enum=["de", "en"]), "Language")], ok_type=HTML, ok=s(), errors=(404,))
+post("/api/pdf-link", "recipes", "Short-lived link to a recipe or cookbook PDF that needs no login",
+     desc="For „View“ in the home screen app, which opens the PDF on another address of the installation. The link opens only "
+          "this PDF, for 30 minutes; an expired or changed link leads to the login and from there to the PDF.",
+     body=obj({"pfad": s("/rezept/<slug>.pdf or /kochbuch/<id>.pdf, with portionen and lang")}, required=("pfad",)),
+     example={"pfad": "/kochbuch/1.pdf?lang=de"}, ok=obj({"url": s("Path with h, exp and sig"), "minuten": i()}), errors=(400,))
 get("/rezept/{slug}.pdf", "recipes", "Recipe as a PDF (needs Gotenberg)",
     query=[("portionen", n(), "Servings"), ("lang", s(enum=["de", "en"]), "Language")], ok_type="application/pdf",
     ok=s(contentMediaType="application/pdf"), errors=(404, 502))

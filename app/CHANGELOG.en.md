@@ -2,6 +2,11 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## Unreleased
+- PDF on a computer: “Download” saves the file right away (instead of opening the Windows share dialog), “View” opens it on the same address, so no new sign-in
+- PDF in the home screen app: “View” opens the PDF through a link that is valid for 30 minutes and needs no sign-in
+- After signing in you land on the page you wanted to open (e.g. a PDF) instead of the start page
+
 ## 1.3.0 – 2026-12-07
 - Cookbooks: collect recipes in your own cookbooks (a recipe can be in several), under Recipes → 📚 Cookbooks. Each cookbook as a PDF with a cover (photo collage and title), contents with page numbers, all its recipes and a designed back cover. The whole household sees every cookbook; the one who made it and admins can change it
 - Long links in recipe notes (e.g. photo credits) wrap on phones instead of making the page scroll sideways

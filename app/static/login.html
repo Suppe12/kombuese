@@ -115,7 +115,12 @@ async function submitLogin(e) {
     body: JSON.stringify({ username: $('#u').value.trim(), password: $('#p').value, remember: $('#r').checked }) }).then(x => x.json()).catch(offline);
   $('#b').disabled = false;
   if (r.error) { $('#error').textContent = srv(r.error); return; }
-  location.replace('./');
+  location.replace(nextPage());
+}
+// ?next= from the server: the page you wanted before signing in (only paths of this installation)
+function nextPage() {
+  const n = new URLSearchParams(location.search).get('next') || '';
+  return /^\/(?![\/\\])[^\\]*$/.test(n) && !/^\/(login|setup|auth\/)/.test(n) ? n : './';
 }
 async function restoreBackup(e) {
   e.preventDefault(); $('#berror').textContent = '';

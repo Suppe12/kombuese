@@ -535,6 +535,12 @@ class H(BaseHTTPRequestHandler):
                     self.send(404, {"error": "unbekannt"}, extra={"Cache-Control": "no-store"})
                 return True
             self.user = households.identify(self.headers, q)  # auth.identify plus the household
+            if not self.user and method == "GET" and "sig" in q and printing.LINK_PATH.fullmatch(p):
+                hid = printing.check_link(p, u.query)  # short-lived PDF link (printing.pdf_link): this one PDF, no login
+                if hid is None:  # expired or wrong: sign in, then on to the PDF
+                    self._redirect("/login?next=" + quote(printing.link_target(p, u.query), safe=""))
+                    return True
+                self.user = {"id": 0, "username": "pdf-link", "role": "member", "via": "pdflink", "scope": "read", "household_id": hid}
             if self.user:
                 store.set_household(self.user["household_id"])
             if self.user and self.user.get("cookie_legacy"):  # session with the older cookie name: move it to the new cookie name
@@ -555,8 +561,8 @@ class H(BaseHTTPRequestHandler):
                 self.send(403, {"error": "nicht erlaubt"})  # AI runs inside the app (jobs.py) also check their paths themselves
                 return True
             if not self.user:
-                if method == "GET" and not p.startswith("/api/"):
-                    self._redirect("/login")
+                if method == "GET" and not p.startswith("/api/"):  # after signing in, back to where you wanted to go
+                    self._redirect("/login" + ("" if p == "/" else "?next=" + quote(self.path, safe="")))
                 else:
                     self.send(401, {"error": "Nicht angemeldet", "login": True})
                 return True
@@ -937,6 +943,12 @@ class H(BaseHTTPRequestHandler):
             return self._households(method, p)
         if p.startswith("/api/freigaben") or re.fullmatch(r"/api/rezepte/[a-z0-9-]{1,120}/teilen", p):  # shared links
             return self._shares(method, p)
+        if p == "/api/pdf-link" and method == "POST":  # {pfad: "/rezept/<slug>.pdf?portionen=2"} → {url}, valid 30 min
+            try:
+                self.send(200, {"url": printing.pdf_link(self.body().get("pfad"), hid), "minuten": printing.LINK_MINUTES})
+            except printing.Error as e:
+                self.send(400, {"error": str(e)})
+            return True
         if p.startswith("/api/kochbuecher"):  # cookbooks of the household
             return self._cookbooks(method, p)
         if p.startswith("/api/invites"):  # invitations into this household, its admins

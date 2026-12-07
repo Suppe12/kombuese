@@ -283,3 +283,57 @@ def render(path, timeout=70, wait_for=None):
         raise Error(f"PDF-Dienst: HTTP {e.code} {e.read()[:200].decode('utf-8', 'replace')}") from None
     except urllib.error.URLError as e:
         raise Error(f"PDF-Dienst nicht erreichbar: {e.reason}") from None
+
+
+# ---------- short-lived PDF links ----------
+# „Ansehen“ in the home screen app opens the PDF on another address of the installation (otherwise iOS shows it inside
+# the app window without a way back). There is no session, so the link carries its own permission: household, expiry
+# and an HMAC over path and parameters. It opens only this one PDF and only for LINK_MINUTES.
+LINK_PATH = re.compile(r"/(rezept/[a-z0-9-]{1,120}|kochbuch/\d+)\.pdf")
+LINK_PARAMS = ("portionen", "lang")
+LINK_MINUTES = 30
+
+
+def _link_sig(msg):
+    import hashlib
+    import hmac
+    import secretbox
+    key = hmac.new(secretbox._key()[1], b"kombuese pdf link", hashlib.sha256).digest()
+    return hmac.new(key, msg.encode(), hashlib.sha256).hexdigest()
+
+
+def pdf_link(path, hid, now=None):
+    """/rezept/<slug>.pdf?portionen=2&lang=de (or /kochbuch/<id>.pdf?lang=) → the same with h, exp and sig."""
+    import time
+    from urllib.parse import parse_qsl, urlencode, urlsplit
+    u = urlsplit("/" + str(path or "").lstrip("/"))
+    if not LINK_PATH.fullmatch(u.path):
+        raise Error("kein PDF")
+    q = [(k, v) for k, v in parse_qsl(u.query) if k in LINK_PARAMS]
+    q += [("h", str(int(hid))), ("exp", str(int(now or time.time()) + LINK_MINUTES * 60))]
+    msg = u.path + "?" + urlencode(q)
+    return msg + "&sig=" + _link_sig(msg)
+
+
+def check_link(path, query, now=None):
+    """Household id if the query is a valid, unexpired link for this path (pdf_link), else None."""
+    import hmac
+    import time
+    from urllib.parse import parse_qsl
+    i = (query or "").rfind("&sig=")
+    if i < 0 or not LINK_PATH.fullmatch(path or ""):
+        return None
+    if not hmac.compare_digest(query[i + 5:], _link_sig(path + "?" + query[:i])):
+        return None
+    q = dict(parse_qsl(query[:i]))
+    try:
+        return int(q["h"]) if int(q["exp"]) >= (now or time.time()) else None
+    except (KeyError, ValueError):
+        return None
+
+
+def link_target(path, query):
+    """Path and query of an expired link without its signature (where the login sends you back to)."""
+    from urllib.parse import parse_qsl, urlencode
+    q = [(k, v) for k, v in parse_qsl(query or "") if k in LINK_PARAMS]
+    return path + ("?" + urlencode(q) if q else "")

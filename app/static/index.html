@@ -1939,23 +1939,39 @@ function recipePdf() {  // PDF in the language of the recipe
   pdfSheet(r.name, t('pdf.servings', { n }), `rezept/${r.slug}.pdf?portionen=${n}&lang=${r.sprache || LANG}`,
     r.name.replace(/[\\/:*?"<>|]+/g, '-') + (n != r.portionen ? ' ' + t('pdf.fileServings', { n }) : '') + '.pdf');
 }
-// PDF of a recipe or a cookbook: on the phone fetched first and handed to the share sheet, else opened in a new tab
+// PDF of a recipe or a cookbook. Phone: fetched first and handed to the share sheet (save to Files, send). Computer:
+// fetched first and downloaded as a file. „Ansehen“ opens it in a new tab on the same address (signed in there);
+// in the home screen app on another address of the installation (iOS would show it inside the app window without a
+// way back) with a short-lived link that needs no login (printing.pdf_link, 30 minutes)
 async function pdfSheet(title, info, path, fileName) {
-  const other = (CONFIG.urls.find(u => { try { return new URL(u).host !== location.host; } catch (e) { return false; } }) || location.origin) + '/';
-  const share = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] }));
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const share = phone && !!(navigator.canShare && window.File && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] }));
+  const fetchIt = share || !phone;
   PDF_FILE = null;
-  $('#sheetIn').innerHTML = `<h3>📄 ${esc(title)}</h3><p class="muted">${esc(info)}${share ? t('pdf.creating') : ''}</p>
+  $('#sheetIn').innerHTML = `<h3>📄 ${esc(title)}</h3><p class="muted">${esc(info)}${fetchIt ? t('pdf.creating') : ''}</p>
     <div class="row2" style="flex-direction:column">
-      ${share ? `<button class="btn" id="bPdfShare" disabled onclick="pdfShare()">${t('pdf.share')}</button>` : ''}
-      <a class="btn ${share ? 'ghost' : ''}" style="text-align:center;text-decoration:none" href="${other + path}" target="_blank" rel="noopener">${share ? t('pdf.view') : t('pdf.viewThere')}</a>
+      ${fetchIt ? `<button class="btn" id="bPdf" disabled onclick="${share ? 'pdfShare()' : 'pdfDownload()'}">${share ? t('pdf.share') : t('pdf.download')}</button>` : ''}
+      <a class="btn ${fetchIt ? 'ghost' : ''}" id="aPdf" style="text-align:center;text-decoration:none" href="${esc(path)}" target="_blank" rel="noopener">${fetchIt ? t('pdf.view') : t('pdf.viewThere')}</a>
       <button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>`;
   $('#sheet').classList.add('on');
-  if (!share) return;
+  if (app) {
+    const other = (CONFIG.urls.find(u => { try { return new URL(u).host !== location.host; } catch (e) { return false; } }) || location.origin).replace(/\/$/, '');
+    api('pdf-link', { pfad: '/' + path }).then(r => { const a = $('#aPdf'); if (!r.error && a) a.href = other + r.url; }).catch(() => {});
+  }
+  if (!fetchIt) return;
   try {
     const blob = await fetch(path).then(x => { if (!x.ok) throw new Error('PDF failed'); return x.blob(); });
     PDF_FILE = new File([blob], fileName, { type: 'application/pdf' });
-    const b = $('#bPdfShare'); if (b) { b.disabled = false; $('#sheetIn p.muted').textContent = info + t('pdf.ready'); }
+    const b = $('#bPdf'); if (b) { b.disabled = false; $('#sheetIn p.muted').textContent = info + t('pdf.ready'); }
   } catch (e) { toast(t('pdf.failed')); }
+}
+function pdfDownload() {
+  if (!PDF_FILE) return;
+  const a = document.createElement('a'), url = URL.createObjectURL(PDF_FILE);
+  a.href = url; a.download = PDF_FILE.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  closeSheet();
 }
 async function pdfShare() {
   if (!PDF_FILE) return;

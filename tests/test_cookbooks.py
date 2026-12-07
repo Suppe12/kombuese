@@ -127,5 +127,33 @@ class CookbookTest(ServerTestCase):
         self.assertEqual(member.get(f"/kochbuch/{book['id']}.pdf").status, 200, "the household sees every book")
 
 
+    def test_short_lived_pdf_link(self):
+        slug = self.recipe("Linkgericht", zutaten_text="1 Ei", schritte_text="Kochen")
+        book = self.ok(self.admin.post("/api/kochbuecher", {"name": "Linkbuch"}))
+        self.ok(self.admin.post(f"/api/kochbuecher/{book['id']}/rezepte", {"slug": slug}))
+        guest = self.server.client(app_header=False)
+        for path in (f"/rezept/{slug}.pdf?portionen=3&lang=en", f"/kochbuch/{book['id']}.pdf?lang=de"):
+            url = self.ok(self.admin.post("/api/pdf-link", {"pfad": path}))["url"]
+            self.assertTrue(url.startswith(path.split("?")[0] + "?") and "&sig=" in url, url)
+            r = guest.get(url)
+            self.assertEqual((r.status, r.header("content-type")), (200, "application/pdf"), r)
+            # changed or misused: back to the login, which then leads to the PDF
+            for bad in (url.replace("lang=", "lang=x"), url[:-1] + ("0" if url[-1] != "0" else "1"), url.split("&sig=")[0]):
+                r = guest.get(bad)
+                self.assertEqual(r.status, 302, bad)
+                self.assertTrue(r.header("location").startswith("/login?next=%2F"), r.header("location"))
+        url = self.ok(self.admin.post("/api/pdf-link", {"pfad": f"/rezept/{slug}.pdf"}))["url"]
+        sig = url.split("?", 1)[1]
+        for other in (f"/rezept/{slug}/druck?{sig}", f"/api/rezepte?{sig}", f"/api/rezepte/{slug}?{sig}", f"/kochbuch/{book['id']}/druck?{sig}"):
+            self.assertIn(guest.get(other).status, (302, 401), other)
+        self.assertEqual(self.admin.post("/api/pdf-link", {"pfad": "/api/rezepte"}).status, 400)
+
+    def test_login_leads_back(self):
+        guest = self.server.client(app_header=False)
+        r = guest.get("/rezept/irgendwas/druck?portionen=2")
+        self.assertEqual(r.header("location"), "/login?next=%2Frezept%2Firgendwas%2Fdruck%3Fportionen%3D2")
+        self.assertEqual(guest.get("/").header("location"), "/login")
+
+
 if __name__ == "__main__":
     unittest.main()

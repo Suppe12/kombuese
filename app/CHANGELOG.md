@@ -2,6 +2,11 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## Noch nicht veröffentlicht
+- PDF am Computer: „Herunterladen“ speichert die Datei direkt (statt das Teilen-Fenster von Windows zu öffnen), „Ansehen“ öffnet sie auf derselben Adresse, also ohne erneute Anmeldung
+- PDF in der Homescreen-App: „Ansehen“ öffnet das PDF über einen Link, der 30 Minuten gilt und keine Anmeldung braucht
+- Nach der Anmeldung geht es zur Seite, die man öffnen wollte (z. B. einem PDF), statt zur Startseite
+
 ## 1.3.0 – 2026-12-07
 - Kochbücher: Rezepte in eigenen Kochbüchern sammeln (ein Rezept kann in mehreren stecken), unter Rezepte → 📚 Kochbücher. Jedes Kochbuch als PDF mit Deckblatt (Foto-Collage und Titel), Inhaltsverzeichnis mit Seitenzahlen, allen Rezepten und gestalteter Rückseite. Der ganze Haushalt sieht alle Kochbücher, ändern dürfen wer es angelegt hat und Admins
 - Lange Links in Rezeptnotizen (z. B. Bildnachweise) brechen am Handy um, statt die Seite seitlich verschiebbar zu machen
