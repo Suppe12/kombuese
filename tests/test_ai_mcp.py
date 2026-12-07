@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+import time
 import unittest
 from datetime import datetime, timedelta
 
@@ -100,6 +101,25 @@ class AiSettingsTest(ServerTestCase):
         # no daily limit: nothing to show
         self.ok(self.admin.post("/api/ai", {"day_budget": 0}))
         self.assertIsNone(self.ok(m.get("/api/ai/status"))["day_percent"])
+
+    def test_job_waits_when_day_limit_too_small(self):
+        # two refills today at 0.40 each: 0.80 of 1.00 spent, the next one (estimated 0.40) would not fit
+        self.ok(self.admin.post("/api/ai", {"provider": "openai", "base_url": dead_url(), "model": "fake-model", "day_budget": 1}))
+        now = datetime.now().isoformat(timespec="seconds")
+        with sqlite3.connect(os.path.join(self.server.data, "food-tinder.db")) as c:
+            for _ in range(2):
+                c.execute("INSERT INTO ai_runs(job, started, ended, state, cost) VALUES('refill', ?, ?, 'done', 0.4)", (now, now))
+        self.ok(self.admin.post("/api/nachschub", {}))
+        time.sleep(3)  # the scheduler had its chance: the refill must still wait instead of running into the limit
+        st = self.ok(self.admin.get("/api/ai/status"))
+        self.assertEqual(st["waiting"], [{"job": "refill", "estimate": 0.4}])
+        self.assertTrue(st["day_reset"].endswith("T00:00"))
+        self.assertEqual(self.ok(self.admin.get("/api/status"))["refill"]["state"], "requested")
+        # a larger limit lets it go (other tests of this class add runs of today too)
+        self.ok(self.admin.post("/api/ai", {"day_budget": 100}))
+        self.assertEqual(self.ok(self.admin.get("/api/ai/status"))["waiting"], [])
+        self.ok(self.admin.post("/api/ai", {"provider": "off", "day_budget": 0}))
+        self.ok(self.admin.post("/api/nachschub/state", {"state": "idle"}))
 
     def test_active_provider_makes_work_idle(self):
         # an OpenAI-compatible provider pointing to a dead local port: active, but nothing is requested

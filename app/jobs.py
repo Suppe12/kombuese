@@ -7,7 +7,7 @@ Jobs (started by buttons in the app, found in the meta table like the worker did
   swap     swap one dish in the proposal                 meta wochenplan = requested, modus tauschen
   prep     meal prep sequence for a prep day             meta mealprep_job = requested
   link     recipe from a pasted link                     meta linkimport = requested
-  import   liked cards become recipes                    likes pending and the last swipe 10 min ago
+  import   liked cards become recipes                    likes pending and the last swipe 5 min ago, or right after a refill
   pantry   dishes from what is in cupboard and freezer   meta kochideen = requested
   photo    recipe from photos or screenshots             meta fotoimport = requested, images in photos.py
   reheat   reheating tips for recipes without them       meta aufwaermen = requested (reheat.py)
@@ -76,6 +76,8 @@ QUEUE += (("aufwaermen", "reheat"),)
 _current = {"job": None, "since": None, "household": None}  # one run at a time for the whole installation
 _wake = threading.Event()  # set when a job is requested, so the scheduler does not wait for its next round
 _last_import = store.PerHousehold()
+_import_next = store.PerHousehold()  # a refill was requested: import the pending likes right after it
+IMPORT_QUIET = 300  # seconds without a swipe before the likes are imported
 
 
 # ---------- helpers ----------
@@ -383,12 +385,13 @@ Wish of the household for this refill: {wish}
 Limits: do not create or delete recipes (the import after a like does that), no week plans, nothing to the shopping list, no settings."""),
     "import": ("Import of liked cards", """Task: the household liked dishes in the swipe stack (right = like, up = ★ this week). Turn each liked card into a full recipe in the app.
 
-1. GET /api/likes?pending=1: cards with id, url, title, reason, tags, meal, plan.
-2. For each card:
+1. GET /api/likes?pending=1&limit=10: the next 10 cards with id, url, title, reason, tags, meal, plan.
+2. For each card (every card ends with mealie or fehler, so it leaves the list):
    - Does the recipe already exist (GET /api/rezepte?suche=<name or site>, same source or same dish)? Then do not create it twice; report the card with the existing slug: POST /api/cards/<id>/mealie {{"slug": "<slug>"}} (the path name is historic).
    - Otherwise create it as described under RECIPES. Name = the card title if the original name sounds like advertising. Category from the card's meal: fruehstueck → "Frühstück", haupt → "Hauptgericht". The description may hold the card reason if the original has none.
    - Then POST /api/cards/<id>/mealie {{"slug": "<slug>"}}.
    - If it fails (page gone, no recipe found): try once to build it from web_fetch of the page. If that fails too: POST /api/cards/<id>/fehler {{"note": "<short reason>"}}.
+   Then fetch the next 10 (step 1) until the list is empty or the run is about to reach its limits; what is left goes into the next import.
 3. notify: "New in Kombüse: <name> (<servings>, <half a sentence on meal prep>) …" for each recipe. If cards with plan 1 are among them: "★ You wanted these this week: … Plan the week in the app to include them." Mention errors briefly.
 
 {recipes}
@@ -581,18 +584,48 @@ def _claim():
             if st.get("state") == "requested":
                 if job == "week" and st.get("modus") == "tauschen":
                     job = "swap"
+                if not ai.fits_today(job)[0]:  # would run into today's cost limit: stays requested until it fits again
+                    continue
+                if job == "refill":
+                    _import_next["on"] = True
                 return job, running(key, st)
         n = c.execute("SELECT COUNT(*) n FROM cards WHERE status='like'").fetchone()["n"]
         last = get("last_swipe") or None
-    if n and last and time.time() - _last_import.get("t", 0.0) > 1800:
+    if not n or not ai.fits_today("import")[0]:
+        return None, None
+    if _import_next.pop("on", False):  # „Nachschub holen“: the likes of this round go in right after the new cards
+        _last_import["t"] = time.time()
+        return "import", {"pending": n}
+    if last and time.time() - _last_import.get("t", 0.0) > 1800:
         try:
             age = time.time() - datetime.fromisoformat(last).timestamp()
         except (TypeError, ValueError):
             age = 0
-        if age >= 600:
+        if age >= IMPORT_QUIET:
             _last_import["t"] = time.time()
             return "import", {"pending": n}
     return None, None
+
+
+def waiting():
+    """Jobs held back because they would not fit into today's cost limit (estimated) → [{job, estimate}]."""
+    s = ai.settings()
+    if not ai.active() or not s["day_budget"]:
+        return []
+    out = []
+    with store.con() as c:
+        def get(k):
+            r = c.execute("SELECT value FROM meta WHERE key=?", (k,)).fetchone()
+            return json.loads(r["value"]) if r else {}
+        todo = [("swap" if job == "week" and st.get("modus") == "tauschen" else job)
+                for key, job in QUEUE for st in [get(key)] if st.get("state") == "requested"]
+        if c.execute("SELECT COUNT(*) n FROM cards WHERE status='like'").fetchone()["n"]:
+            todo.append("import")
+    for job in todo:
+        ok, est = ai.fits_today(job, s)
+        if not ok:
+            out.append({"job": job, "estimate": est})
+    return out
 
 
 def run(job, params, s=None):

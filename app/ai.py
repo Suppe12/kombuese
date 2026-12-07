@@ -21,7 +21,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import household
 import store
@@ -151,6 +151,36 @@ def day_percent(s=None):
     if s["provider"] not in ("anthropic", "openai") or not s["day_budget"]:
         return None
     return min(100, round(100 * spent_today() / s["day_budget"]))
+
+
+def estimate(job, s=None):
+    """Expected cost of a run of this job: average of its last 5 finished runs with a cost, at most the cost limit per
+    run and the daily limit (so a job never waits for ever). None without history: then nothing is held back."""
+    s = s or settings()
+    with store.con() as c:
+        rows = c.execute("SELECT cost FROM ai_runs WHERE job=? AND ended IS NOT NULL AND cost > 0 ORDER BY id DESC LIMIT 5",
+                         (job,)).fetchall()
+    if not rows:
+        return None
+    est = sum(r["cost"] for r in rows) / len(rows)
+    for cap in (s["run_budget"], s["day_budget"]):
+        if cap:
+            est = min(est, cap)
+    return round(est, 4)
+
+
+def fits_today(job, s=None):
+    """Does a run of this job fit into what is left of today's cost limit (estimated)? → (fits, estimate)."""
+    s = s or settings()
+    if not s["day_budget"]:
+        return True, None
+    est = estimate(job, s)
+    return (est is None or spent_today() + est <= s["day_budget"]), est
+
+
+def day_reset():
+    """When today's cost limit starts again: next local midnight."""
+    return (datetime.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0).isoformat(timespec="minutes")
 
 
 def _price(s, model):

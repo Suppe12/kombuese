@@ -119,6 +119,7 @@ TEXTS.de = {
   'home.noCards': "Keine neuen Gerichte, Nachschub holen",
   'home.aiToday': "KI-Tageslimit heute",
   'home.aiFull': "Tageslimit erreicht: Neue KI-Läufe starten erst morgen wieder.",
+  'home.aiWait': "Wartet bis morgen: {jobs}. Das restliche Tageslimit reicht dafür heute voraussichtlich nicht.",
   // ---- Version ----
   'version.new': "Neu: Version {v}, unten antippen für Details",
   'version.update': "Version {v} ist erschienen",
@@ -234,6 +235,8 @@ TEXTS.de = {
   'ai.job.prep': "Mealprep",
   'ai.job.test': "Test",
   'ai.job.reheat': "Aufwärm-Tipps",
+  'ai.job.photo': "Foto-Import",
+  'ai.job.pantry': "Kochideen",
   'ai.model': "Modell",
   'ai.modelPh': "z. B. qwen3:4b, gpt-5-mini",
   'ai.baseUrl': "Adresse der API (Base URL)",
@@ -1255,6 +1258,7 @@ TEXTS.en = {
   'home.noCards': "No new dishes, get more",
   'home.aiToday': "AI daily limit today",
   'home.aiFull': "Daily limit reached: new AI runs start again tomorrow.",
+  'home.aiWait': "Waiting until tomorrow: {jobs}. What is left of today's limit is probably not enough for it.",
   // ---- Version ----
   'version.new': "New: version {v}, tap at the bottom for details",
   'version.update': "Version {v} is out",
@@ -1370,6 +1374,8 @@ TEXTS.en = {
   'ai.job.prep': "Meal prep",
   'ai.job.test': "Test",
   'ai.job.reheat': "Reheating tips",
+  'ai.job.photo': "Photo import",
+  'ai.job.pantry': "Cooking ideas",
   'ai.model': "Model",
   'ai.modelPh': "e.g. qwen3:4b, gpt-5-mini",
   'ai.baseUrl': "API address (base URL)",

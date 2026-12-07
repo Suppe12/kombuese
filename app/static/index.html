@@ -451,6 +451,7 @@ header h1 { cursor: pointer; }
 .hai.high .bar i { background: var(--plan); }
 .hai.full .bar i { background: var(--nope); }
 .hai small { display: block; color: var(--muted); margin-top: 4px; }
+.hai small.hwait { color: var(--plan); }
 .htiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .htile { background: var(--card); border-radius: 16px; padding: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .htile i { font-style: normal; font-size: 20px; }
@@ -3413,7 +3414,7 @@ async function loadHome() {
   const [w1, w2, wp, , , , nut, ais] = await Promise.all([get('api/woche'), get('api/woche?start=' + isoD(next)), get('api/wochenplan'), loadShop(), loadFreezer(true),
     RECIPES ? null : fetch('api/rezepte').then(x => x.json()).then(r => { if (Array.isArray(r)) RECIPES = r; }).catch(() => {}), nutGet(),
     fetch('api/ai/status').then(x => x.json()).catch(() => ({}))]);
-  const h = { w1, w2, wp, nut, aiDay: ais && ais.day_percent, entries: [].concat(w1.eintraege || [], w2.eintraege || []), mp: null };
+  const h = { w1, w2, wp, nut, aiDay: ais && ais.day_percent, aiWait: (ais && ais.waiting) || [], entries: [].concat(w1.eintraege || [], w2.eintraege || []), mp: null };
   const prep = !w1.error && h.entries.find(e => isPrep(e) && e.date >= w1.heute);
   if (prep) { h.mp = await fetch('api/mealprep?datum=' + prep.date).then(r => r.json()).catch(() => null); if (h.mp) h.mp.tag = prep.date; }
   HOME = h; renderHome();
@@ -3497,7 +3498,12 @@ function renderHome() {
 function homeAi() {  // how much of the household's daily AI cost limit is used today (only with AI in the app and a limit)
   const p = HOME.aiDay; if (p == null) return '';
   return `<div class="hai ${p >= 100 ? 'full' : p >= 80 ? 'high' : ''}"><div class="l"><span>🤖 ${t('home.aiToday')}</span><b>${p} %</b></div>
-    <div class="bar"><i style="width:${p}%"></i></div>${p >= 100 ? `<small>${t('home.aiFull')}</small>` : ''}</div>`;
+    <div class="bar"><i style="width:${p}%"></i></div>${p >= 100 ? `<small>${t('home.aiFull')}</small>` : ''}${homeAiWait()}</div>`;
+}
+function homeAiWait() {  // jobs held back until tomorrow because today's limit would not be enough (estimated from the last runs)
+  const w = HOME.aiWait; if (!w.length) return '';
+  const names = [...new Set(w.map(x => t('ai.job.' + x.job)))].join(', ');
+  return `<small class="hwait">⏳ ${t('home.aiWait', { jobs: esc(names) })}</small>`;
 }
 // Live: a job that ends or new cards redraw the start page (status comes from refreshStatus, no extra request)
 setInterval(() => {

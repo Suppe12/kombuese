@@ -5,7 +5,7 @@ Kombüse's AI jobs are agent runs that use the app's own API as tools:
 | Job | Started by | What it does |
 |---|---|---|
 | **refill** | "Get more" on the swipe stack | learns the taste from swipes, reasons and stars, updates the taste profile, finds 15 new dishes on recipe sites and creates cards |
-| **import** | 10 minutes after the last like | turns liked cards into full recipes (ingredients, steps, nutrition, meal prep note, photo) |
+| **import** | right after a refill, otherwise 5 minutes after the last swipe | turns liked cards into full recipes (ingredients, steps, nutrition, meal prep note, photo) |
 | **link** | "+ Link" in the recipes | creates a recipe from a pasted link |
 | **week** | "Plan the week" | proposes a week plan (freezer first, starred dishes, nutrition goal, leftovers, meal prep day); you accept it in the app |
 | **swap** | "Swap" in a proposal | replaces one dish in the proposal |
@@ -42,6 +42,11 @@ spicy, dislikes, notes; ⚙️ Settings → Household). Dishes have to suit ever
 people; a week plan can be asked for a different number (guests). With several households on one installation the
 scheduler goes through them in turn; every household has its own AI settings, cost limits and run history, and a run
 only reaches its own household's data (its own internal token).
+
+**Daily cost limit:** before a run starts, the app estimates its cost from the last 5 runs of the same job. If that
+would go past what is left of today's limit, the job is not started but stays requested until the limit starts again
+at midnight; the start page says which jobs wait (`GET /api/ai/status` → `waiting`, `day_reset`). A job without
+earlier runs is never held back.
 
 ## Providers
 

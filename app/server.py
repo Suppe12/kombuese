@@ -823,7 +823,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/ai/status" and method == "GET":  # for everyone: does the AI run inside the app, which language?
             s = ai.settings()
             self.send(200, {"provider": s["provider"], "language": s["language"], "running": jobs.current(),
-                            "day_percent": ai.day_percent(s)})
+                            "day_percent": ai.day_percent(s), "waiting": jobs.waiting(), "day_reset": ai.day_reset()})
             return True
         if me["role"] != "admin" or me["via"] != "session":
             self.send(403, {"error": "Nur für Admins"})
@@ -1266,7 +1266,14 @@ class H(BaseHTTPRequestHandler):
                         where = "status='like'"
                     if q.get("plan"):
                         where += " AND plan=1"
-                    rows = con.execute(f"SELECT * FROM cards WHERE {where} ORDER BY swiped DESC").fetchall()
+                    sql, args = f"SELECT * FROM cards WHERE {where} ORDER BY swiped DESC", []
+                    if q.get("limit"):  # the import takes the likes in batches, a long list would be cut off in the tool answer
+                        try:
+                            args = [min(max(int(q["limit"][0]), 1), 200)]
+                        except ValueError:
+                            return self.send(400, {"error": "limit: Zahl"})
+                        sql += " LIMIT ?"
+                    rows = con.execute(sql, args).fetchall()
                     return self.send(200, [card_out(r) for r in rows])
                 if p == "/api/status":
                     return self.send(200, self.status(con))

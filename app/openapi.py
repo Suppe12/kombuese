@@ -500,7 +500,8 @@ post("/api/undo", "swipe cards", "Take a swipe back", body=obj({"id": i()}, ["id
 get("/api/match", "swipe cards", "Your likes that wait for the other members",
     ok=obj({"members": i(), "waiting": arr(ref("Card"))}))
 get("/api/likes", "swipe cards", "Liked cards",
-    query=[("pending", s(), "1 = only not imported yet"), ("plan", s(), "1 = only marked for this week")], ok=arr(ref("Card")))
+    query=[("pending", s(), "1 = only not imported yet"), ("plan", s(), "1 = only marked for this week"),
+           ("limit", i(maximum=200), "At most this many, newest swipe first (default all)")], ok=arr(ref("Card")))
 get("/api/history", "swipe cards", "Swipe history", query=[("limit", i(), "Default 200")], ok=arr(obj()))
 get("/api/nopes", "swipe cards", "Noes",
     query=[("offen", s(), "1 = only noes with reason „ingredient“ but no ingredient or text"), ("limit", i(maximum=200), "Default 50")],
@@ -675,7 +676,10 @@ get("/api/rezept", "nutrition", "Nutrients per serving of a recipe", query=[("sl
 # ================= AI settings =================
 get("/api/ai/status", "AI jobs", "Does the app run AI jobs itself, in which language, what runs now",
     ok=obj({"provider": s(), "language": s(), "running": nullable(obj()),
-            "day_percent": nullable(i("Share of today's cost limit used, 0–100; null without AI in the app or without a daily limit"))}))
+            "day_percent": nullable(i("Share of today's cost limit used, 0–100; null without AI in the app or without a daily limit")),
+            "waiting": arr(obj({"job": s(), "estimate": n("Expected cost (average of the last runs)")}),
+                           "Requested jobs held back because they would not fit into today's cost limit; they start after day_reset"),
+            "day_reset": s("When today's cost limit starts again (next local midnight)")}))
 get("/api/ai", "AI jobs", "AI settings and the last runs (the key never comes back)", access="admin",
     ok=obj({"settings": obj({"provider": s(enum=["extern", "anthropic", "openai"]), "model": s(), "has_key": b()}), "runs": arr(obj()),
             "today": n("Cost today"), "running": nullable(obj()), "anthropic_models": arr(s()), "sdk": nullable(s())}))

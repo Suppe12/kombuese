@@ -150,6 +150,21 @@ class MatchTest(ServerTestCase):
         nopes = {x["id"] for x in self.ok(self.admin.get("/api/nopes?limit=200"))}
         return ("nope", 0) if cid in nopes else ("neu", 0)
 
+    def test_likes_in_batches(self):  # the import takes the likes 10 at a time, a long list is cut off in the tool answer
+        srv = Server().start()
+        try:
+            c = srv.client()
+            self.ok(c.post("/auth/setup", {"username": ADMIN[0], "password": ADMIN[1]}))
+            tok = self.ok(c.post("/api/tokens", {"name": "t", "scope": "api"}))["token"]
+            ids = self.ok(srv.client(token=tok).post("/api/cards", [card(n) for n in (1, 2, 3)]))["added"]
+            for cid in ids:
+                self.ok(c.post("/api/swipe", {"id": cid, "action": "like"}))
+            self.assertEqual(len(self.ok(c.get("/api/likes?pending=1"))), 3)
+            self.assertEqual(len(self.ok(c.get("/api/likes?pending=1&limit=2"))), 2)
+            self.assertEqual(c.get("/api/likes?limit=x").status, 400)
+        finally:
+            srv.stop()
+
     def test_alone_unchanged(self):
         srv = Server().start()  # other tests of this class add members, so a server of its own
         try:
