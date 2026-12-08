@@ -148,6 +148,12 @@ def _share_bar(token, portions, orig, _):
             f'<a class="b" href="/s/{_e(token)}.pdf{pdf_q}">📄 PDF</a></div>')
 
 
+# the app's standard categories and tags are German keys; shown in English like rcat() in the app (i18n.js _rcats)
+TAGS_EN = {"Frühstück": "Breakfast", "Hauptgericht": "Main", "Mealprep": "Meal prep", "Schnell": "Quick", "Vegetarisch": "Vegetarian",
+           "Hähnchen": "Chicken", "Beilage": "Side", "Snack": "Snack", "Mittagessen": "Lunch", "Abendessen": "Dinner",
+           "Getränk": "Drink", "Süß": "Sweet", "Herzhaft": "Savory"}
+
+
 def recipe_sheet(r, portions_arg=None, lang="de", share=None):
     """The sheet of one recipe (<div class="blatt">): the print view shows one, a cookbook (cookbook_pdf.py) many."""
     lang = "en" if lang == "en" else "de"
@@ -199,7 +205,7 @@ def recipe_sheet(r, portions_arg=None, lang="de", share=None):
                         for n in hints)
     img = f"/s/{share}/bild" if share else f"/mimg/{r['id']}/original.webp"
     photo = f'<div class="foto" style="background-image:url(\'{img}\')"></div>' if r.get("bild") else ""
-    tags = "".join(f"<span>{_e(t)}</span>" for t in r["tags"])
+    tags = "".join(f"<span>{_e(TAGS_EN.get(t, t) if lang == 'en' else t)}</span>" for t in r["tags"])
     short = re.sub(r"^https?://(www\.)?", "", r.get("quelle") or "")[:90]
     source = _e(short)
     if share and short and re.fullmatch(r"https?://[^\s\"'<>]+", r.get("quelle") or ""):

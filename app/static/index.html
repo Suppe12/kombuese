@@ -1806,7 +1806,7 @@ function renderRecipe(keepScroll) {
   el.innerHTML = `<div class="hero" style="${r.bild ? `background-image:url('${recipeImg(r.id, 'original')}')` : ''}"><button class="back" onclick="history.back()">‹</button></div>
     <div class="body"><h2>${esc(r.name)}</h2>
       ${times ? `<p class="muted">${esc(times)}</p>` : ''}${r.sprache && r.sprache !== LANG ? `<p class="muted" style="margin-top:-6px">${r.sprache === 'de' ? t('recipe.langDe') : t('recipe.langEn')}</p>` : ''}${r.beschreibung ? `<p>${esc(r.beschreibung)}</p>` : ''}
-      <div class="chips">${r.tags.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>
+      <div class="chips">${r.tags.map(x => `<span class="chip">${esc(rcat(x))}</span>`).join('')}</div>
       <div class="rstars">${[1, 2, 3, 4, 5].map(n => `<button class="${(r.bewertung || 0) >= n ? 'on' : ''}" onclick="giveStars('${r.slug}',${n});REC.bewertung=${n};renderRecipe(true)">★</button>`).join('')}
         <span class="muted">${r.bewertung ? '' : t('recipe.notRated')}</span></div>
       <div class="acts">
