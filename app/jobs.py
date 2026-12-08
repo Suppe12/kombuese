@@ -25,7 +25,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import ai
 import config
@@ -178,14 +178,70 @@ def _image(img):
     return None
 
 
+# words that join the dish to what comes with it: "Rührei mit Spinat", "Curry with chickpeas"
+JOIN_WORDS = {"mit", "und", "auf", "an", "aus", "vom", "von", "im", "in", "nach", "à", "a", "la", "alla", "al",
+              "with", "and", "on", "in", "from", "of", "style", "&", "+"}
+SIMILAR_HOURS = 3  # cards of the current run (and one shortly before) count, older open cards do not
+
+
+def dish_kind(title):
+    """The kind of dish a title names: the last word before „mit“/„with“ …, without plural ending.
+    „Rührei mit Spinat“ → rührei, „Frühstücksburrito“ → frühstücksburrito, „Pumpkin coconut curry“ → curry."""
+    words = re.findall(r"[^\W\d_]+|[&+]", str(title or "").lower())
+    head = []
+    for w in words:
+        if w in JOIN_WORDS and head:
+            break
+        head.append(w)
+    head = [w for w in head if len(w) >= 3]
+    if not head:
+        return ""
+    w = head[-1]
+    return w[:-1] if len(w) > 4 and w.endswith("s") else w
+
+
+def same_kind(a, b):
+    """Rührei/rührei, frühstücksburrito/burrito, wirsingeintopf/linseneintopf (same ending of 5 letters or more)."""
+    if not a or not b:
+        return False
+    if a == b or (min(len(a), len(b)) >= 4 and (a.endswith(b) or b.endswith(a))):
+        return True
+    n = 0
+    while n < min(len(a), len(b)) and a[-1 - n] == b[-1 - n]:
+        n += 1
+    return n >= 5
+
+
+def similar_card(c, title, meal):
+    """An open card of the same meal and kind of dish, added in the last hours → (id, title, kind) or None."""
+    kind = dish_kind(title)
+    if not kind:
+        return None
+    since = (datetime.now(timezone.utc) - timedelta(hours=SIMILAR_HOURS)).isoformat(timespec="seconds")
+    for r in c.execute("SELECT id, title, added FROM cards WHERE status='neu' AND meal=? ORDER BY id DESC", (meal,)):
+        try:
+            if datetime.fromisoformat(r["added"]).astimezone(timezone.utc).isoformat(timespec="seconds") < since:
+                continue
+        except (TypeError, ValueError):
+            continue
+        if same_kind(kind, dish_kind(r["title"])):
+            return r["id"], r["title"], kind
+    return None
+
+
 def add_card(i):
     """A swipe card from a recipe link, only if the recipe can be read (port of karte.py)."""
     url = str(i.get("url") or "").strip()
     if not re.fullmatch(r"https?://\S{4,800}", url):
         raise ValueError("url missing")
+    meal = i.get("meal") if i.get("meal") in ("haupt", "fruehstueck") else "haupt"
     with store.con() as c:
         if c.execute("SELECT 1 FROM cards WHERE url=?", (url,)).fetchone():
             return f"DUPLICATE {url} is already a card, take another recipe"
+        sim = None if i.get("different") else similar_card(c, i.get("title"), meal)
+    if sim:  # soft: the model may insist with different=true, but has to think about it first (small models repeat dishes)
+        return (f"SIMILAR to card {sim[0]} „{sim[1]}“ already in the stack (both: {sim[2]}). Take a different kind of dish. "
+                "Only if it really is a different dish, call add_card again with different: true.")
     try:
         r = scrape.raw_recipe(url)
     except scrape.Error as e:
@@ -220,7 +276,7 @@ def add_card(i):
     card = {"url": url, "title": _clean(i.get("title") or r.get("name"), 120), "description": _clean(r.get("description"), 500),
             "reason": _clean(i.get("reason"), 300), "tags": [_clean(t, 40) for t in (i.get("tags") or []) if _clean(t, 40)][:5],
             "minutes": minutes, "servings": servings, "kcal": kcal, "kcal_est": est,
-            "meal": i.get("meal") if i.get("meal") in ("haupt", "fruehstueck") else "haupt", "ingredients": ingredients,
+            "meal": meal, "ingredients": ingredients,
             "zutaten": [_clean(z, 60) for z in (i.get("main_ingredients") or []) if _clean(z, 60)][:12], "image_url": image}
     res = call_api("POST", "/api/cards", card)
     if not res.get("added"):
@@ -272,14 +328,15 @@ def tools_for(job, s, web=None):
             "frames": {"type": "boolean", "description": "send the stills as images (default true)"}}, "required": ["url"]}})
         handlers["read_video"] = lambda i: video.tool(i, s.get("language") or "en")
     if job in ("refill", "pantry", "mcp"):
-        defs.append({"name": "add_card", "description": "Create a swipe card from a recipe page. Checks that the recipe is readable; on DUPLICATE or an error take another recipe.",
+        defs.append({"name": "add_card", "description": "Create a swipe card from a recipe page. Checks that the recipe is readable; on DUPLICATE, SIMILAR or an error take another recipe.",
                      "schema": {"type": "object", "properties": {
                          "url": {"type": "string"}, "title": {"type": "string", "description": "short appetizing dish name"},
                          "reason": {"type": "string", "description": "one sentence why it suits the household"},
                          "tags": {"type": "array", "items": {"type": "string"}, "description": "2-4 tags"},
                          "main_ingredients": {"type": "array", "items": {"type": "string"}, "description": "4-8 defining ingredients"},
                          "meal": {"type": "string", "enum": ["haupt", "fruehstueck"]},
-                         "kcal": {"type": "integer", "description": "estimated kcal per serving, only if the source has none"}},
+                         "kcal": {"type": "integer", "description": "estimated kcal per serving, only if the source has none"},
+                         "different": {"type": "boolean", "description": "only after SIMILAR: it really is a different dish"}},
                          "required": ["url", "title", "reason", "tags", "main_ingredients", "meal"]}})
         handlers["add_card"] = add_card
     if web is None:  # Anthropic brings its own web search and fetch (server tools)
@@ -373,7 +430,8 @@ Wish of the household for this refill: {wish}
 2. Find the dishes: {n} new cards with add_card. Look at the taste per meal separately (geschmack → mahlzeiten, history → meal).
    - Breakfast (meal fruehstueck): on weekdays quick (up to 10 min) or prepared the evening before or for several days (overnight oats, chia pudding, granola, egg muffins, breakfast burritos for the freezer); on weekends it may take longer. Mix sweet and savoury. About 300–550 kcal.
    - Every dish must suit all people above: no disliked ingredients, mild when someone avoids spicy food; with a vegetarian or vegan person the dish is vegetarian/vegan or the reason names a simple variant for them.
-   - Lunch and dinner (meal haupt), unless the wish says otherwise: at least a quarter good for meal prep (stews, curries, oven dishes), at least a quarter vegetarian, a few quick ones under 30 min, something seasonal (mind today's date), one or two the household probably does not know yet. About two thirds safe bets from the profile, one third to try something new, so learning does not get stuck. Not just variations of one dish.
+   - Lunch and dinner (meal haupt), unless the wish says otherwise: at least a quarter good for meal prep (stews, curries, oven dishes), at least a quarter vegetarian, a few quick ones under 30 min, something seasonal (mind today's date), one or two the household probably does not know yet. About two thirds safe bets from the profile, one third to try something new, so learning does not get stuck.
+   - Variety, for every meal: at most one card per kind of dish in this refill (one scrambled egg, one burrito, one curry, one stew, one tray bake …), and none that is already open in the stack (GET /api/stack). Vary the main ingredient too. add_card answers SIMILAR when a card of the same kind was just added: then take something else.
    - Real recipe pages with clean recipe markup (schema.org Recipe), in {language}. No videos, no paywalls.
    - No duplicates: GET /api/known-urls and GET /api/rezepte?suche=<name>.
    - add_card: title short and appetizing ("Pumpkin coconut curry", not "The best recipe for …"); reason one personal, concrete sentence ("keeps 4 days, perfect for two lunches"), no advertising; tags 2–4 (vegetarian, meal prep, quick, curry, soup, pasta, oven, high protein, seasonal, something new …, in {language}); main_ingredients 4–8 defining ingredients without salt, oil, water (the household picks from them when swiping no).
