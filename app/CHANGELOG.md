@@ -2,6 +2,10 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 1.3.3 – 2026-12-08
+- Mehr Abwechslung im Stapel: Ein Nachschub bringt jede Gerichtsart höchstens einmal (nicht mehr 4× Rührei oder 2× Eintopf), auch beim Frühstück. Die KI bekommt beim Anlegen einer Karte einen Hinweis, wenn gerade eine ähnliche dazukam
+- Englisch: Die Standard-Tags eines Rezepts (Vegetarisch, Schnell, Mealprep …) erscheinen in der Rezeptansicht und im PDF übersetzt, wie schon in den Filtern
+
 ## 1.3.2 – 2026-12-07
 - Gelikte Gerichte werden gleich nach „Nachschub holen“ zu Rezepten, sonst schon nach 5 statt 10 Minuten ohne Swipen
 - Viele Likes auf einmal (z. B. 37) gehen in einem Import-Lauf ganz durch: er holt sie in Zehnerpaketen, statt dass eine lange Liste abgeschnitten wird und ein paar bis zum nächsten Lauf liegen bleiben. `GET /api/likes` kennt dafür `?limit=`

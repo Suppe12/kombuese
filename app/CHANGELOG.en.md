@@ -2,6 +2,10 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 1.3.3 – 2026-12-08
+- More variety in the stack: a refill brings each kind of dish at most once (no more 4× scrambled eggs or 2× stew), breakfast included. The AI gets a hint when it adds a card similar to one it just added
+- English: a recipe's standard tags (vegetarian, quick, meal prep …) show translated in the recipe view and the PDF, as they already did in the filters
+
 ## 1.3.2 – 2026-12-07
 - Liked dishes become recipes right after “Get more”, otherwise after 5 instead of 10 minutes without swiping
 - Many likes at once (e.g. 37) all go through in one import run: it takes them ten at a time instead of a long list being cut off and a few waiting for the next run. `GET /api/likes` has `?limit=` for this
