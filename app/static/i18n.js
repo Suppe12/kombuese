@@ -2363,6 +2363,7 @@ const SRV = (() => {
 })();
 function srv(s) {
   if (LANG === 'de' || typeof s !== 'string' || !s.trim()) return s;
+  if (s.includes('; ')) return s.split('; ').map(srv).join('; ');  // „gebraucht 3 Dose, 1 Dose im Schrank; drained“: each part on its own
   const k = SRV.exact[s.trim()]; if (k) return t(k);
   for (const [re, key, names] of SRV.patterns) { const m = re.exec(s.trim()); if (m) return t(key, Object.fromEntries(names.map((n, i) => [n, units(m[i + 1])]))); }
   return s;
