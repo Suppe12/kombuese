@@ -2,6 +2,9 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 1.4.2 – 2026-12-12
+- Saved: after "Never mind" (✕) the card can be brought back for 8 seconds with "↶ Undo", star included. Until now a mistap next to the ★ simply lost it
+
 ## 1.4.1 – 2026-12-12
 - New: delete recipes. At the bottom of "Edit recipe" → "Delete recipe", after asking. Picture, cookbook place and share link go with it, the week plan keeps the name as a plain entry, and the AI does not suggest the dish again
 - Push notifications to iPhones work again when Kombüse only has an internal address (e.g. `https://kombuese.internal`): Apple refused the sender contact with "BadJwtToken". The app now only uses public addresses as contact, otherwise the project page

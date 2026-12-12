@@ -2,6 +2,9 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 1.4.2 – 2026-12-12
+- Gemerkt: Nach „Doch nicht“ (✕) lässt sich die Karte 8 Sekunden lang mit „↶ Zurück“ wiederholen, samt Stern. Bisher war sie bei einem Fehltipp neben dem ★ einfach weg
+
 ## 1.4.1 – 2026-12-12
 - Neu: Rezepte löschen. Unten in „Rezept bearbeiten“ → „Rezept löschen“, mit Rückfrage. Bild, Platz im Kochbuch und Freigabelink verschwinden mit, im Wochenplan bleibt der Name als einfacher Eintrag stehen, und die KI schlägt das Gericht nicht noch einmal vor
 - Push-Benachrichtigungen aufs iPhone gehen wieder, wenn die Kombüse nur unter einer internen Adresse (z. B. `https://kombuese.internal`) läuft: Apple lehnte den Absender-Kontakt mit „BadJwtToken“ ab. Als Kontakt nimmt die App jetzt nur öffentliche Adressen, sonst die Projektseite
