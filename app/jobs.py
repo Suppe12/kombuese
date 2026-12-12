@@ -145,7 +145,7 @@ def web_search(query, s):
         raise ValueError("query missing")
     if s.get("search_url"):  # your own SearXNG may live in your network, so no netsafe check here
         u = s["search_url"].rstrip("/") + "/search?" + urllib.parse.urlencode({"q": query, "format": "json"})
-        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": ai.UA}), timeout=30) as r:
+        with netsafe.urlopen(urllib.request.Request(u, headers={"User-Agent": ai.UA}), 30, ai.urls_trusted(s)) as r:
             d = json.loads(r.read())
         res = [{"title": x.get("title"), "url": x.get("url"), "snippet": (x.get("content") or "")[:300]} for x in d.get("results") or []]
     else:
@@ -408,7 +408,8 @@ RECIPES = """RECIPES – how to create one in the app:
    "zutaten": [{{"abschnitt": "", "menge": 500, "einheit": "g", "name": "…", "notiz": "", "kategorie": ""}}],
    "schritte": [{{"titel": "", "text": "…"}}],
    "naehrwerte": {{"kcal": 520, "protein": 34, "kh": 40, "zucker": 8, "fett": 22, "gesfett": 8, "ballaststoffe": 9, "natrium": 900}},
-   "notizen": [{{"titel": "Mealprep / Reste", "text": "…"}}], "quelle": "https://…", "sprache": "{lang_code}"}}
+   "notizen": [{{"titel": "Mealprep / Reste", "text": "…"}}], "quelle": "https://…", "sprache": "{lang_code}", "ganz": false}}
+- ganz: true for baking that is only made whole (bread, banana bread, cake, muffins, cookies, waffles, granola bars …): the week plan and the shopping list then always take whole tins or trays. For those, one serving = what one person eats at one meal (for breakfast usually 2 pieces or slices), so portionen = pieces / 2, nutrition per such serving.
 - kategorien: exactly "Hauptgericht" (lunch/dinner) or "Frühstück" (breakfast).
 - Ingredients: units from GET /api/einheiten, counted pieces with einheit "". Names in the singular and, where possible, as in the app's ingredient list (GET /api/zutaten?suche=<word>, with supermarket category): reuse existing names; for a new name send "kategorie" (one of "kategorien" in that answer), otherwise it lands under "other" on the shopping list. Additions like "very ripe" go to notiz; for ranges take the middle. Salt and pepper as two lines without amount. abschnitt starts a sub heading ("For the sauce").
 - Nutrition per serving as numbers, natrium in mg. Take the source's values per serving if plausible (values per 100 g do not help), otherwise estimate from the ingredients and add a note that they are estimated. Without kcal the food diary does not work.
@@ -484,6 +485,7 @@ Wish of the household: {wish}
    - Taste: GET /api/geschmack and the stars (4–5 gladly again, 1–2 not).
    - Everyday life from the household description (people, office days, shopping day, prep day, how much effort).
 2. Plan: cooking entries with recipe and scale = servings needed / recipe servings; servings needed per meal = the number of people above ({people_n}) unless the wish says otherwise. Respect everybody's diet and dislikes (or plan a variant for that person in the entry text). Leftovers as entries without recipe titled "{leftover}: <recipe name>" with a reheating hint. What would wait longer than its fridge life is planned frozen ("frozen on Sunday: move it to the fridge the evening before"). Breakfast, lunch, dinner. Bundle ingredients, avoid opened packs. What additionally goes into the freezer on the prep day (extra portions, burritos, muffins …) goes into vorrat_neu. The wish has priority.
+   - Recipes with "ganz": true (baking: bread, cake, muffins, cookies, waffles …) only as whole batches: scale a whole number from 1, never a fraction (the app refuses it). One serving per person and meal as the recipe defines it (for breakfast usually 2 pieces or slices). What the week does not eat goes into vorrat_neu in servings (einheit "Portion").
    - Cooking entries are on the first eating day (not the prep day). Plus one entry on the prep day with typ "side", titel "Mealprep" (exactly this word at the start), text = the sequence (what runs in parallel).
    - Entries from the existing freezer stock have no recipe and einkaufen false.
 3. POST /api/wochenplan/vorschlag:
@@ -503,11 +505,12 @@ Out: {name} (slug {slug})
 Wish of the household: {wish}
 
 1. GET /api/wochenplan → vorschlag (start, ende, zusammenfassung, prep, eintraege, vorrat_neu).
-2. Pick a replacement: GET /api/rezepte (details /api/rezepte/<slug>), GET /api/geschmack, GET /api/likes?plan=1, stars. Same role (breakfast stays breakfast, same servings, similar fridge life, freezable if the leftovers are planned frozen); the wish has priority; not a dish already in the plan; ideally it shares ingredients with the rest of the week.
-3. Change only what concerns this dish: cooking entries with the old slug get the new slug and scale = servings / servings of the new recipe. Rename "{leftover}: <old name>" entries and adapt the reheating text. Adapt vorrat_neu for the dish (name, recipe_slug, haltbar_bis). Rewrite prep and zusammenfassung where the dish occurs, also the Mealprep entry (typ side). Keep all other entries unchanged.
-4. POST /api/wochenplan/vorschlag with the whole proposal (same format). The answer must be {{"ok": true, …}}; otherwise fix it and send again.
-5. notify: e.g. "Kombüse: instead of <old> now <new> in the week plan proposal. Check and accept."
-6. If nothing suitable exists: POST /api/wochenplan/state {{"state": "failed", "note": "<short reason>"}}; the old proposal stays.
+2. Pick a replacement: GET /api/rezepte (details /api/rezepte/<slug>), GET /api/geschmack, GET /api/likes?plan=1, stars. Same role (breakfast stays breakfast, the same meals, similar fridge life, freezable if the leftovers are planned frozen); the wish has priority; not a dish already in the plan; ideally it shares ingredients with the rest of the week.
+3. Count the meals the old dish covers: its cooking entries plus its "{leftover}: <old name>" entries, each times the people eating (not the servings of the old recipe). The new dish must cover the same meals: scale = meals / servings of the new recipe. Recipes with "ganz": true (baking) only whole: scale rounded up to a whole number from 1, what is left over goes into vorrat_neu in servings (einheit "Portion"); one serving as the recipe defines it (for breakfast usually 2 pieces or slices).
+4. Change only what concerns this dish, but all of it: cooking entries with the old slug get the new slug and the new scale. Rename "{leftover}: <old name>" entries and rewrite their texts (reheating, thawing). Adapt vorrat_neu for the dish (name, recipe_slug, anzahl, haltbar_bis). Rewrite every text that names or describes the old dish: entry texts of the cooking day and other days, the Mealprep entry (typ side), prep and zusammenfassung; the new dish must appear in the prep sequence. Keep all other entries unchanged. The app refuses a proposal that still names the old dish anywhere.
+5. POST /api/wochenplan/vorschlag with the whole proposal (same format). The answer must be {{"ok": true, …}}; otherwise fix it and send again.
+6. notify: e.g. "Kombüse: instead of <old> now <new> in the week plan proposal. Check and accept."
+7. If nothing suitable exists: POST /api/wochenplan/state {{"state": "failed", "note": "<short reason>"}}; the old proposal stays.
 
 Limits: create, change or delete nothing directly, nothing to the shopping list, no settings."""),
     "prep": ("Meal prep sequence", """Task: build the sequence for a prep day; the app's meal prep mode guides the household through it step by step.

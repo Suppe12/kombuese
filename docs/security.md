@@ -43,6 +43,24 @@ Severity from the point of view of a self-hosted installation reachable from the
 | 11 | Low | **Password change kept other sessions.** A stolen session survived "change password". | Other sessions of the account are ended, the current one stays. | `test_password_change_signs_out_other_devices` |
 | 12 | Low | **User enumeration by timing.** Unknown names skipped scrypt and answered faster. | A dummy scrypt check for unknown names. | `test_unknown_user_login_is_refused_like_wrong_password` (answer only; timing is not tested, it would be flaky) |
 
+## Penetration test 2026-12-12
+
+A black-box and code test of version 1.4.2 against a local installation with two households: an instance admin, a
+member, and the admin of a second household as the attacker. Tried: every route without sign-in and as a member,
+access across households (IDs of recipes, cards, plan entries, accounts, invitations, tokens, links, cookbooks), stored
+XSS in every text field (recipe, card, plan, list, pantry, names, household, invitation note, token name, cookbook)
+through all views and settings pages, CSRF, session handling, brute force, SSRF with IP tricks (`localhost`,
+decimal, IPv4-mapped IPv6, `0.0.0.0`), PDF links, backup archive paths, malformed input. Household separation, roles,
+escaping, CSRF protection, rate limits and the SSRF filter held. Found and fixed:
+
+| # | Severity | Finding | Fix | Test |
+|---|---|---|---|---|
+| 13 | Medium | **SSRF by the admin of another household.** ntfy server, Whisper address, AI base URL and SearXNG address were fetched without the SSRF filter (accepted risk "admin-configured addresses"). On an installation with several households, e.g. reachable through Tailscale Funnel, the admin of household 2 could aim them at the operator's network (router, Home Assistant, Docker services); the test buttons showed parts of the answer. | `netsafe.check_admin_url` when saving and `netsafe.urlopen` when fetching: outside household 1 only public addresses (pinned connection, no redirects), unless the operator set them (AI through ⚙️ → Households → 🤖, flag `urls_by_operator`) or they come from the environment (`KOMBUESE_WHISPER_URL`). Addresses stored before stop working instead of reaching the network. | `SecondHouseholdTest.test_local_addresses_only_for_the_operator` |
+| 14 | Low | **`NaN` broke a household's recipe list.** `"portionen": "nan"` (any member, token, or an AI run steered by a hostile page) was stored as NaN; `GET /api/rezepte` then answered with `NaN`, which is no JSON, and the app showed no recipes. | Numbers from clients must be finite (`store._f`, `server.finite`/`scale`); every JSON answer is written with `allow_nan=False`, older NaN values go out as `null`. | `InputTest.test_nan_never_reaches_the_app` |
+| 15 | Low | **API tokens in the URL on every route.** `?token=` was accepted everywhere, not only for the calendar feed; tokens in URLs land in browser histories and proxy logs. | Only `GET /kalender.ics` reads `?token=`. | `InputTest.test_query_token_only_for_the_calendar` |
+| 16 | Low | **yt-dlp update by any household admin.** `POST /api/video/update` installs from PyPI into the data directory all households share. | Instance admins only. | `SecondHouseholdTest.test_ytdlp_update_only_for_the_operator` |
+| 17 | Low | **Wrong JSON types.** An array or text instead of an object, a text instead of a list (`notizen`, `zeiten`, `zutaten`, `dislikes` …), `"zwei"` for a number: 500 with the Python error text, in the account routes even a dropped connection with a traceback in the log. | `body()` only takes a JSON object (cards also an array of objects), bad JSON and numbers are a 400, the recipe and card fields are checked by type, unexpected errors are a 500 without internals (details in the log). | `InputTest` |
+
 ## Accepted risks
 
 | Risk | Why accepted |
@@ -58,7 +76,7 @@ Severity from the point of view of a self-hosted installation reachable from the
 | Members of a household trust each other | Every member can change recipes, the plan, the list, cards, and remove other members' "eaten" entries – by design of a shared kitchen. Script injection between members is what the fixes above prevent. |
 | Pushing an endpoint already registered by another account takes it over | Endpoints are long secret URLs known only to the browser that subscribed; the message contents are only handed out with the device's own secret. |
 | Backup import trusts the archive's SQLite database | Only instance admins (or the first visitor of an empty installation) can import; names, sizes, file types and the database integrity are checked. |
-| Admin-configured addresses bypass the SSRF filter (ntfy server, AI base URL, SearXNG, OIDC issuer) | They are set by an admin on purpose and often live in the local network. |
+| Addresses set by the operator bypass the SSRF filter (ntfy server, Whisper, AI base URL, SearXNG in household 1; AI addresses the operator sets for another household; OIDC issuer and other addresses from the environment) | Set on purpose and often in the local network. Admins of other households can only use public addresses (finding 13). |
 | Credentials encryption is a construction of its own (HMAC-SHA256 as PRF in counter mode, encrypt-then-MAC, random 128-bit nonce) | Standard library only, no AES available; the construction is sound. The key is `KOMBUESE_SECRET_KEY` or `secret.key` in the data directory. |
 
 ## AI runs and prompt injection

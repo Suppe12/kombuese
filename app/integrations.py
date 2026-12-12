@@ -14,9 +14,12 @@ import os
 import re
 
 import config
+import netsafe
 import store
 import secretbox
 from store import Error
+
+LOCAL_REFUSED = "Adressen im lokalen Netz kann nur der Betreiber der Installation eintragen"
 
 FIELDS = {
     "bring": {"email": True, "password": True, "list": False},
@@ -85,6 +88,10 @@ def save(name, data):
             raise Error("Server: Adresse wie https://ntfy.sh")
         if not re.fullmatch(r"[\w-]{1,64}", new["topic"]):
             raise Error("Topic: Buchstaben, Zahlen, - und _")
+        try:
+            netsafe.check_admin_url(new["server"], store.operator_household())
+        except netsafe.Blocked as e:
+            raise Error(f"Server: {LOCAL_REFUSED} ({e})") from None
     with store.lock, store.con() as c:
         c.execute("INSERT INTO integrations(name, data, updated) VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET data=excluded.data, "
                   "updated=excluded.updated", (name, secretbox.encrypt(json.dumps(new)), store.now()))

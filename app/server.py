@@ -16,6 +16,7 @@ import re
 import struct
 import threading
 import time
+import traceback
 import urllib.request
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -369,6 +370,30 @@ def make_icon(size):
 ICONS = {}
 
 
+def finite(v):
+    """A number from the client; NaN, Infinity and text that is no number are a 400 (ValueError)."""
+    f = float(v)
+    if f != f or f in (float("inf"), float("-inf")):
+        raise ValueError(f"Zahl erwartet: {str(v)[:20]}")
+    return f
+
+
+def scale(v):
+    """Portion factor of a plan entry or shopping list run: 0.1 to 50, default 1."""
+    return max(0.1, min(50.0, finite(v or 1)))
+
+
+def _finite(v):
+    """NaN and Infinity → None, everywhere in a JSON answer (JSON has no such numbers; the app's parser refuses them)."""
+    if isinstance(v, float):
+        return v if v == v and v not in (float("inf"), float("-inf")) else None
+    if isinstance(v, dict):
+        return {k: _finite(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_finite(x) for x in v]
+    return v
+
+
 def int_or_none(v):
     """A whole number or None. Numbers from clients must not land as text in INTEGER columns: SQLite keeps the text,
     and the app puts kcal and minutes into its pages as numbers (security review: stored XSS through a card's kcal)."""
@@ -396,7 +421,10 @@ class H(BaseHTTPRequestHandler):
     # ----- helpers -----
     def send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
         if isinstance(body, (dict, list)):
-            body = json.dumps(body, ensure_ascii=False).encode()
+            try:
+                body = json.dumps(body, ensure_ascii=False, allow_nan=False).encode()
+            except ValueError:  # NaN/Infinity from older data: null, so the app can still parse the answer
+                body = json.dumps(_finite(body), ensure_ascii=False).encode()
         elif isinstance(body, str):
             body = body.encode()
         self.send_response(code)
@@ -414,11 +442,25 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def body(self, limit=2 * 1024 * 1024):
+    def body(self, limit=2 * 1024 * 1024, lists=False):
+        """The JSON body: an object (lists=True: also an array of objects). Anything else is a 400, not a 500 further
+        down when a handler calls .get() on it (security review 2026-12-12)."""
         n = int(self.headers.get("Content-Length") or 0)
         if n > limit:
-            raise ValueError("zu gross")
-        return json.loads(self.rfile.read(n) or b"{}")
+            self.close_connection = True  # the body stays unread on the connection
+            raise ValueError("Anfrage zu groß")
+        try:
+            b = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            raise ValueError("Ungültiges JSON") from None
+        if isinstance(b, dict) or (lists and isinstance(b, list) and all(isinstance(x, dict) for x in b)):
+            return b
+        raise ValueError("JSON-Objekt erwartet")
+
+    def _crash(self, e):
+        """An error nobody expected: the details go to the log, the client gets a plain 500 without internals."""
+        print(f"Fehler bei {self.command} {urlparse(self.path).path}:\n{traceback.format_exc()}", flush=True)
+        return self.send(500, {"error": f"Interner Fehler ({type(e).__name__}), Details im Server-Log"})
 
     # ----- login (auth.py) -----
     PUBLIC = {"/login", "/setup", "/manifest.json", "/icon.svg", "/i18n.js", "/api/version", "/favicon.ico", "/sw.js"}
@@ -535,7 +577,9 @@ class H(BaseHTTPRequestHandler):
                 except store.Error:
                     self.send(404, {"error": "unbekannt"}, extra={"Cache-Control": "no-store"})
                 return True
-            self.user = households.identify(self.headers, q)  # auth.identify plus the household
+            # ?token= only for the calendar feed (calendar apps cannot send headers); elsewhere a token in the URL ends up in
+            # browser histories, proxy logs and Referer headers (security review 2026-12-12)
+            self.user = households.identify(self.headers, q if p == "/kalender.ics" else None)  # auth.identify plus the household
             if not self.user and method == "GET" and "sig" in q and printing.LINK_PATH.fullmatch(p):
                 hid = printing.check_link(p, u.query)  # short-lived PDF link (printing.pdf_link): this one PDF, no login
                 if hid is None:  # expired or wrong: sign in, then on to the PDF
@@ -579,6 +623,9 @@ class H(BaseHTTPRequestHandler):
             return True
         except ValueError as e:
             self.send(400, {"error": str(e)})
+            return True
+        except Exception as e:  # noqa: BLE001  before: the connection was dropped without an answer
+            self._crash(e)
             return True
 
     def _invite(self, method, q, secure, agent):
@@ -883,7 +930,9 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/video/test" and method == "POST":
                 self.send(200, video.test())
             elif p == "/api/video/update" and method == "POST":
-                if self.body().get("confirm") is not True:  # it installs from PyPI: only on purpose
+                if not households.instance_admin(me):  # security review 2026-12-12: yt-dlp is shared by all households
+                    self.send(403, {"error": "Nur der Betreiber der Installation kann yt-dlp aktualisieren"})
+                elif self.body().get("confirm") is not True:  # it installs from PyPI: only on purpose
                     self.send(400, {"error": "confirm: true fehlt"})
                 else:
                     self.send(200, video.update_ytdlp(force=True))
@@ -1363,8 +1412,10 @@ class H(BaseHTTPRequestHandler):
                 if p == "/api/known-urls":
                     return self.send(200, [r["url"] for r in con.execute("SELECT url FROM cards")])
             return self.send(404, {"error": "unbekannt"})
+        except ValueError as e:  # wrong input (a number that is none, bad JSON): the client's fault
+            return self.send(400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
-            return self.send(500, {"error": str(e)})
+            return self._crash(e)
 
     def _add_item(self, text, client_id=None):
         """Add to the shopping list. With client_id (the offline queue of the app) the same id sent again
@@ -1506,7 +1557,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(400, {"error": str(e)})
             if p.startswith("/api/fotoimport"):  # recipe from a photo, images up to 20 MB as base64
                 return self._photo_import(p)
-            b = self.body()
+            b = self.body(lists=p == "/api/cards")  # cards also as a list
             if m:  # {"url": "..."}: fetch the image and save it
                 try:
                     return self.send(200, {"ok": True, "bild": store.save_image(m.group(1), scrape.download_image(str(b.get("url") or "")))})
@@ -1541,7 +1592,7 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/plan":  # {datum, typ, slug | titel, text, scale}
                 try:
                     return self.send(200, {"ok": True, "id": store.add_plan_entry(str(b.get("datum") or ""), str(b.get("typ") or ""), b.get("slug") or None,
-                                                                         b.get("titel") or "", b.get("text") or "", b.get("scale") or 1)})
+                                                                         b.get("titel") or "", b.get("text") or "", scale(b.get("scale")))})
                 except store.Error as e:
                     return self.send(400, {"error": str(e)})
             m = re.fullmatch(r"/api/plan/(\d+)/weg", p)
@@ -1716,7 +1767,7 @@ class H(BaseHTTPRequestHandler):
                     if p == "/api/einkauf/rezepte":  # {rezepte: [{slug, scale}]} added ready for shopping
                         with db() as con:
                             always = meta_get(con, "immer_da", shopping.ALWAYS_DEFAULT)
-                        return self.send(200, store.add_to_list([(str(x.get("slug")), float(x.get("scale") or 1)) for x in b.get("rezepte") or []], always))
+                        return self.send(200, store.add_to_list([(str(x.get("slug")), scale(x.get("scale"))) for x in b.get("rezepte") or [] if isinstance(x, dict)], always))
                     if p == "/api/einkauf/check":
                         return self.send(200, shopping.check_item(str(b.get("id")), b.get("checked")))
                     if p == "/api/einkauf/bring":
@@ -1802,7 +1853,7 @@ class H(BaseHTTPRequestHandler):
                         return self.send(404, {"error": "Eintrag fehlt"})
                     f = freezer_fields(b)
                     if "delta" in b:
-                        f["anzahl"] = max(0.0, round(r["anzahl"] + float(b["delta"]), 2))
+                        f["anzahl"] = max(0.0, round(r["anzahl"] + finite(b["delta"]), 2))
                     if f.get("name") == "":
                         f.pop("name")
                     if f:
@@ -1977,14 +2028,17 @@ class H(BaseHTTPRequestHandler):
                             return self.send(400, {"error": f"slug ungültig: {slug}"})
                         entries.append({"datum": e["datum"], "typ": e["typ"], "slug": slug or None,
                                           "titel": str(e.get("titel") or "")[:200], "text": str(e.get("text") or "")[:1000],
-                                          "scale": float(e.get("scale") or 1), "einkaufen": bool(e.get("einkaufen", bool(slug)))})
+                                          "scale": scale(e.get("scale")), "einkaufen": bool(e.get("einkaufen", bool(slug)))})
                     if not entries:
                         return self.send(400, {"error": "keine Eintraege"})
                     v = {"start": str(b.get("start") or entries[0]["datum"]), "ende": str(b.get("ende") or entries[-1]["datum"]),
                          "zusammenfassung": str(b.get("zusammenfassung") or "")[:1500], "prep": str(b.get("prep") or "")[:3000],
-                         "eintraege": entries, "vorrat_neu": [freezer_fields(x) for x in (b.get("vorrat_neu") or [])][:30],
+                         "eintraege": entries, "vorrat_neu": [freezer_fields(x) for x in (b.get("vorrat_neu") or []) if isinstance(x, dict)][:30],
                          "erstellt": now()}
                     cur = meta_get(con, "wochenplan", {"state": "idle"})
+                    problem = week_proposal_problem(v, cur, {r["slug"]: r for r in recipes.list_all()})
+                    if problem:  # the AI run reads the answer and sends a corrected proposal (#92)
+                        return self.send(400, {"error": problem})
                     old = meta_get(con, "wochenplan_vorschlag") or {}
                     v["personen"] = (household._people(b.get("personen")) or (old.get("personen") if cur.get("modus") == "tauschen" else None)
                                      or cur.get("personen") or households.people()["people_count"])
@@ -2018,12 +2072,20 @@ class H(BaseHTTPRequestHandler):
                     except shopping.Error:
                         info = {"einfrieren": True, "monate": 2}
                     new_name, p_old, p_new = stored[new]["name"], week._number(stored[old].get("portionen")) if old in stored else None, week._number(stored[new].get("portionen"))
-                    hints = []
+                    hints, extra = [], []
                     for e in v["eintraege"]:
-                        if e["slug"] == old:  # keep the same number of servings
+                        if e["slug"] == old:  # keep the same number of meals (not the recipe's servings, #92)
                             e["slug"] = new
                             if p_old and p_new:
-                                e["scale"] = round(e["scale"] * p_old / p_new, 3)
+                                meals = e["scale"] * p_old
+                                e["scale"] = round(store.whole(meals / p_new, stored[new].get("ganz")), 3)
+                                rest = round(e["scale"] * p_new - meals, 2)
+                                if rest >= 0.5:  # only whole batches: the rest goes to the freezer
+                                    extra.append({"name": new_name, "anzahl": rest, "einheit": "Portion", "recipe_slug": new,
+                                                  "kategorie": "fruehstueck" if info.get("kategorie") == "fruehstueck" else "haupt",
+                                                  "eingefroren": e["datum"], "notiz": f"Rest der ganzen Form vom {e['datum']}",
+                                                  "haltbar_bis": str(datetime.strptime(e["datum"], "%Y-%m-%d").date() + timedelta(days=30 * info["monate"]))})
+                                    hints.append(f"{new_name} gibt es nur ganz: {rest:g} Portionen mehr als gebraucht, sie stehen unter „Neu in den Vorrat“")
                         elif not e["slug"] and old_name in (e["titel"] or ""):
                             e["titel"] = e["titel"].replace(old_name, new_name)
                             if not info["einfrieren"] and "eingefroren" in (e["text"] or "").lower():
@@ -2037,6 +2099,9 @@ class H(BaseHTTPRequestHandler):
                                 hints.append(f"{new_name} lässt sich laut Notiz nicht einfrieren")
                     for k in ("prep", "zusammenfassung"):
                         v[k] = (v.get(k) or "").replace(old_name, new_name)
+                    for e in v["eintraege"]:  # the Mealprep entry and other texts that name the old dish
+                        e["text"] = (e.get("text") or "").replace(old_name, new_name)
+                    v["vorrat_neu"] = (v.get("vorrat_neu") or []) + extra
                     v.setdefault("getauscht", []).append({"alt": old_name, "neu": new_name})
                     meta_set(con, "wochenplan_vorschlag", v)
                     return self.send(200, {"ok": True, "alt": old_name, "neu": new_name, "hinweise": list(dict.fromkeys(hints))})
@@ -2119,22 +2184,27 @@ class H(BaseHTTPRequestHandler):
                     items = b if isinstance(b, list) else [b]
                     added, dup = [], []
                     batch = now()
+                    # security review 2026-12-12: texts and lists as such (a number or an object used to end in a 500,
+                    # tags and ingredients were stored as whatever JSON came)
+                    txt = lambda v, n: str(v).strip()[:n] if isinstance(v, (str, int, float)) else ""  # noqa: E731
+                    strs = lambda v, n, k: [x for x in (txt(z, n) for z in (v if isinstance(v, list) else [])) if x][:k]  # noqa: E731
                     for c in items:
-                        if not c.get("url") or not c.get("title"):
+                        url, title = c["url"].strip()[:2000] if isinstance(c.get("url"), str) else "", txt(c.get("title"), 200)
+                        if not url or not title:
                             continue
-                        if con.execute("SELECT 1 FROM cards WHERE url=?", (c["url"],)).fetchone():
-                            dup.append(c["url"])
+                        if con.execute("SELECT 1 FROM cards WHERE url=?", (url,)).fetchone():
+                            dup.append(url)
                             continue
                         cur = con.execute(
                             "INSERT INTO cards(url,title,description,reason,tags,minutes,servings,kcal,kcal_est,ingredients,source,batch,added,meal,zutaten)"
                             " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                            (c["url"], c["title"][:200], (c.get("description") or "")[:600], (c.get("reason") or "")[:300],
-                             json.dumps(c.get("tags") or [], ensure_ascii=False), int_or_none(c.get("minutes")), str(c.get("servings") or ""),
-                             int_or_none(c.get("kcal")), 1 if c.get("kcal_est") else 0, json.dumps((c.get("ingredients") or [])[:40], ensure_ascii=False),
-                             c.get("source") or urlparse(c["url"]).hostname or "", batch, now(),
+                            (url, title, txt(c.get("description"), 600), txt(c.get("reason"), 300),
+                             json.dumps(strs(c.get("tags"), 60, 20), ensure_ascii=False), int_or_none(c.get("minutes")), txt(c.get("servings"), 60),
+                             int_or_none(c.get("kcal")), 1 if c.get("kcal_est") else 0, json.dumps(strs(c.get("ingredients"), 300, 40), ensure_ascii=False),
+                             txt(c.get("source"), 200) or urlparse(url).hostname or "", batch, now(),
                              c.get("meal") if c.get("meal") in MEALS else "haupt",
-                             json.dumps([str(z).strip()[:60] for z in (c.get("zutaten") or []) if str(z).strip()][:12], ensure_ascii=False)))
-                        added.append((cur.lastrowid, c.get("image_url")))
+                             json.dumps(strs(c.get("zutaten"), 60, 12), ensure_ascii=False)))
+                        added.append((cur.lastrowid, c.get("image_url") if isinstance(c.get("image_url"), str) else None))
                     con.commit()
             # fetch images outside the lock
             if p == "/api/cards":
@@ -2145,8 +2215,35 @@ class H(BaseHTTPRequestHandler):
                             con.execute("UPDATE cards SET image=? WHERE id=?", (name, cid))
                 return self.send(200, {"added": [a[0] for a in added], "duplicates": dup})
             return self.send(404, {"error": "unbekannt"})
+        except ValueError as e:  # wrong input (a number that is none, bad JSON): the client's fault
+            return self.send(400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
-            return self.send(500, {"error": str(e)})
+            return self._crash(e)
+
+
+def week_proposal_problem(v, cur, stored):
+    """What the AI must fix in a week plan proposal before it is saved, or None (#92):
+    recipes made only whole (store.whole) need whole batches; after a swap no text may name the old dish."""
+    for e in v["eintraege"]:
+        r = stored.get(e["slug"]) if e["slug"] else None
+        if r and r.get("ganz") and (e["scale"] < 1 or abs(e["scale"] - round(e["scale"])) > 0.01):
+            return (f"{r['name']} ({e['datum']}) is made only whole (a whole tin or tray, {r['portionen']:g} servings): scale must be a whole "
+                    f"number from 1, not {e['scale']:g}. Plan the servings the week does not eat into vorrat_neu.")
+    if cur.get("modus") == "tauschen" and cur.get("slug") and cur.get("state") in ("requested", "running"):  # a swap run is at work
+        old, old_name = cur["slug"], str(cur.get("name") or "")
+        if any(e["slug"] == old for e in v["eintraege"]):
+            return f"{old_name or old} is still in the proposal: replace it in every entry."
+        keep = [stored[e["slug"]]["name"] for e in v["eintraege"] if e["slug"] in stored and old_name.lower() in stored[e["slug"]]["name"].lower()]
+        texts = [(f"entry {e['datum']} {e['typ']}", f"{e['titel']} {e['text']}") for e in v["eintraege"]] + \
+                [("prep", v["prep"]), ("zusammenfassung", v["zusammenfassung"])] + [("vorrat_neu", f.get("name") or "") for f in v["vorrat_neu"]]
+        for where, text in texts:
+            text = text.lower()
+            for k in keep:
+                text = text.replace(k.lower(), "")
+            if len(old_name) > 2 and old_name.lower() in text:
+                return (f"„{old_name}“ is still named in {where}: rewrite every text about the swapped dish (cooking day, leftovers, "
+                        f"Mealprep entry, prep, zusammenfassung, vorrat_neu).")
+    return None
 
 
 def cook_ideas_check(con, b):

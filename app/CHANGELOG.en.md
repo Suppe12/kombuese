@@ -2,6 +2,13 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## Unreleased
+- Security (penetration test 2026-12-12, details in `docs/security.md`): admins of another household can no longer enter addresses in the local network for ntfy, Whisper and the AI; only the operator (household 1) can. Local addresses other households saved before are no longer fetched
+- Security: an API token in the URL (`?token=`) only works for the calendar feed now, and only instance admins can update yt-dlp
+- New: "Only make the whole recipe" in "Edit recipe", meant for baking such as banana bread, muffins or cookies. The week plan, plan entries and the shopping list then always take whole tins or trays instead of, say, a quarter tin, and the rest is added to the freezer. The AI sets it itself when it imports baking
+- Week plan swap: what counts now is the meals the old dish covered, not its recipe servings. The AI has to rewrite every text about the old dish (cooking day, leftovers, meal prep day, sequence, summary), otherwise the app refuses the proposal
+- A serving count like "nan" could break a household's recipe list; wrong input to the API now gets a clear error (400) instead of a server error
+
 ## 1.4.2 – 2026-12-12
 - Saved: after "Never mind" (✕) the card can be brought back for 8 seconds with "↶ Undo", star included. Until now a mistap next to the ★ simply lost it
 

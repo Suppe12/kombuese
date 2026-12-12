@@ -162,6 +162,7 @@ SCHEMAS = {
         "zutaten": arr(ref("Ingredient")), "schritte": arr(ref("TextBlock"), "Steps"),
         "naehrwerte": ref("Nutrition"), "notizen": arr(ref("TextBlock"), "Notes, e.g. „Mealprep / Reste“"),
         "quelle": s("Source address"), "aufwaermen": ref("Reheat"),
+        "ganz": b("Only whole batches (baking): week plan, plan entries and the shopping list round the factor up to whole tins or trays"),
         "zutaten_text": s("Instead of zutaten: one ingredient per line `menge einheit name; notiz`, `## Title` for a section"),
         "schritte_text": s("Instead of schritte: blocks separated by an empty line, `## Title` optional"),
         "notizen_text": s("Instead of notizen: like schritte_text")},
@@ -170,7 +171,7 @@ SCHEMAS = {
         "id": i(), "slug": s(), "name": s(), "kategorien": arr(s()), "tags": arr(s()), "zeit": s("Total time as text"),
         "portionen": nullable(n()), "kcal": nullable(n()), "protein": nullable(n()), "bewertung": nullable(i("Stars 1–5")),
         "bild": b("Has an image"), "quelle": nullable(s()), "sprache": s(),
-        "aufwaermen": b("Has its own reheating field")}),
+        "aufwaermen": b("Has its own reheating field"), "ganz": b("Only whole batches")}),
     "RecipeDetail": {"allOf": [ref("RecipeInput"), obj({
         "id": i(), "slug": s(), "bewertung": nullable(i("Stars 1–5")), "bild": b("Has an image"),
         "erstellt": s("Created (ISO time)"), "geaendert": s("Changed (ISO time)"),
@@ -734,8 +735,8 @@ post("/api/video", "AI jobs", "Change the video import and Whisper settings", ac
      example={"enabled": True, "language": "auto"}, ok=obj({"ok": b(), "settings": obj()}))
 post("/api/video/test", "AI jobs", "Send the built-in 2 s test sound to Whisper", access="admin", body=obj(), example={},
      ok=obj({"ok": b(), "api": s(), "seconds": n(), "text": s(), "error": s()}))
-post("/api/video/update", "AI jobs", "Update yt-dlp (pip, into the data directory)", access="admin",
-     desc="Installs the newest yt-dlp from PyPI; needs `{confirm: true}`.", body=obj({"confirm": b()}, ["confirm"]),
+post("/api/video/update", "AI jobs", "Update yt-dlp (pip, into the data directory)", access="instance",
+     desc="Installs the newest yt-dlp from PyPI; needs `{confirm: true}`. yt-dlp is shared by all households, so only instance admins.", body=obj({"confirm": b()}, ["confirm"]),
      example={"confirm": True}, ok=obj({"ok": b(), "version": nullable(s()), "note": s()}))
 post("/api/videoimport/bild", "AI jobs", "Use a still of a read video (tool read_video) as the recipe photo",
      body=obj({"slug": s(), "video": s("Key from the read_video answer"), "bild": i("Number of the still, 0 = the cover image")},

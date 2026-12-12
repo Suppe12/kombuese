@@ -2,6 +2,13 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## Noch nicht veröffentlicht
+- Sicherheit (Pentest 2026-12-12, Details in `docs/security.md`): Admins eines weiteren Haushalts können für ntfy, Whisper und die KI keine Adressen im lokalen Netz mehr eintragen, das darf nur der Betreiber (Haushalt 1). Bereits gespeicherte lokale Adressen anderer Haushalte werden nicht mehr abgerufen
+- Sicherheit: Ein API-Token in der Adresse (`?token=`) gilt nur noch für den Kalender-Feed, yt-dlp aktualisieren dürfen nur Instanz-Admins
+- Neu: „Nur als ganzes Rezept zubereiten“ unter „Rezept bearbeiten“, gedacht für Backwerk wie Bananenbrot, Muffins oder Kekse. Wochenplan, Planeinträge und Einkaufsliste nehmen dann immer ganze Formen oder Bleche statt z. B. einer Viertel-Form, der Rest kommt als Vorrat dazu. Die KI setzt das beim Import von Backwerk selbst
+- Wochenplan tauschen: Es zählen jetzt die Mahlzeiten, die das alte Gericht abgedeckt hat, nicht seine Rezept-Portionen. Die KI muss alle Texte zum alten Gericht neu schreiben (Kochtag, Reste, Mealprep-Tag, Ablauf, Zusammenfassung), sonst lehnt die App den Vorschlag ab
+- Eine Portionszahl wie „nan“ konnte die Rezeptliste eines Haushalts lahmlegen; falsche Eingaben an die API ergeben jetzt eine klare Fehlermeldung (400) statt eines Serverfehlers
+
 ## 1.4.2 – 2026-12-12
 - Gemerkt: Nach „Doch nicht“ (✕) lässt sich die Karte 8 Sekunden lang mit „↶ Zurück“ wiederholen, samt Stern. Bisher war sie bei einem Fehltipp neben dem ★ einfach weg
 

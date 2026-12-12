@@ -23,7 +23,8 @@ def list_all():
         out.append({"id": r["id"], "slug": r["slug"], "name": r["name"], "kategorien": r["kategorien"], "tags": r["tags"],
                     "zeit": _time(r), "portionen": r["portionen"], "kcal": n.get("kcal"), "protein": n.get("protein"),
                     "bewertung": r["bewertung"], "bild": bool(r["bild"]), "quelle": r["quelle"], "sprache": r["sprache"],
-                    "aufwaermen": bool(r.get("aufwaermen"))})  # has its own reheating field
+                    "aufwaermen": bool(r.get("aufwaermen")),  # has its own reheating field
+                    "ganz": bool(r.get("ganz"))})  # only whole batches (#92)
     return out
 
 

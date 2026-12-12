@@ -53,7 +53,8 @@ class TourTest(ServerTestCase):
 
     def test_odd_bodies(self):
         m, _ = self.member()
-        self.assertTrue(self.ok(m.post("/api/me/tour", ["seen"]))["tour_seen"], "anything but seen: false marks it seen")
+        self.assertEqual(m.post("/api/me/tour", ["seen"]).status, 400, "a JSON object or nothing (security review 2026-12-12)")
+        self.assertTrue(self.ok(m.post("/api/me/tour", {"seen": "egal"}))["tour_seen"], "anything but seen: false marks it seen")
         self.assertTrue(self.ok(m.post("/api/me/tour", {"seen": 0}))["tour_seen"])
         self.assertFalse(self.ok(m.post("/api/me/tour", {"seen": False}))["tour_seen"])
 

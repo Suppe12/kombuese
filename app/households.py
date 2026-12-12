@@ -406,6 +406,8 @@ def save_prefs(hid, uid, data):
         items = data["dislikes"]
         if isinstance(items, str):
             items = items.split(",")
+        if not isinstance(items, list):  # security review 2026-12-12: a number here used to drop the connection
+            raise AuthError("dislikes: Liste oder Text mit Kommas")
         seen, out = set(), []
         for z in items or []:
             z = re.sub(r"\s+", " ", str(z)).strip()[:60]

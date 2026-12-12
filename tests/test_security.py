@@ -110,6 +110,78 @@ class SecurityTest(ServerTestCase):
         self.assertEqual((r.status, r.json()["error"]), (403, "Benutzername oder Passwort falsch"))
 
 
+class SecondHouseholdTest(ServerTestCase):
+    """Security review 2026-12-12: the admin of another household is not the operator of the installation."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        d = cls.admin.post("/api/households", {"name": "Nachbarn"}).json()
+        cls.other = cls.server.client()
+        assert cls.other.post("/auth/invite", {"code": d["invite"]["code"], "username": "nachbarin", "password": "nachbar-passwort-1"}).status == 200
+
+    def test_local_addresses_only_for_the_operator(self):
+        """ntfy server, Whisper, AI base URL and SearXNG pointed into the operator's network (SSRF with the answer shown)."""
+        local = "http://127.0.0.1:9/x"
+        for path, body in (("/api/integrations/ntfy", {"server": local, "topic": "t"}), ("/api/video", {"whisper_url": local}),
+                           ("/api/ai", {"provider": "openai", "model": "m", "base_url": local}), ("/api/ai", {"search_url": local})):
+            r = self.other.post(path, body)
+            self.assertEqual(r.status, 400, (path, r.text))
+            self.assertIn("lokalen Netz" if "integrations" in path or "video" in path else "local network", r.json()["error"])
+        # the operator's own household may use them (a local ntfy, Whisper or Ollama is common)
+        self.ok(self.admin.post("/api/integrations/ntfy", {"server": local, "topic": "t"}))
+        self.ok(self.admin.post("/api/video", {"whisper_url": local}))
+        # and the operator may set them for the other household (⚙️ → Households → 🤖)
+        hid = self.other.get("/api/me").json()["household"]["id"]
+        self.ok(self.admin.post(f"/api/households/{hid}/ai", {"provider": "openai", "model": "m", "base_url": local}))
+
+    def test_ytdlp_update_only_for_the_operator(self):
+        r = self.other.post("/api/video/update", {"confirm": True})
+        self.assertEqual(r.status, 403)
+
+
+class InputTest(ServerTestCase):
+    """Security review 2026-12-12: wrong JSON types were a 500 with the Python error, some dropped the connection."""
+
+    def test_wrong_types_are_400(self):
+        for path, body in (("/api/rezepte", [1, 2]), ("/api/plan", []), ("/api/geschmack", "x"), ("/api/members/1", {"dislikes": 5}),
+                           ("/api/plan", {"datum": "2026-12-15", "typ": "dinner", "titel": "x", "scale": "inf"})):
+            r = self.admin.post(path, body)
+            self.assertEqual(r.status, 400, (path, body, r.text))
+        r = self.admin.request("POST", "/api/einkauf/neu", raw=b"{kaputt", content_type="application/json")
+        self.assertEqual((r.status, r.json()["error"]), (400, "Ungültiges JSON"))
+
+    def test_recipe_fields_of_the_wrong_type_are_left_out(self):
+        d = self.ok(self.admin.post("/api/rezepte", {"name": "Typen", "notizen": "nur Text", "zeiten": "1h", "naehrwerte": [1],
+                                                     "zutaten": [1, "200 g Mehl"], "schritte": [5, "Rühren"], "tags": "schnell"}))
+        r = self.ok(self.admin.get("/api/rezepte/" + d["slug"]))
+        self.assertEqual([z["name"] for z in r["zutaten"]], ["Mehl"])
+        self.assertEqual([x["text"] for x in r["schritte"]], ["Rühren"])
+        self.assertEqual(r["notizen"][0]["text"], "nur Text")
+
+    def test_nan_never_reaches_the_app(self):
+        """portionen "nan" was stored as NaN; the recipe list then was no valid JSON and the app showed no recipes."""
+        self.ok(self.admin.post("/api/rezepte", {"name": "Keine Zahl", "portionen": "nan", "naehrwerte": {"kcal": "inf"}}))
+        r = self.admin.get("/api/rezepte")
+        json.loads(r.text, parse_constant=lambda c: self.fail("not JSON: " + c))
+
+    def test_cards_with_wrong_types(self):
+        d = self.ok(self.admin.post("/api/cards", [{"url": "https://example.org/typ", "title": "Typen", "tags": {"a": 1}, "ingredients": "x",
+                                                    "description": 5}, {"url": 5, "title": "keine URL"}]))
+        self.assertEqual(len(d["added"]), 1)
+        card = next(c for c in self.ok(self.admin.get("/api/stack")) if c["url"] == "https://example.org/typ")
+        self.assertEqual((card["tags"], card["ingredients"], card["description"]), ([], [], "5"))
+        self.assertEqual(self.admin.post("/api/cards", [1, 2]).status, 400)
+
+    def test_query_token_only_for_the_calendar(self):
+        """?token= worked on every route; tokens in URLs end up in histories and proxy logs."""
+        tok = self.token("api")["token"]
+        anon = self.server.client()
+        self.assertEqual(anon.get("/api/rezepte?token=" + tok).status, 401)
+        self.ok(self.server.client(token=tok).get("/api/rezepte"))
+        self.ok(anon.get("/kalender.ics?token=" + tok))
+
+
 class SlowClientTest(ServerTestCase):
     """A connection that sends nothing is dropped after KOMBUESE_SOCKET_TIMEOUT seconds (it held a thread forever)."""
     SETUP_ADMIN = False

@@ -1936,6 +1936,7 @@ function editRecipe(isNew) {
       ${f('edName', t('edit.name'), r.name)}
       <label>${t('edit.photo')}<input id="edImage" type="file" accept="image/*" onchange="EDIT.image=this.files[0]||null"></label>
       <div class="two">${f('edServings', t('edit.servings'), r.portionen, 'inputmode="decimal"')}${f('edTime', t('edit.time'), (r.zeiten || {}).gesamt, `placeholder="${t('edit.timePh')}"`)}</div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:6px 0"><input type="checkbox" id="edWhole" ${r.ganz ? 'checked' : ''} style="width:auto;flex:none;margin-top:3px"><span style="text-align:left">${t('edit.whole')}<br><small class="muted">${t('edit.wholeInfo')}</small></span></label>
       <label>${t('edit.meal')}</label><div class="pick" id="edCat">${['Hauptgericht', 'Frühstück'].map(k => `<button data-k="${k}" class="${cats.includes(k) ? 'on' : ''}" onclick="this.classList.toggle('on')">${rcat(k)}</button>`).join('')}</div>
       <label>${t('edit.lang')}</label><div class="pick" id="edLang">${[['de', '🇩🇪 Deutsch'], ['en', '🇬🇧 English']].map(([k, l]) => `<button data-k="${k}" class="${(r.sprache || (CONFIG && CONFIG.language) || LANG) === k ? 'on' : ''}"
         onclick="document.querySelectorAll('#edLang button').forEach(b => b.classList.toggle('on', b === this))">${l}</button>`).join('')}</div>
@@ -2153,7 +2154,7 @@ async function saveRecipe() {
   const v = id => $('#' + id).value;
   const d = { name: v('edName').trim(), portionen: v('edServings'), zeiten: { ...((REC && EDIT.slug && REC.zeiten) || {}), gesamt: v('edTime') },
     kategorien: [...document.querySelectorAll('#edCat .on')].map(b => b.dataset.k), tags: v('edTags').split(',').map(x => x.trim()).filter(Boolean),
-    sprache: (document.querySelector('#edLang .on') || {}).dataset?.k, beschreibung: v('edDesc'), zutaten_text: v('edIng'), schritte_text: v('edSteps'), notizen_text: v('edNotes'), quelle: v('edSource').trim(), aufwaermen: rhCollect(),
+    sprache: (document.querySelector('#edLang .on') || {}).dataset?.k, beschreibung: v('edDesc'), zutaten_text: v('edIng'), schritte_text: v('edSteps'), notizen_text: v('edNotes'), quelle: v('edSource').trim(), aufwaermen: rhCollect(), ganz: $('#edWhole').checked,
     naehrwerte: Object.fromEntries(['kcal', 'protein', 'kh', 'fett', 'zucker', 'ballaststoffe'].map(k => [k, v('edNut_' + k).replace(',', '.')])) };
   if (!d.name) return toast(t('edit.nameMissing'));
   $('#bEdSave').disabled = true;

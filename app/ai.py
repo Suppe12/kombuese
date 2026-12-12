@@ -24,6 +24,7 @@ import urllib.request
 from datetime import datetime, timedelta
 
 import household
+import netsafe
 import store
 import secretbox
 
@@ -120,10 +121,25 @@ def save(b, operator=False):
     for k in ("base_url", "search_url"):
         if s[k] and not re.fullmatch(r"https?://\S+", s[k]):
             raise Error(f"{k}: http(s) address expected")
+    if any(k in b and str(b[k] or "").strip()[:300] != str(old.get(k) or "") for k in ("base_url", "search_url")):
+        # security review 2026-12-12: who set the addresses decides whether they may be in the local network (urls_trusted)
+        s["urls_by_operator"] = bool(operator)
+        for k in ("base_url", "search_url"):
+            try:
+                if s[k]:
+                    netsafe.check_admin_url(s[k], urls_trusted(s))
+            except netsafe.Blocked as e:
+                raise Error(f"{k}: only the operator of the installation can use addresses in the local network ({e})") from None
     with store.con() as c:
         c.execute("INSERT OR REPLACE INTO integrations(name,data,updated) VALUES('ai',?,?)",
                   (secretbox.encrypt(json.dumps(s)), datetime.now().isoformat(timespec="seconds")))
     return settings()
+
+
+def urls_trusted(s):
+    """May the AI base URL and the SearXNG address be in the local network? In household 1 (the operator's) and when
+    the operator set them (⚙️ → Households → 🤖); addresses the admin of another household typed in must be public."""
+    return store.operator_household() or bool(s.get("urls_by_operator"))
 
 
 def active():
@@ -357,6 +373,7 @@ class OpenAIProvider:
         if not model:
             raise Error("No model saved")
         self.url = s["base_url"].rstrip("/") + "/chat/completions"
+        self.trusted = urls_trusted(s)
         self.key, self.model = s.get("api_key") or "", model
         self.tool_images, self.no_vision = [], False  # messages with images from tools (read_video); dropped if the model is blind
 
@@ -374,7 +391,7 @@ class OpenAIProvider:
                     "tool_choice": "auto", "max_tokens": 8000}  # without a limit some local servers generate endlessly
             req = urllib.request.Request(self.url, data=json.dumps(body).encode(), headers=h, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=900) as r:
+                with netsafe.urlopen(req, 900, self.trusted) as r:
                     d = json.loads(r.read())
                 break
             except urllib.error.HTTPError as e:
@@ -399,6 +416,8 @@ class OpenAIProvider:
                     time.sleep(5)
                     continue
                 raise Error(f"AI server not reachable: {getattr(e, 'reason', e)}") from None
+            except netsafe.Blocked as e:
+                raise Error(f"AI server not allowed: {e}") from None
         ch = (d.get("choices") or [{}])[0]
         m = ch.get("message") or {}
         calls = []

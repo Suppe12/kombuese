@@ -107,6 +107,12 @@ def defaults():
             "autoupdate": _on(_env("KOMBUESE_YTDLP_AUTOUPDATE", "true"))}
 
 
+def _trusted(url):
+    """May this Whisper address be in the local network? Household 1 (the operator's) and the address from
+    KOMBUESE_WHISPER_URL yes; an address the admin of another household typed in must be public (netsafe.urlopen)."""
+    return store.operator_household() or (bool(url) and url == _env("KOMBUESE_WHISPER_URL").rstrip("/"))
+
+
 def _stored():
     with store.con() as c:
         r = c.execute("SELECT data FROM integrations WHERE name='video'").fetchone()
@@ -137,6 +143,11 @@ def save(b):
         u = str(b["whisper_url"] or "").strip().rstrip("/")[:300]
         if u and not re.fullmatch(r"https?://[^\s/]+(/\S*)?", u):
             raise Error("Whisper: Adresse wie http://whisper:9000")
+        if u:
+            try:
+                netsafe.check_admin_url(u, _trusted(u))
+            except netsafe.Blocked as e:
+                raise Error(f"Whisper: Adressen im lokalen Netz kann nur der Betreiber der Installation eintragen ({e})") from None
         if u:
             st["whisper_url"] = u
         else:  # empty = the address from KOMBUESE_WHISPER_URL (if any)
@@ -476,11 +487,11 @@ def detect_api(s):
     api = "openai"
     if not re.search(r"/v1/?$|/audio/transcriptions$|api\.openai\.com", url):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url + "/openapi.json", headers={"User-Agent": UA}), timeout=10) as r:
+            with netsafe.urlopen(urllib.request.Request(url + "/openapi.json", headers={"User-Agent": UA}), 10, _trusted(url)) as r:
                 paths = (json.loads(r.read(2 * 1024 * 1024)) or {}).get("paths") or {}
             if "/asr" in paths and "/v1/audio/transcriptions" not in paths:
                 api = "asr"
-        except (OSError, ValueError, urllib.error.URLError):
+        except (OSError, ValueError, urllib.error.URLError, netsafe.Blocked):
             pass  # not reachable now: guess openai, ask again next time
         else:
             _detected[url] = api
@@ -511,7 +522,7 @@ def transcribe(audio, name, mime, s, language=None, timeout=900):
         body, ctype = _multipart(fields, {"file": (name, mime, audio)})
     req = urllib.request.Request(target, data=body, method="POST", headers={**h, "Content-Type": ctype, "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with netsafe.urlopen(req, timeout, _trusted(url)) as r:
             raw = r.read(8 * 1024 * 1024)
     except urllib.error.HTTPError as e:
         msg = e.read(300).decode("utf-8", "replace")
@@ -520,7 +531,7 @@ def transcribe(audio, name, mime, s, language=None, timeout=900):
         if e.code in (404, 405) and s["whisper_api"] == "auto":
             _detected.pop(url, None)
         raise VideoError(f"Whisper answered HTTP {e.code}: {msg}") from None
-    except (urllib.error.URLError, OSError) as e:
+    except (urllib.error.URLError, OSError, netsafe.Blocked) as e:
         raise VideoError(f"Whisper not reachable at {url}: {getattr(e, 'reason', e)}") from None
     try:
         d = json.loads(raw)

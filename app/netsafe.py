@@ -116,3 +116,24 @@ def open_url(url, headers=None, timeout=20, max_bytes=6 * 1024 * 1024, data=None
         with r:
             return r.read(max_bytes), r.headers.get_content_type(), r.headers.get_content_charset(), url
     raise Blocked("too many redirects")
+
+
+# ---------- addresses an admin types in (security review 2026-12-12) ----------
+# ntfy server, Whisper service, AI base URL and SearXNG are set in the settings. On an installation with several
+# households the admin of household 2 is not the operator: before this check such an address could point at the
+# operator's local network (router, Home Assistant, Docker services) and the test buttons showed parts of the answer.
+# Now only household 1 (the operator's), addresses the operator set and addresses from the environment may be local.
+
+def check_admin_url(url, trusted):
+    """Raise Blocked if an admin of a household other than the operator's typed in a local address."""
+    if not trusted:
+        check(url)
+
+
+def urlopen(req, timeout, trusted):
+    """urllib.request.urlopen for such addresses. Not trusted: public addresses only (connection pinned to the checked
+    address, no redirects followed)."""
+    if trusted:
+        return urllib.request.urlopen(req, timeout=timeout)
+    check(req.full_url if isinstance(req, urllib.request.Request) else req)
+    return _opener.open(req, timeout=timeout)

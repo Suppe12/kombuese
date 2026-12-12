@@ -46,6 +46,12 @@ def household_id():
     return getattr(_ctx, "hid", 1)
 
 
+def operator_household():
+    """Household 1 belongs to the operator of the installation: its admins may use addresses in the local network
+    for ntfy, Whisper and the AI (netsafe.urlopen); other households only public ones."""
+    return household_id() == 1
+
+
 def set_household(hid):
     _ctx.hid = int(hid)
 
@@ -242,7 +248,8 @@ def _f(v):
     try:
         if v is None or v == "":
             return None
-        return float(str(v).replace(",", ".").split()[0])
+        f = float(str(v).replace(",", ".").split()[0])
+        return f if math.isfinite(f) else None  # security review 2026-12-12: "nan" became NaN, which no browser parses
     except (ValueError, IndexError):
         return None
 
@@ -263,33 +270,40 @@ NUTRIENTS = ("kcal", "protein", "kh", "zucker", "fett", "gesfett", "ballaststoff
 def normalize(d):
     """Check recipe data and bring it into the fixed shape (for saving from the app, AI runs and the Mealie import)."""
     s = lambda v, n=2000: re.sub(r"[ \t]+", " ", str(v or "")).strip()[:n]  # noqa: E731
+    # security review 2026-12-12: wrong types (a text for a list, a number for an object) are left out instead of a 500
+    obj = lambda v: v if isinstance(v, dict) else {}  # noqa: E731
+    seq = lambda v: v if isinstance(v, list) else [v] if isinstance(v, (str, dict)) and v else []  # noqa: E731
     ingr = []
-    for z in d.get("zutaten") or []:
+    for z in seq(d.get("zutaten")):
         if isinstance(z, str):
             z = parse_line(z)
+        if not isinstance(z, dict):
+            continue
         name, section = s(z.get("name"), 200), s(z.get("abschnitt"), 120)
         if not name and not section:
             continue
         ingr.append({"abschnitt": section, "menge": _f(z.get("menge")) or 0, "einheit": unit(z.get("einheit")),
                     "name": name, "notiz": s(z.get("notiz"), 300), **({"kategorie": s(z["kategorie"], 60)} if z.get("kategorie") else {})})
     steps = []
-    for x in d.get("schritte") or []:
+    for x in seq(d.get("schritte")):
         x = {"text": x} if isinstance(x, str) else x
-        if s(x.get("text"), 5000):
+        if isinstance(x, dict) and s(x.get("text"), 5000):
             steps.append({"titel": s(x.get("titel"), 200), "text": s(x.get("text"), 5000)})
-    nw = {k: _f((d.get("naehrwerte") or {}).get(k)) for k in NUTRIENTS}
+    nw = {k: _f(obj(d.get("naehrwerte")).get(k)) for k in NUTRIENTS}
+    notes = [{"text": n} if isinstance(n, str) else n for n in seq(d.get("notizen"))]
     return {
         "beschreibung": s(d.get("beschreibung"), 3000),
         "portionen": _f(d.get("portionen")) or 2,
         "ertrag": s(d.get("ertrag"), 100),
-        "zeiten": {k: _duration((d.get("zeiten") or {}).get(k)) for k in ("gesamt", "vorbereitung", "kochen")},
-        "kategorien": [s(k, 60) for k in d.get("kategorien") or [] if s(k)],
-        "tags": list(dict.fromkeys(s(t, 60) for t in d.get("tags") or [] if s(t))),
+        "zeiten": {k: _duration(obj(d.get("zeiten")).get(k)) for k in ("gesamt", "vorbereitung", "kochen")},
+        "kategorien": [s(k, 60) for k in seq(d.get("kategorien")) if isinstance(k, (str, int, float)) and s(k)],
+        "tags": list(dict.fromkeys(s(t, 60) for t in seq(d.get("tags")) if isinstance(t, (str, int, float)) and s(t))),
         "zutaten": ingr, "schritte": steps, "naehrwerte": nw,
-        "notizen": [{"titel": s(n.get("titel"), 200), "text": s(n.get("text"), 5000)} for n in d.get("notizen") or [] if s(n.get("text"))],
+        "notizen": [{"titel": s(n.get("titel"), 200), "text": s(n.get("text"), 5000)} for n in notes if isinstance(n, dict) and s(n.get("text"))],
         "quelle": s(d.get("quelle"), 1000),
         "aufwaermen": reheat.normalize(d.get("aufwaermen")),  #, reheat.py; {} = not set
         "sprache": d.get("sprache") if d.get("sprache") in ("de", "en") else "",  #, empty = household language
+        "ganz": d.get("ganz") is True,  # only whole batches (a loaf, a tray of muffins): plan and list round up, see whole()
     }
 
 
@@ -299,6 +313,7 @@ def _row(r):
     d = json.loads(r["daten"])
     d.setdefault("sprache", "de")  # older recipes
     d.setdefault("aufwaermen", {})  # older recipes
+    d.setdefault("ganz", False)  # older recipes (#92)
     return {"id": r["id"], "slug": r["slug"], "name": r["name"], "bewertung": r["bewertung"], "bild": r["bild"],
             "erstellt": r["erstellt"], "geaendert": r["geaendert"], **d}
 
@@ -504,12 +519,22 @@ def plan_entry(eid):
     return dict(e)
 
 
+def whole(factor, ganz):
+    """Factor of a recipe for plan and list. Recipes made only whole (ganz: bread, cake, muffins …) are rounded up to
+    whole batches, at least one; what the meals do not need goes into the freezer (#92)."""
+    factor = float(factor or 1)
+    return float(max(1, math.ceil(round(factor, 3)))) if ganz else factor
+
+
 def add_plan_entry(day, meal_type, slug=None, title="", text="", scale=1.0, eid=None):
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day or ""):
         raise Error("Datum fehlt")
     if meal_type not in MEAL_TYPES:
         meal_type = "dinner"
-    rid = recipe(slug)["id"] if slug else None
+    r = recipe(slug) if slug else None
+    rid = r["id"] if r else None
+    if r:
+        scale = whole(scale, r.get("ganz"))
     with lock, con() as c:
         cur = c.execute("INSERT INTO plan(id, datum, typ, rezept_id, scale, titel, text) VALUES(?,?,?,?,?,?,?)",
                         (eid, day, meal_type, rid, round(float(scale or 1), 3) if rid else None,
@@ -626,6 +651,7 @@ def add_to_list(recipe_factors, always, only=None):
                 errors.append(f"{slug}: nicht gefunden")
                 continue
             d = json.loads(r["daten"])
+            factor = whole(factor, d.get("ganz"))
             for z in d["zutaten"]:
                 if not z["name"] or (only is not None and z["name"].lower() not in only):
                     continue

@@ -150,8 +150,10 @@ class TokenTest(ServerTestCase):
         self.assertNotIn(t["token"], self.admin.get("/api/tokens").text)
 
     def test_token_as_query_parameter(self):
+        """Only the calendar feed reads ?token= (security review 2026-12-12); elsewhere it is not a sign-in."""
         t = self.token("api")
-        self.ok(self.server.client().get(f"/api/rezepte?token={t['token']}"))
+        self.ok(self.server.client().get(f"/kalender.ics?token={t['token']}"))
+        self.assertEqual(self.server.client().get(f"/api/rezepte?token={t['token']}").status, 401)
 
     def test_calendar_token_only_calendar(self):
         t = self.token("calendar")

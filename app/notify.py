@@ -10,7 +10,9 @@ import urllib.parse
 import urllib.request
 
 import integrations
+import netsafe
 import push
+import store
 from store import Error
 
 UA = "Kombuese (self-hosted kitchen app)"
@@ -23,12 +25,14 @@ def channels():
 def _post(url, data, headers):
     req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, **headers}, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with netsafe.urlopen(req, 15, store.operator_household()) as r:
             r.read()
     except urllib.error.HTTPError as e:
         raise Error(f"HTTP {e.code} {e.read()[:150].decode('utf-8', 'replace')}") from None
     except urllib.error.URLError as e:
         raise Error(f"nicht erreichbar: {e.reason}") from None
+    except (netsafe.Blocked, OSError) as e:
+        raise Error(f"nicht erreichbar: {e}") from None
 
 
 def _telegram(cfg, text, title):
