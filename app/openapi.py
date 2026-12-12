@@ -48,6 +48,8 @@ ACCESS = {
                  "API token with scope `api` or `calendar` (header or `?token=`), a session, or nothing when "
                  "KOMBUESE_CALENDAR_PUBLIC is set."),
     "mcp": ([{"bearerAuth": ["api"]}], "API token with scope `api` only (no session)."),
+    "status": ([{"bearerAuth": ["api", "status"]}, {"cookieAuth": []}],
+               "Every signed-in member: session cookie, or API token with scope `api` or `status` (read-only, e.g. for a dashboard tile)."),
     "push": ([{"pushSecret": []}], "No session: the device id and its secret from POST /api/push/subscribe."),
 }
 
@@ -59,7 +61,7 @@ AUTH_TEXT = """
   This page adds that header to every request it sends, so *Try it out* works with your session right away.
 * **API token**: header `Authorization: Bearer kmb_…`, created by admins under ⚙️ Settings → API tokens.
   Scope `api` opens the whole API except the admin settings; scope `calendar` only `GET /kalender.ics`
-  (there also as `?token=`). A token wins over a session cookie sent with it. Use *Authorize* above to try one.
+  (there also as `?token=`); scope `status` only `GET /api/status` (read-only, for dashboards such as Homepage). A token wins over a session cookie sent with it. Use *Authorize* above to try one.
 * **Admin-only** operations need an admin signed in with a session; an API token is never enough.
   Backup and the list of households need an *instance admin* (admin of household 1).
 * Every request works in the household of whoever asks (the account of the session, or the household the token
@@ -212,7 +214,7 @@ SCHEMAS = {
         "prefs": obj(desc="Own preferences (diet, no_spicy, dislikes, notes)")}),
     "User": obj({"id": i(), "username": s(), "display_name": nullable(s()), "email": nullable(s()),
                  "role": s(enum=["admin", "member"]), "disabled": i(), "created": s(), "last_login": nullable(s())}),
-    "Token": obj({"id": i(), "name": s(), "scope": s(enum=["api", "calendar"]), "created": s(), "last_used": nullable(s()),
+    "Token": obj({"id": i(), "name": s(), "scope": s(enum=["api", "calendar", "status"]), "created": s(), "last_used": nullable(s()),
                   "revoked": i(), "token_hash": {"type": "null", "description": "Never sent"}}),
     "Invite": obj({"id": i(), "role": s(enum=["admin", "member"]), "note": s(), "created": s(), "expires": s(),
                    "used": nullable(s()), "state": s(), "used_by": nullable(s())}),
@@ -295,7 +297,7 @@ def op(method, path, tag, summary, access="member", desc="", query=(), body=None
         o["requestBody"] = {"required": False, "content": content}
     codes = set(errors) | {500}
     if access != "public":
-        codes |= {401} if access in ("member", "calendar", "mcp") else {401, 403}
+        codes |= {401} if access in ("member", "calendar", "mcp", "status") else {401, 403}
     if access == "member" and method == "post":
         codes.add(403)
     if method == "post" and body is not None:
@@ -367,7 +369,7 @@ post("/api/users/{user_id}", "admin", "Change, disable or delete an account", ac
                "disabled": b(), "delete": b()}), example={"display_name": "Kim"}, ok=obj(), errors=(404,))
 get("/api/tokens", "admin", "API tokens of the household", access="admin", ok=arr(ref("Token")))
 post("/api/tokens", "admin", "Create an API token (the token is shown only in this answer)", access="admin",
-     body=obj({"name": s(), "scope": s(enum=["api", "calendar"])}, ["name"]), example={"name": "Script", "scope": "api"},
+     body=obj({"name": s(), "scope": s(enum=["api", "calendar", "status"])}, ["name"]), example={"name": "Script", "scope": "api"},
      ok=obj({"id": i(), "name": s(), "scope": s(), "token": s("kmb_…, shown only once")}))
 post("/api/tokens/{token_id}/revoke", "admin", "Revoke an API token", access="admin", ok=OK, errors=(404,))
 get("/api/invites", "admin", "Invitations into this household", access="admin", ok=arr(ref("Invite")))
@@ -388,7 +390,8 @@ post("/api/household", "households", "Change the household", access="admin",
 post("/api/members/{user_id}", "households", "Display name and preferences of a member",
      desc="Your own; admins with a session also any member's.", body=ref("MemberPrefs"), example={"diet": "vegetarian"}, ok=obj())
 get("/api/households", "households", "All households of the installation", access="instance",
-    ok=arr(obj({"id": i(), "name": s(), "members": i(), "admins": i(), "open_invites": i()})))
+    ok=arr(obj({"id": i(), "name": s(), "members": i(), "admins": i(), "open_invites": i(),
+                "ai": obj({"provider": s(), "model": s(), "day_budget": n(), "managed": b()})})))
 post("/api/households", "households", "Create a household (answer with an invitation for its first admin)", access="instance",
      body=obj({"name": s(), "language": s(enum=["de", "en"]), "days": i()}, ["name"]), example={"name": "Flat share"},
      ok=obj({"ok": b(), "id": i(), "name": s(), "invite": ref("InviteCreated")}))
@@ -396,13 +399,24 @@ post("/api/households/{household_id}", "households", "Rename (`{name}`) or delet
      access="instance", body=obj({"name": s(), "delete": b()}), example={"name": "Flat share"}, ok=obj(), errors=(404,))
 post("/api/households/{household_id}/invites", "households", "New invitation into a household", access="instance",
      body=obj({"role": s(enum=["admin", "member"]), "days": i(), "note": s()}), example={"role": "admin"}, ok=ref("InviteCreated"), errors=(404,))
+get("/api/households/{household_id}/ai", "households", "AI settings and runs of a household, for the operator",
+    desc="Same answer as GET /api/ai, for any household of the installation.", access="instance", ok=obj(), errors=(404,))
+post("/api/households/{household_id}/ai", "households", "Set the AI of a household (operator)",
+     desc="Same fields as POST /api/ai, plus `managed`: the household's own admins then cannot change its AI (key and limits stay with you).",
+     access="instance", body=obj({"provider": s(enum=["extern", "anthropic", "openai", "off"]), "model": s(), "api_key": s(format="password"),
+                                  "run_budget": n(), "day_budget": n(), "managed": b()}),
+     example={"day_budget": 5}, ok=obj({"ok": b(), "settings": obj()}), errors=(400, 404))
+post("/api/households/{household_id}/ai/test", "households", "Test the AI of a household (operator)", access="instance",
+     body=obj(), example={}, ok=obj(), errors=(404,))
+get("/api/households/{household_id}/ai/runs/{run_id}", "households", "Log of one AI run of a household (operator)", access="instance",
+    ok=obj(), errors=(400, 404))
 
 # ================= app =================
 get("/api/version", "app", "Version and changelog", access="public", query=[("lang", s(enum=["de", "en"]), "Changelog language")],
     ok=ref("Version"))
 get("/api/config", "app", "Addresses of the installation and language", ok=obj({"urls": arr(s()), "https_url": s(), "author": s(),
                                                                                  "language": s()}))
-get("/api/status", "app", "Counts and the state of every AI job",
+get("/api/status", "app", "Counts and the state of every AI job", access="status",
     ok=obj({"counts": obj(desc="Cards per status"), "plan": i(), "stack": obj(desc="Cards in the stack per meal"),
             "refill": STATE, "wochenplan": STATE, "linkimport": STATE, "mealprep": STATE, "kochideen": STATE, "fotoimport": STATE, "aufwaermen": STATE,
             "match": obj({"members": i(), "waiting": i()}, desc="Only with several members")}))
@@ -456,11 +470,13 @@ post("/api/linkimport/state", "AI jobs", "State of the link import (from the run
      body=obj({"state": s(enum=["running", "done", "failed"]), "note": s(), "slug": s("The new recipe"), "name": s()}, ["state"]),
      example={"state": "done", "slug": "chili-con-carne", "name": "Chili con Carne"}, ok=STATE)
 get("/api/fotoimport", "recipes", "State of the recipe from a photo",
-    ok=obj({"state": s(), "grund": s("On failure: vision (model cannot read images) or kein_rezept"), "bilder": arr(obj()),
-            "slug": s(), "name": s(), "note": s()}))
+    ok=obj({"state": s(), "grund": s("On failure: vision (model cannot read images), kein_rezept or kein_gericht"), "bilder": arr(obj()),
+            "art": s("rezept or teller"), "slug": s(), "name": s(), "note": s()}))
 post("/api/fotoimport", "recipes", "Recipe from photos: queue the AI job",
-     desc="1–6 images, 5 MB each, base64 or data URL. 409 while one waits or runs.",
-     body=obj({"bilder": arr(obj({"daten": s("base64 or data URL")}), minItems=1, maxItems=6), "hinweis": s()}, ["bilder"]),
+     desc="1–6 images, 5 MB each, base64 or data URL. 409 while one waits or runs. art teller: the images show a served dish; "
+          "the AI recognises it, searches the web for a matching recipe and uses the photo as the recipe photo.",
+     body=obj({"bilder": arr(obj({"daten": s("base64 or data URL")}), minItems=1, maxItems=6), "hinweis": s(),
+               "art": s("rezept (default): photos of a recipe; teller: photos of a served dish", enum=["rezept", "teller"])}, ["bilder"]),
      example={"bilder": [{"daten": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}]},
      ok=STATE, errors=(409, 413))
 get("/api/fotoimport/bild/{nr}", "recipes", "One image of the photo import (only while the job waits or runs)", ok_type="image/*",
@@ -470,7 +486,7 @@ post("/api/fotoimport/bild", "AI jobs", "Use an image of the photo import as the
      ok=obj({"ok": b(), "bild": s()}), errors=(404,))
 post("/api/fotoimport/abbrechen", "recipes", "Drop a waiting photo import", body=obj(), example={}, ok=OK, errors=(409,))
 post("/api/fotoimport/state", "AI jobs", "State of the photo import (from the run)",
-     desc="`note` starting with NO_IMAGE or NO_RECIPE sets `grund`.",
+     desc="`note` starting with NO_IMAGE, NO_RECIPE or NO_DISH sets `grund`.",
      body=obj({"state": s(), "note": s(), "slug": s(), "name": s()}), example={"state": "failed", "note": "NO_RECIPE: not a recipe"}, ok=STATE)
 get("/rezept/{slug}/druck", "recipes", "Print view of a recipe (HTML)",
     query=[("portionen", n(), "Servings"), ("drucken", s(), "1 = open the print dialog"), ("pdf", s(), "1 = layout for the PDF"),
@@ -651,7 +667,10 @@ post("/api/kochideen/state", "AI jobs", "State of the cooking ideas job (from th
 # ================= nutrition =================
 post("/api/gegessen", "nutrition", "Log an eaten meal (per person; also to Yazio when connected)",
      body=obj({"mealplan_id": i(), "slug": s("Instead of mealplan_id: a recipe without a plan entry"), "datum": DATE, "typ": MEAL_TYPE,
-               "portionen": n(), "reis": b("With a rice side dish"), "personen": arr(i("Member ids, default you"))}),
+               "portionen": n(), "reis": b("With a rice side dish"), "personen": arr(i("Member ids, default you")),
+               "tausch": arr(obj({"von": s("Ingredient of the recipe"), "nach": s("What was used instead"),
+                                  "delta": obj({"kcal": n(), "protein": n(), "kh": n(), "fett": n()}, desc="Change per serving")}),
+                             "Ingredients swapped this time (#72): the nutrients per serving change by delta")}),
      example={"slug": "chili-con-carne", "portionen": 1},
      ok=obj({"ok": b(), "id": i(), "name": s(), "slug": s(), "sterne": nullable(i()), "schrank": nullable(obj()), "personen": arr(i()),
              "yazio": b(), "yazio_fehler": s(), "kcal": nullable(n()), "protein": nullable(n()), "fett": nullable(n()), "kh": nullable(n())}),
@@ -668,6 +687,12 @@ post("/api/ernaehrung/ziel", "nutrition", "Daily goal of a person (own; admins a
 post("/api/ernaehrung/yazio", "nutrition", "Whose meals go to Yazio", access="admin",
      body=obj({"user_id": nullable(i())}), example={"user_id": None}, ok=obj())
 get("/api/yazio/tag", "nutrition", "One day in Yazio", query=[("date", DATE, "Default today")], ok=obj(), errors=(502,))
+get("/api/naehrwerte/suche", "nutrition", "Products with nutrients per 100 g (Open Food Facts), for swapping an ingredient",
+    query=[("q", s(), "Name, e.g. „Rinderhack light“")],
+    ok=arr(obj({"code": s(), "name": s(), "marke": s(), "menge": s(), "pro100": obj({"kcal": n(), "protein": n(), "kh": n(), "fett": n()})})),
+    errors=(400, 502))
+get("/api/naehrwerte/barcode/{code}", "nutrition", "One product by its barcode (Open Food Facts), nutrients per 100 g",
+    ok=obj({"code": s(), "name": s(), "marke": s(), "menge": s(), "pro100": obj()}), errors=(404, 502))
 get("/api/mahlzeit", "nutrition", "Nutrients per serving of a plan entry's recipe", query=[("id", i(), "Plan entry id")], ok=obj(), errors=(502,))
 get("/api/rezept", "nutrition", "Nutrients per serving of a recipe", query=[("slug", s(), "Recipe slug")],
     ok=obj({"name": s(), "slug": s(), "pro_portion": NUTRIENTS, "beilage_reis": b(), "kategorie": s(), "einfrieren": b(), "monate": i()}),
@@ -683,7 +708,7 @@ get("/api/ai/status", "AI jobs", "Does the app run AI jobs itself, in which lang
 get("/api/ai", "AI jobs", "AI settings and the last runs (the key never comes back)", access="admin",
     ok=obj({"settings": obj({"provider": s(enum=["extern", "anthropic", "openai"]), "model": s(), "has_key": b()}), "runs": arr(obj()),
             "today": n("Cost today"), "running": nullable(obj()), "anthropic_models": arr(s()), "sdk": nullable(s())}))
-post("/api/ai", "AI jobs", "Change the AI settings", access="admin",
+post("/api/ai", "AI jobs", "Change the AI settings (403 with `managed` when the operator manages this household's AI)", access="admin",
      body=obj({"provider": s(enum=["extern", "anthropic", "openai"]), "model": s(), "base_url": s(), "api_key": s(format="password"),
                "api_key_clear": b(), "run_budget": n(), "day_budget": n(), "max_turns": i(), "effort": s(), "search_url": s()}),
      example={"provider": "extern"}, ok=obj({"ok": b(), "settings": obj()}))
@@ -825,7 +850,7 @@ def document():
                                "description": "Session cookie from POST /auth/login. POST requests also need the header "
                                               "`X-Kombuese: 1` (this page adds it). The browser sends the cookie by itself."},
                 "bearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "kmb_…",
-                               "description": "API token (⚙️ Settings → API tokens). Roles = token scopes: api, calendar."},
+                               "description": "API token (⚙️ Settings → API tokens). Roles = token scopes: api, calendar, status."},
                 "calendarToken": {"type": "apiKey", "in": "query", "name": "token",
                                   "description": "API token in the address, for calendar apps (GET /kalender.ics only)."},
                 "pushSecret": {"type": "apiKey", "in": "header", "name": "X-Push-Secret",

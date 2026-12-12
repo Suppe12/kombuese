@@ -80,7 +80,7 @@ def init():
             );
             CREATE TABLE IF NOT EXISTS api_tokens (
               id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL,
-              scope TEXT NOT NULL DEFAULT 'api',   -- api (everything) | calendar (only the iCal feed)
+              scope TEXT NOT NULL DEFAULT 'api',   -- api (everything) | calendar (only the iCal feed) | status (only GET /api/status, for dashboards)
               user_id INTEGER, created TEXT NOT NULL, last_used TEXT, revoked INTEGER NOT NULL DEFAULT 0
             );
         """)
@@ -372,8 +372,8 @@ def create_token(name, scope="api", user_id=None):
     name = str(name or "").strip()[:60]
     if not name:
         raise AuthError("Name fehlt")
-    if scope not in ("api", "calendar"):
-        raise AuthError("Bereich api oder calendar")
+    if scope not in ("api", "calendar", "status"):
+        raise AuthError("Bereich api, calendar oder status")
     t = "kmb_" + secrets.token_urlsafe(32)
     with store.lock, store.con() as c:
         tid = c.execute("INSERT INTO api_tokens(name, token_hash, scope, user_id, created) VALUES(?,?,?,?,?)",

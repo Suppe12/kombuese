@@ -288,6 +288,7 @@ textarea, input { width: 100%; max-width: 360px; font: inherit; font-size: 16px;
 .nutr div { background: var(--card); border-radius: 12px; padding: 8px; text-align: center; }
 .nutr b { display: block; font-size: 17px; }
 .nutr small { color: var(--muted); font-size: 11px; }
+[hidden] { display: none !important; }  /* .form and others set display, which would otherwise show hidden parts */
 .note { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }  /* long links (photo credits) wrap instead of widening the page */
 .note b { display: block; margin-bottom: 3px; }
 /* Reheating */
@@ -880,7 +881,7 @@ async function setList() {
       ${act('🚪', 'signOut()', t('account.signOut'), t('settings.signOutInfo'))}</div>` : '')
     + (admin ? grp(t('settings.household'), `<div class="mpl">${item('🏠', 'householdSheet', t('settings.household'), t('settings.householdInfo'))}
         ${item('👥', 'usersSheet', t('settings.users'), t('settings.usersInfo'))}${item('🔗', 'sharesSheet', t('settings.shares'), t('settings.sharesInfo'))}</div>`) : '')
-    + '</div><div class="scol">' + (admin ? grp(t('settings.gServices'), `<div class="mpl">${item('🔌', 'connSheet', t('settings.conn'), t('settings.connInfo'))}${item('🤖', 'aiSheet', t('settings.ai'), t('settings.aiInfo'))}${item('🎬', 'videoSheet', t('settings.video'), t('settings.videoInfo'))}</div>`)
+    + '</div><div class="scol">' + (admin ? grp(t('settings.gServices'), `<div class="mpl">${item('🔌', 'connSheet', t('settings.conn'), t('settings.connInfo'))}${item('🤖', 'aiOwn', t('settings.ai'), t('settings.aiInfo'))}${item('🎬', 'videoSheet', t('settings.video'), t('settings.videoInfo'))}</div>`)
       + grp(t('settings.gAdmin'), `<div class="mpl">${item('🔑', 'tokenSheet', t('settings.tokens'), t('settings.tokensInfo'))}
         ${act('📖', "window.open('api/docs', '_blank', 'noopener')", t('tokens.docs'), t('settings.docsInfo'))}
         ${item('💾', 'backupSheet', t('settings.backup'), t('settings.backupInfo'))}</div>`) : '')
@@ -972,15 +973,22 @@ const AI_PROVIDERS = { extern: ['ai.external', 'ai.externalInfo'], anthropic: ['
   openai: ['ai.openai', 'ai.openaiInfo'], off: ['ai.off', 'ai.offInfo'] };
 const aiJob = job => ['refill', 'import', 'link', 'week', 'swap', 'prep', 'test', 'reheat'].includes(job) ? t('ai.job.' + job) : esc(job);
 let AIDATA = null;
-async function aiSheet() {
-  AIDATA = await fetch('api/ai').then(json).catch(() => null);
+let AI_HH = null;  // {id, name}: the operator sets the AI of another household (⚙️ → Households → 🤖), else null = own household
+function aiOwn() { return aiSheet(null); }  // from ⚙️: always the own household (setOpen calls window[fn])
+const aiPath = x => (AI_HH ? `households/${AI_HH.id}/` : '') + x;
+async function aiSheet(hh) {
+  if (hh !== undefined) AI_HH = hh && hh.id ? hh : null;
+  AIDATA = await fetch('api/' + aiPath('ai')).then(json).catch(() => null);
   if (!AIDATA || AIDATA.error) return toast((AIDATA && AIDATA.error) || t('common.unreachable'));
   aiSettings = {}; aiRender();
 }
 const usd = v => '$' + (+v || 0).toFixed(v < 0.1 ? 3 : 2);
 function aiRender() {
   const s = AIDATA.settings, an = s.provider === 'anthropic', oa = s.provider === 'openai', inApp = an || oa;
-  $('#sheetIn').innerHTML = `<h3>${t('ai.heading')}</h3>
+  const locked = s.managed && !AI_HH && !(ME && ME.instance_admin);  // the operator manages this household's AI
+  $('#sheetIn').innerHTML = `<h3>${t('ai.heading')}${AI_HH ? ' · ' + esc(AI_HH.name) : ''}</h3>
+    ${locked ? `<div class="note">🔒 ${t('ai.managedInfo')}</div>` : ''}
+    <fieldset ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0;min-width:0">
     <label class="muted" style="font-size:13px">${t('ai.who')}</label>
     <div class="pick" id="aiP" style="margin:6px 0">${Object.entries(AI_PROVIDERS).map(([k, v]) => `<button data-k="${k}" class="${s.provider === k ? 'on' : ''}" onclick="aiSettings.provider='${k}';aiRedraw()">${t(v[0])}</button>`).join('')}</div>
     <p class="muted" style="font-size:13px">${t(AI_PROVIDERS[s.provider][1])}</p>
@@ -998,10 +1006,12 @@ function aiRender() {
         <label style="flex:1">${t('ai.dayBudget')}<input id="aiB2" type="number" step="0.5" min="0" value="${s.day_budget}"></label></div>
       <small class="muted">${t('ai.spent', { usd: usd(AIDATA.today) })}</small>
     </div>
-    <p class="muted" style="font-size:13px">${t('ai.householdHint')} <a href="#" onclick="householdSheet();return false">${t('ai.householdLink')}</a></p>
-    <div class="row2"><button class="btn" onclick="aiSave()">${t('common.save')}</button>
+    ${AI_HH ? `<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px"><input type="checkbox" id="aiMg" ${s.managed ? 'checked' : ''} style="width:auto;flex:0 0 auto;margin-top:3px"><span>${t('ai.managedSet')}</span></label>`
+      : `<p class="muted" style="font-size:13px">${t('ai.householdHint')} <a href="#" onclick="householdSheet();return false">${t('ai.householdLink')}</a></p>`}
+    </fieldset>
+    <div class="row2">${locked ? '' : `<button class="btn" onclick="aiSave()">${t('common.save')}</button>`}
       ${inApp ? `<button class="btn ghost" onclick="aiTest()">${t('common.test')}</button>` : ''}
-      <button class="btn ghost" onclick="settingsSheet()">${t('common.back')}</button></div>
+      <button class="btn ghost" onclick="${AI_HH ? 'householdsSheet()' : 'settingsSheet()'}">${t('common.back')}</button></div>
     ${AIDATA.running ? `<div class="note">${t('ai.running', { job: aiJob(AIDATA.running.job), time: esc(AIDATA.running.since.slice(11, 16)) })}</div>` : ''}
     ${AIDATA.runs.length ? `<div class="sec">${t('ai.recent')}</div>${AIDATA.runs.map(r => `<div class="vrow" onclick="aiRun(${r.id})"><div class="n"><b>${aiJob(r.job)} ${r.state === 'done' ? '✓' : r.state === 'running' ? '…' : '✗'}</b>
       <small>${dd(r.started.slice(0, 10))} ${esc(r.started.slice(11, 16))} · ${esc(r.model || r.provider)} · ${t('ai.turns', { n: r.turns })} · ${usd(r.cost)}<br>${esc((r.summary || '').slice(0, 140))}</small></div></div>`).join('')}` : ''}`;
@@ -1010,27 +1020,28 @@ let aiSettings = {};  // switched in the form, not saved yet
 function aiValues() {
   const v = id => $(id) ? $(id).value.trim() : undefined;
   return Object.fromEntries(Object.entries({ ...aiSettings, model: v('#aiM'), base_url: v('#aiU'), api_key: v('#aiK'), effort: v('#aiE'), search_url: v('#aiS'),
-    price_in: v('#aiPi'), price_out: v('#aiPo'), run_budget: v('#aiB1'), day_budget: v('#aiB2') }).filter(([, x]) => x !== undefined));
+    price_in: v('#aiPi'), price_out: v('#aiPo'), run_budget: v('#aiB1'), day_budget: v('#aiB2'),
+    managed: $('#aiMg') ? $('#aiMg').checked : undefined }).filter(([, x]) => x !== undefined));
 }
 function aiRedraw() {  // provider switched: keep the inputs, build the form again
   const w = aiValues(); delete w.api_key;
   AIDATA.settings = { ...AIDATA.settings, ...w }; aiRender();
 }
 async function aiSave() {
-  const r = await api('ai', aiValues()).catch(offline);
+  const r = await api(aiPath('ai'), aiValues()).catch(offline);
   if (r.error) return toast(r.error);
   aiSettings = {}; toast(t('common.saved')); aiSheet();
 }
 async function aiTest() {
   toast(t('common.testing'));
-  const r = await api('ai/test', {}).catch(offline);
+  const r = await api(aiPath('ai/test'), {}).catch(offline);
   if (r.error) return toast(r.error);
   const text = r.text || t('ai.noAnswer');
   toast(r.ok ? t('ai.toolsOk', { model: r.model, cost: '$' + (+r.cost || 0).toFixed(4) }) : r.tool ? '✗ ' + text : t('ai.toolsFail', { text }));
   aiSheet();
 }
 async function aiRun(id) {
-  const r = await fetch('api/ai/runs/' + id).then(json).catch(() => null);
+  const r = await fetch('api/' + aiPath('ai/runs/' + id)).then(json).catch(() => null);
   if (!r || r.error) return toast((r && r.error) || t('common.unreachable'));
   $('#sheetIn').innerHTML = `<h3>🤖 ${aiJob(r.job)} #${r.id}</h3>
     <p class="muted">${esc(r.model || '')} · ${t('ai.turns', { n: r.turns })} · ${t('ai.tokens', { in: r.input_tokens + r.cache_read + r.cache_write, out: r.output_tokens })}${r.searches ? ' · ' + t('ai.searches', { n: r.searches }) : ''} · $${(+r.cost || 0).toFixed(4)}</p>
@@ -1246,14 +1257,19 @@ async function inviteRevoke(id) {
   if (r.error) return toast(r.error);
   inviteSheet();
 }
+const hhAi = a => [t((AI_PROVIDERS[a.provider] || [a.provider])[0]), a.model, ['anthropic', 'openai'].includes(a.provider) && a.day_budget ? t('ai.perDay', { usd: usd(a.day_budget) }) : '', a.managed ? '🔒' : '']
+  .filter(Boolean).join(' · ');
+const HH_NAMES = {};
 async function householdsSheet(fresh) {  // instance admins: further households of this installation
+  AI_HH = null;
   const l = await fetch('api/households').then(json).catch(() => null);
   if (!Array.isArray(l)) return toast((l && l.error) || t('common.unreachable'));
   const name = h => esc(h.name || t('hh.unnamed', { n: h.id }));
+  l.forEach(h => { HH_NAMES[h.id] = h.name || t('hh.unnamed', { n: h.id }); });
   $('#sheetIn').innerHTML = `<h3>🏘️ ${t('hh.allHeading')}</h3><p class="muted">${t('hh.allIntro')}</p>
     ${fresh ? inviteBox(fresh) : ''}
-    ${l.map(h => `<div class="vrow"><div class="n"><b>${name(h)}</b><small>${t('hh.members', { n: h.members })}${h.open_invites ? ' · ' + t('hh.openInvites', { n: h.open_invites }) : ''}${h.id === ME.household.id ? ' · ' + t('hh.yours') : ''}</small></div>
-      ${h.id === ME.household.id ? '' : `<button class="hbtn" title="${t('invite.create')}" onclick="householdInvite(${h.id})">✉️</button><button class="hbtn" onclick="householdRename(${h.id})">✎</button>
+    ${l.map(h => `<div class="vrow"><div class="n"><b>${name(h)}</b><small>${t('hh.members', { n: h.members })}${h.open_invites ? ' · ' + t('hh.openInvites', { n: h.open_invites }) : ''}${h.id === ME.household.id ? ' · ' + t('hh.yours') : ''}${h.ai ? '<br>🤖 ' + esc(hhAi(h.ai)) : ''}</small></div>
+      ${h.id === ME.household.id ? '' : `<button class="hbtn" title="${t('ai.heading')}" onclick="aiSheet({ id: ${h.id}, name: HH_NAMES[${h.id}] })">🤖</button><button class="hbtn" title="${t('invite.create')}" onclick="householdInvite(${h.id})">✉️</button><button class="hbtn" onclick="householdRename(${h.id})">✎</button>
         ${h.members ? '' : `<button class="hbtn" onclick="householdDelete(${h.id})">🗑</button>`}`}</div>`).join('')}
     <div class="sec">${t('hh.new')}</div>
     <div class="form"><label>${t('hh.name')}<input id="nhN" placeholder="${t('hh.newPh')}"></label>
@@ -1297,11 +1313,11 @@ async function tokenSheet(fresh) {
     <p class="muted">${t('tokens.intro', { header: '<code>Authorization: Bearer …</code>', query: '<code>?token=…</code>' })}</p>
     <p class="muted"><a href="api/docs" target="_blank" rel="noopener">📖 ${t('tokens.docs')}</a> · ${t('tokens.docsInfo')}</p>
     ${fresh ? `<div class="note"><b>${t('tokens.newVisible')}</b><input readonly value="${esc(fresh)}" onclick="this.select()" style="width:100%;margin-top:6px"></div>` : ''}
-    ${(l || []).map(k => `<div class="vrow"><div class="n"><b>${esc(k.name)}</b><small>${k.scope === 'calendar' ? t('tokens.calendar') : t('tokens.all')}${k.revoked ? ' · ' + t('tokens.revoked') : ''}${k.last_used ? ' · ' + t('common.last', { date: dd(k.last_used.slice(0, 10)) }) : ' · ' + t('tokens.neverUsed')}</small></div>
+    ${(l || []).map(k => `<div class="vrow"><div class="n"><b>${esc(k.name)}</b><small>${k.scope === 'calendar' ? t('tokens.calendar') : k.scope === 'status' ? t('tokens.status') : t('tokens.all')}${k.revoked ? ' · ' + t('tokens.revoked') : ''}${k.last_used ? ' · ' + t('common.last', { date: dd(k.last_used.slice(0, 10)) }) : ' · ' + t('tokens.neverUsed')}</small></div>
       ${k.revoked ? '' : `<button class="hbtn" onclick="tokenRevoke(${k.id})">${t('tokens.revoke')}</button>`}</div>`).join('')}
     <div class="sec">${t('tokens.new')}</div>
     <div class="form"><label>${t('tokens.name')}<input id="tkName" placeholder="${t('tokens.namePh')}"></label>
-      <label>${t('tokens.scope')}<select id="tkScope"><option value="api">${t('tokens.all')}</option><option value="calendar">${t('tokens.scopeCal')}</option></select></label></div>
+      <label>${t('tokens.scope')}<select id="tkScope"><option value="api">${t('tokens.all')}</option><option value="calendar">${t('tokens.scopeCal')}</option><option value="status">${t('tokens.scopeStatus')}</option></select></label></div>
     <div class="row2"><button class="btn" onclick="tokenCreate()">${t('tokens.create')}</button><button class="btn ghost" onclick="settingsSheet()">${t('common.back')}</button></div>`;
 }
 async function tokenCreate() {
@@ -1657,7 +1673,8 @@ function newSheet() {  // add a recipe: from a link (Claude) or type it in
   $('#sheetIn').innerHTML = `<h3>${t('new.heading')}</h3>
     <div class="mpl"><button onclick="closeSheet();editRecipe(true)"><span>✏️</span><span><b>${t('new.type')}</b><br><small class="muted">${t('new.typeInfo')}</small></span></button>
       <button onclick="linkSheet()"><span>🔗</span><span><b>${t('new.link')}</b><br><small class="muted">${t('new.linkInfo')}</small></span></button>
-      <button onclick="photoSheet()"><span>📷</span><span><b>${t('new.photo')}</b><br><small class="muted">${AI_PROVIDER === 'off' ? t('photo.aiOff') : t('new.photoInfo')}</small></span></button></div>
+      <button onclick="photoSheet()"><span>📷</span><span><b>${t('new.photo')}</b><br><small class="muted">${AI_PROVIDER === 'off' ? t('photo.aiOff') : t('new.photoInfo')}</small></span></button>
+      <button onclick="photoSheet('teller')"><span>🍽️</span><span><b>${t('new.dish')}</b><br><small class="muted">${AI_PROVIDER === 'off' ? t('photo.aiOff') : t('new.dishInfo')}</small></span></button></div>
     <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
   $('#sheet').classList.add('on');
 }
@@ -1689,20 +1706,21 @@ function renderLinkBar() {
   const li = status.linkimport || {}, on = li.state === 'requested' || li.state === 'running', el = $('#linkBar'); if (!el) return;
   const ph = kiBusy(status.fotoimport);
   el.classList.toggle('on', on || ph);
-  $('#linkTxt').textContent = on ? t('link.importing', { what: li.url ? li.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : t('link.theRecipe') }) : ph ? t('photo.reading') : '';
+  $('#linkTxt').textContent = on ? t('link.importing', { what: li.url ? li.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : t('link.theRecipe') }) : ph ? t(status.fotoimport.art === 'teller' ? 'dish.reading' : 'photo.reading') : '';
 }
 // ----- Recipe from a photo or screenshot: images shrunk in the browser, the AI job photo creates the recipe -----
-let PHOTOS = [];
-function photoSheet() {
+let PHOTOS = [], PHOTO_ART = 'rezept';  // rezept: photo of a recipe; teller: photo of a served dish, the AI searches a recipe for it
+function photoSheet(art) {
   if (AI_PROVIDER === 'off') return toast(t('photo.aiOff'));
   if (kiBusy(status.fotoimport)) return toast(t('photo.busy'));
-  PHOTOS = [];
-  $('#sheetIn').innerHTML = `<h3>${t('photo.heading')}</h3><p class="muted">${t('photo.info')}</p>
+  PHOTOS = []; PHOTO_ART = art === 'teller' ? 'teller' : 'rezept';
+  const d = PHOTO_ART === 'teller';
+  $('#sheetIn').innerHTML = `<h3>${t(d ? 'dish.heading' : 'photo.heading')}</h3><p class="muted">${t(d ? 'dish.info' : 'photo.info')}</p>
     <input id="phFiles" type="file" accept="image/*" multiple style="display:none" onchange="photoPick(this.files);this.value=''">
     <div id="phPrev" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"></div>
     <div class="row2" style="margin-bottom:8px"><button class="btn ghost" onclick="$('#phFiles').click()">${t('photo.choose')}</button></div>
-    <div class="form"><label>${t('common.noteOptional')}<input id="phHint" placeholder="${t('photo.hintPh')}"></label></div>
-    <div class="row2"><button class="btn" id="phGo" onclick="photoStart()">${t('photo.start')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
+    <div class="form"><label>${t('common.noteOptional')}<input id="phHint" placeholder="${t(d ? 'dish.hintPh' : 'photo.hintPh')}"></label></div>
+    <div class="row2"><button class="btn" id="phGo" onclick="photoStart()">${t(d ? 'dish.start' : 'photo.start')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
   $('#sheet').classList.add('on');
 }
 async function photoShrink(file) {  // → JPEG data URL, longest side at most 2048 px (fits every provider's image limit)
@@ -1731,17 +1749,18 @@ function photoPreview() {
 async function photoStart() {
   if (!PHOTOS.length) return toast(t('photo.none'));
   $('#phGo').disabled = true;
-  const r = await api('fotoimport', { bilder: PHOTOS.map(d => ({ daten: d })), hinweis: $('#phHint').value }).catch(offline);
+  const r = await api('fotoimport', { bilder: PHOTOS.map(d => ({ daten: d })), hinweis: $('#phHint').value, art: PHOTO_ART }).catch(offline);
   $('#phGo').disabled = false;
   if (r.error) return toast(r.error);
-  PHOTOS = []; closeSheet(); toast(t('photo.started')); status.fotoimport = r; renderLinkBar();
+  PHOTOS = []; closeSheet(); toast(t(PHOTO_ART === 'teller' ? 'dish.started' : 'photo.started')); status.fotoimport = r; renderLinkBar();
 }
 function photoFailText(fi) {
-  return fi.grund === 'vision' ? t('photo.noVision') : fi.grund === 'kein_rezept' ? t('photo.noRecipe') + (fi.note ? ' ' + srv(fi.note) : '') : t('photo.failed', { note: srv(fi.note || '') });
+  return fi.grund === 'vision' ? t('photo.noVision') : fi.grund === 'kein_rezept' ? t('photo.noRecipe') + (fi.note ? ' ' + srv(fi.note) : '')
+    : fi.grund === 'kein_gericht' ? t('dish.noDish') + (fi.note ? ' ' + srv(fi.note) : '') : t('photo.failed', { note: srv(fi.note || '') });
 }
 function photoFailSheet(fi) {
   if ($('#sheet').classList.contains('on')) return toast(photoFailText(fi));
-  $('#sheetIn').innerHTML = `<h3>${t('photo.heading')}</h3><p>${esc(photoFailText(fi))}</p>
+  $('#sheetIn').innerHTML = `<h3>${t(fi.art === 'teller' ? 'dish.heading' : 'photo.heading')}</h3><p>${esc(photoFailText(fi))}</p>
     <div class="row2"><button class="btn" onclick="closeSheet()">OK</button></div>`;
   $('#sheet').classList.add('on');
 }
@@ -1799,8 +1818,9 @@ function recServings(d) { SERVINGS = Math.max(1, Math.min(20, SERVINGS + d)); re
 const amount = (q, u) => [fmtQ(q), unit(u)].filter(Boolean).join(' ');
 function renderRecipe(keepScroll) {
   const r = REC, f = SERVINGS / (r.portionen || 1), el = $('#recipe'), top = el.scrollTop, n = r.naehrwerte;
-  const z = r.zutaten.map(i => (i.abschnitt ? `<li class="sub">${esc(i.abschnitt)}</li>` : '') + (i.name ?
-    `<li><span class="q">${esc(amount(i.menge * f, i.einheit))}</span><span>${esc(i.name)}${i.notiz ? ` <small>${esc(i.notiz)}</small>` : ''}</span></li>` :
+  const sw = n.kcal ? swapsFor(r.slug) : [], swOf = idx => sw.find(x => x.idx === idx);
+  const z = r.zutaten.map((i, idx) => (i.abschnitt ? `<li class="sub">${esc(i.abschnitt)}</li>` : '') + (i.name ?
+    `<li><span class="q">${esc(amount(i.menge * f, i.einheit))}</span><span style="flex:1">${swOf(idx) ? `<s class="muted">${esc(i.name)}</s> → <b>${esc(swOf(idx).nach)}</b>` : esc(i.name)}${i.notiz ? ` <small>${esc(i.notiz)}</small>` : ''}</span>${n.kcal ? `<button class="hbtn" title="${t('swap.button')}" onclick="swapSheet(${idx})" style="flex:0 0 auto">⇄</button>` : ''}</li>` :
     `<li><span class="q"></span><span>${esc(i.text || i.notiz)}</span></li>`)).join('');
   const times = [['recipe.total', r.zeiten.gesamt], ['recipe.prep', r.zeiten.vorbereitung], ['recipe.cook', r.zeiten.kochen]].filter(x => x[1]).map(x => `${t(x[0])} ${timeText(x[1])}`).join(' · ');
   el.innerHTML = `<div class="hero" style="${r.bild ? `background-image:url('${recipeImg(r.id, 'original')}')` : ''}"><button class="back" onclick="history.back()">‹</button></div>
@@ -1824,8 +1844,9 @@ function renderRecipe(keepScroll) {
       <div class="rc-steps"><div class="sec">${t('recipe.method')}</div>
       <button class="btn" style="width:100%;margin:4px 0 6px" onclick="cookStart()">${t('recipe.startCook')}</button>
       <ol class="steps">${r.schritte.map(s => `<li onclick="this.classList.toggle('done')">${s.titel ? `<b>${esc(s.titel)}</b>` : ''}${esc(s.text)}</li>`).join('')}</ol></div>
-      <div class="rc-more">${n.kcal ? `<div class="sec">${t('recipe.nutrition')}</div><div class="nutr">${[['kcal', n.kcal, ''], [t('nut.protein'), n.protein, ' g'], [t('nut.carbs'), n.kh, ' g'],
-        [t('nut.fat'), n.fett, ' g'], [t('nut.sugar'), n.zucker, ' g'], [t('nut.fiber'), n.ballaststoffe, ' g']].filter(x => x[1] != null)
+      <div class="rc-more">${n.kcal ? `<div class="sec">${t('recipe.nutrition')}${sw.length ? ' · ' + t('swap.withSwap') : ''}</div>${sw.length ? `<div class="note">⇄ ${esc(swapLine(sw))}: ${t('swap.perServing', { kcal: swapSign(swapTotal(sw).kcal) })}
+        <a href="#" onclick="swapUndo('${r.slug}');return false">${t('swap.undo')}</a></div>` : ''}<div class="nutr">${[['kcal', swapped(n, sw, 'kcal'), ''], [t('nut.protein'), swapped(n, sw, 'protein'), ' g'], [t('nut.carbs'), swapped(n, sw, 'kh'), ' g'],
+        [t('nut.fat'), swapped(n, sw, 'fett'), ' g'], [t('nut.sugar'), n.zucker, ' g'], [t('nut.fiber'), n.ballaststoffe, ' g']].filter(x => x[1] != null)
         .map(x => `<div><b>${Math.round(x[1])}${x[2]}</b><small>${x[0]}</small></div>`).join('')}</div>` : ''}
       ${rhHtml(r.aufwaermen_info)}
       ${r.notizen.length ? `<div class="sec">${t('recipe.notes')}</div>${r.notizen.map(x => `<div class="note">${x.titel ? `<b>${esc(x.titel)}</b>` : ''}${esc(x.text)}</div>`).join('')}` : ''}</div></div>
@@ -2217,8 +2238,9 @@ function stepView(key, go) {
 }
 function cookIngredients() {
   const f = COOK.f;
-  $('#sheetIn').innerHTML = `<h3>${t('cook.ingHeading', { n: SERVINGS })}</h3><ul class="ing" style="list-style:none;padding:0">${COOK.r.zutaten.map(i => i.name ?
-    `<li style="padding:5px 0;border-bottom:1px solid var(--line)"><b style="color:var(--accent)">${esc(amount(i.menge * f, i.einheit))}</b> ${esc(i.name)}${i.notiz ? ` <small class="muted">${esc(i.notiz)}</small>` : ''}</li>` :
+  const nw = (COOK.r.naehrwerte || {}).kcal, sw = nw ? swapsFor(COOK.r.slug) : [];
+  $('#sheetIn').innerHTML = `<h3>${t('cook.ingHeading', { n: SERVINGS })}</h3><ul class="ing" style="list-style:none;padding:0">${COOK.r.zutaten.map((i, idx) => i.name ?
+    `<li style="padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center"><span style="flex:1"><b style="color:var(--accent)">${esc(amount(i.menge * f, i.einheit))}</b> ${sw.find(x => x.idx === idx) ? `<s class="muted">${esc(i.name)}</s> → ${esc(sw.find(x => x.idx === idx).nach)}` : esc(i.name)}${i.notiz ? ` <small class="muted">${esc(i.notiz)}</small>` : ''}</span>${nw ? `<button class="hbtn" onclick="swapSheet(${idx})">⇄</button>` : ''}</li>` :
     `<li style="padding:5px 0">${esc(i.text || i.notiz)}</li>`).join('')}</ul><div class="row2"><button class="btn" onclick="closeSheet()">${t('cook.backToStep')}</button></div>`;
   $('#sheet').classList.add('on');
 }
@@ -2535,8 +2557,10 @@ async function yazioEat(id) {
   $('#bYz').disabled = true; $('#bYz').textContent = t('common.saving');
   const fz = $('#yzFreezer') && $('#yzFreezer').checked ? +$('#yzFreezer').dataset.id : 0;
   const day = $('#yzDay') && $('#yzDay').value;  // eaten on another day than planned
+  const slug = YZ && YZ.slug, swapped = slug ? swapEatBody(slug) : {};
   const r = await api('gegessen', { mealplan_id: id, portionen: n, reis: !!($('#yzRice') && $('#yzRice').checked), ...(people ? { personen: people } : {}),
-    ...(day ? { datum: day } : {}) }).catch(offline);
+    ...(day ? { datum: day } : {}), ...swapped }).catch(offline);
+  if (!r.error && swapped.tausch) swapsSet(slug, []);  // only for this time
   closeSheet();
   if (r.error) return toast(r.error);
   if (fz) await stepFreezer(fz, -Math.max(1, Math.round(n * (people ? people.length : 1))));
@@ -2611,6 +2635,7 @@ async function loadYzBox(e) {
   box.innerHTML = `${other ? `<div class="form"><label>${t('eat.whenEaten', { day: `${weekday(e.date)} ${dd(e.date)}` })}<input id="yzDay" type="date" value="${today}"></label></div>` : ''}
     ${yzServingsHtml(m.name)}
     ${m.beilage_reis ? yzRiceHtml() : ''}
+    ${swapEatHtml(m.slug)}
     ${eatPeopleHtml(c, already)}
     ${v ? `<label class="yzrow muted"><input type="checkbox" id="yzFreezer" data-id="${v.id}" ${e.gegessen ? '' : 'checked'} style="width:auto"> ${t('yazio.takeFrom', { left: `${v.anzahl} ${esc(unit(v.einheit))}` })}</label>` : ''}
     <p class="muted" id="yzSum"></p>
@@ -2638,10 +2663,105 @@ function eatToast(r, extra) {
 function yzPreview() {
   if (!YZ || !$('#yzSum')) return;
   const p = +$('#yzServings').textContent.replace(',', '.'), rice = $('#yzRice') && $('#yzRice').checked;
-  const R = { kcal: 210, protein: 4.2, fett: 0.4, kh: 47 }, v = k => ((YZ.pro_portion[k] || 0) + (rice ? R[k] : 0)) * p;
+  const sw = $('#yzSwap') && $('#yzSwap').checked ? swapTotal(swapsFor(YZ.slug)) : {};
+  const R = { kcal: 210, protein: 4.2, fett: 0.4, kh: 47 }, v = k => Math.max(0, (YZ.pro_portion[k] || 0) + (sw[k] || 0) + (rice ? R[k] : 0)) * p;
   $('#yzSum').textContent = `= ${Math.round(v('kcal'))} kcal · ` + t('yazio.macros', { p: Math.round(v('protein')), kh: Math.round(v('kh')), f: Math.round(v('fett')) });
 }
 async function takeFreezer(id) { await stepFreezer(id, -1); closeSheet(); toast(t('yazio.takenFreezer')); }
+// ----- Swap an ingredient this time (#72): nutrients per 100 g from Open Food Facts or typed in; counts when it is eaten -----
+const SWAP_KEYS = ['kcal', 'protein', 'kh', 'fett'];
+const swapsAll = () => { try { return JSON.parse(localStorage.getItem('kmb.swaps') || '{}'); } catch (e) { return {}; } };
+const swapsFor = slug => swapsAll()[slug] || [];
+function swapsSet(slug, list) {
+  const a = swapsAll(); if (list.length) a[slug] = list; else delete a[slug];
+  localStorage.setItem('kmb.swaps', JSON.stringify(a));
+}
+const swapTotal = list => Object.fromEntries(SWAP_KEYS.map(k => [k, list.reduce((s, x) => s + (+x.delta[k] || 0), 0)]));
+const swapped = (n, sw, k) => n[k] == null ? null : Math.max(0, n[k] + swapTotal(sw)[k]);  // never below 0, like the server
+const swapSign = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v));
+const swapLine = list => list.map(x => `${x.von} → ${x.nach}`).join(', ');
+function swapGrams(i) {  // amount of the ingredient in the whole recipe in g (ml counted as g), null when unknown
+  const u = (i.einheit || '').toLowerCase(), q = +i.menge || 0;
+  return !q ? null : u === 'g' ? q : u === 'kg' ? q * 1000 : u === 'ml' ? q : u === 'l' ? q * 1000 : null;
+}
+let SW = null;  // the swap being set up: {slug, portionen, idx, name, a: per100, b: per100, nach}
+function swapSheet(idx) {
+  const r = COOK && COOK.r && $('#cook').classList.contains('on') ? COOK.r : REC;
+  if (!r) return;
+  const i = r.zutaten[idx];
+  SW = { slug: r.slug, portionen: r.portionen || 1, idx, name: i.name, a: null, b: null, nach: '' };
+  const g = swapGrams(i);
+  const fields = w => `<div class="row2" style="gap:6px">${SWAP_KEYS.map(k => `<label style="flex:1;font-size:12px">${k === 'kcal' ? 'kcal' : t(k === 'kh' ? 'nut.carbs' : k === 'fett' ? 'nut.fat' : 'nut.protein')}<input id="sw${w}_${k}" type="number" step="0.1" min="0" oninput="swapCalc()"></label>`).join('')}</div>`;
+  $('#sheetIn').innerHTML = `<h3>⇄ ${t('swap.heading', { name: esc(i.name) })}</h3><p class="muted" style="font-size:13px">${t('swap.info')}</p>
+    <div class="form"><label>${t('swap.grams')}<input id="swG" type="number" min="1" step="1" value="${g ? Math.round(g) : ''}" placeholder="${t('swap.gramsPh')}" oninput="swapCalc()"></label></div>
+    <div class="sec">${t('swap.before', { name: esc(i.name) })}</div><div id="swAL" class="muted" style="font-size:13px">${t('swap.loading')}</div>${fields('A')}
+    <div class="sec">${t('swap.instead')}</div>
+    <div class="row2" style="gap:6px"><input id="swQ" placeholder="${t('swap.searchPh')}" onkeydown="if(event.key==='Enter')swapFind('B',this.value)" style="flex:2">
+      <button class="btn ghost" style="flex:0 0 auto" onclick="swapFind('B',$('#swQ').value)">🔍</button></div>
+    <div class="row2" style="gap:6px;margin-top:6px"><input id="swC" inputmode="numeric" placeholder="${t('swap.barcodePh')}" style="flex:2" onkeydown="if(event.key==='Enter')swapCode(this.value)">
+      <button class="btn ghost" style="flex:0 0 auto" onclick="swapCode($('#swC').value)">${t('swap.barcodeGo')}</button>
+      ${'BarcodeDetector' in window ? `<button class="btn ghost" style="flex:0 0 auto" onclick="$('#swCam').click()">📷</button><input id="swCam" type="file" accept="image/*" capture="environment" style="display:none" onchange="swapScan(this.files[0]);this.value=''">` : ''}</div>
+    <div id="swBL" style="font-size:13px;margin-top:6px"></div>
+    <div class="form"><label>${t('swap.insteadName')}<input id="swN" oninput="SW.nach=this.value.trim();swapCalc()"></label></div>${fields('B')}
+    <p id="swSum" style="font-weight:600;margin:10px 0"></p>
+    <div class="row2"><button class="btn" id="swGo" onclick="swapSave()" disabled>${t('swap.apply')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
+  $('#sheet').classList.add('on');
+  swapFind('A', i.name);
+}
+async function swapFind(w, q) {
+  const box = $('#sw' + w + 'L'); if (!box || !(q || '').trim()) return;
+  box.textContent = t('swap.loading');
+  let l = await fetch('api/naehrwerte/suche?q=' + encodeURIComponent(q.trim())).then(json).catch(() => ({ error: t('common.unreachable') }));
+  if (!$('#sw' + w + 'L')) return;
+  if (l.error || !l.length) { box.textContent = l.error ? srv(l.error) : t('swap.nothing'); return; }
+  l = l.slice(0, w === 'A' ? 5 : 8);  // keep the sheet short
+  SW['list' + w] = l;
+  box.innerHTML = l.map((p, n) => `<label class="yzrow" style="gap:6px;align-items:flex-start"><input type="radio" name="sw${w}" ${n === 0 && w === 'A' ? 'checked' : ''} onchange="swapTake('${w}',${n})" style="width:auto;margin-top:3px">
+    <span>${esc(p.name)}${p.marke ? ` <small class="muted">${esc(p.marke)}</small>` : ''}<br><small class="muted">${Math.round(p.pro100.kcal)} kcal · ${t('yazio.macros', { p: r0(p.pro100.protein), kh: r0(p.pro100.kh), f: r0(p.pro100.fett) })} / 100 g</small></span></label>`).join('');
+  if (w === 'A') swapTake('A', 0);
+}
+function swapTake(w, n, p) {
+  p = p || SW['list' + w][n];
+  SWAP_KEYS.forEach(k => { $(`#sw${w}_${k}`).value = p.pro100[k] == null ? '' : p.pro100[k]; });
+  if (w === 'B') { SW.nach = [p.name, p.marke].filter(Boolean).join(' (') + (p.marke ? ')' : ''); $('#swN').value = SW.nach; }
+  swapCalc();
+}
+async function swapCode(code) {
+  code = (code || '').replace(/\D/g, ''); if (!code) return;
+  $('#swBL').textContent = t('swap.loading');
+  const p = await fetch('api/naehrwerte/barcode/' + code).then(json).catch(() => ({ error: t('common.unreachable') }));
+  if (p.error) { $('#swBL').textContent = srv(p.error); return; }
+  $('#swBL').innerHTML = `✓ ${esc(p.name)}${p.marke ? ` <small class="muted">${esc(p.marke)}</small>` : ''}`; swapTake('B', 0, p);
+}
+async function swapScan(file) {  // photo of the barcode → number (BarcodeDetector: Chrome/Android; elsewhere type it in)
+  if (!file) return;
+  try {
+    const codes = await new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] }).detect(await createImageBitmap(file));
+    if (!codes.length) return toast(t('swap.noCode'));
+    $('#swC').value = codes[0].rawValue; swapCode(codes[0].rawValue);
+  } catch (e) { toast(t('swap.noCode')); }
+}
+function swapCalc() {
+  const g = +$('#swG').value || 0, v = (w, k) => $(`#sw${w}_${k}`).value === '' ? null : +$(`#sw${w}_${k}`).value;
+  const ok = g > 0 && SW.nach && v('A', 'kcal') != null && v('B', 'kcal') != null;
+  SW.delta = ok ? Object.fromEntries(SWAP_KEYS.map(k => [k, v('A', k) == null || v('B', k) == null ? 0 : (v('B', k) - v('A', k)) * g / 100 / SW.portionen])) : null;
+  $('#swGo').disabled = !ok;
+  $('#swSum').textContent = ok ? t('swap.delta', { kcal: swapSign(SW.delta.kcal), p: swapSign(SW.delta.protein), kh: swapSign(SW.delta.kh), f: swapSign(SW.delta.fett) }) : '';
+}
+function swapSave() {
+  if (!SW.delta) return;
+  const list = swapsFor(SW.slug).filter(x => x.idx !== SW.idx);
+  list.push({ idx: SW.idx, von: SW.name, nach: SW.nach.slice(0, 60), delta: SW.delta });
+  swapsSet(SW.slug, list); closeSheet(); toast(t('swap.saved'));
+  if (REC && REC.slug === SW.slug) renderRecipe(true);
+  if ($('#cook').classList.contains('on')) cookIngredients();
+}
+function swapUndo(slug, idx) { swapsSet(slug, idx == null ? [] : swapsFor(slug).filter(x => x.idx !== idx)); if (REC && REC.slug === slug) renderRecipe(true); }
+function swapEatHtml(slug) {  // in the „eaten“ sheet: which swaps count
+  const l = swapsFor(slug);
+  return l.length ? `<label class="yzrow muted"><input type="checkbox" id="yzSwap" checked onchange="yzPreview()" style="width:auto"> ⇄ ${esc(swapLine(l))}</label>` : '';
+}
+const swapEatBody = slug => ($('#yzSwap') && $('#yzSwap').checked ? { tausch: swapsFor(slug).map(({ von, nach, delta }) => ({ von, nach, delta })) } : {});
 // ----- Nutrition without Yazio: eaten per person, goals, what the plan still holds -----
 let NUT = null, NUTP = null;
 const nutGet = start => fetch('api/ernaehrung' + (start ? '?start=' + start : '')).then(json).catch(offline);
@@ -3063,6 +3183,7 @@ async function recipeAction(slug, what) {  // what: eaten (log in Yazio) or free
       <label>${t('plan.day')}<input id="yzDate" type="date" value="${isoD(new Date())}"></label></div></div>
     ${yzServingsHtml(m.name)}
     ${m.beilage_reis ? yzRiceHtml() : ''}
+    ${swapEatHtml(m.slug)}
     ${eatPeopleHtml(c)}
     <p class="muted" id="yzSum"></p>
     <div class="row2" style="margin-top:6px"><button class="btn" id="bYz" onclick="yazioAdhoc(${jsq(m.slug)})">${t(c.yazio ? 'yazio.eatBtn' : 'eat.btn')}</button>
@@ -3071,12 +3192,13 @@ async function recipeAction(slug, what) {  // what: eaten (log in Yazio) or free
 }
 async function yazioAdhoc(slug) {
   const b = { slug, typ: $('#yzType').value, datum: $('#yzDate').value, portionen: +$('#yzServings').textContent.replace(',', '.'),
-    reis: !!($('#yzRice') && $('#yzRice').checked) }, people = eatPeople();
+    reis: !!($('#yzRice') && $('#yzRice').checked), ...swapEatBody(slug) }, people = eatPeople();
   if (people && !people.length) return toast(t('eat.nobody'));
   if (people) b.personen = people;
   $('#bYz').disabled = true; $('#bYz').textContent = t('common.saving');
   const r = await api('gegessen', b).catch(offline);
   if (r.error) { closeSheet(); return toast(r.error); }
+  if (b.tausch) swapsSet(slug, []);  // only for this time
   $('#sheetIn').innerHTML = `<h3>${t(r.yazio ? 'yazio.inYazioHeading' : 'eat.doneHeading')}</h3><p>${esc(r.name)}: ${Math.round(r.kcal || 0)} kcal</p>
     ${r.yazio_fehler ? `<p class="muted">${t('eat.yazioFailed', { error: esc(srv(r.yazio_fehler)) })}</p>` : ''}
     ${r.sterne == null ? `<p class="muted">${t('yazio.howWas')}</p>${starsHtml(r.slug)}` : ''}

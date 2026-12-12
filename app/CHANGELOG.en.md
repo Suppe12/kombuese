@@ -2,6 +2,14 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## Unreleased
+- New: swap an ingredient. In the recipe and in cooking mode via ⇄ next to the ingredient, e.g. ground beef for the lean one from your supermarket: values per 100 g from Open Food Facts by search or barcode, or typed in. The nutrients per serving are worked out again, and the swap counts this time when you log the dish as eaten (Yazio too)
+- Settings → AI: with "External" and "Off" the fields for model and key no longer show
+- New: recipe for a dish. Under "+ New" → "Photo of a dish", snap the food as it was served (restaurant, at friends'): the AI recognises the dish, finds the matching recipe on the web, creates it with your photo as the recipe picture and notes what it recognised, adjusted and guessed
+- Several households: instance admins set up each household's AI under ⚙️ → Households → 🤖 (provider, model, key, cost limits) and see its runs. With "Managed by the operator" the household's admins can no longer change it. The list of households shows which AI each one uses
+- API tokens with the scope "Read status only": only `GET /api/status`, e.g. for a dashboard tile
+- AI runs: web searches and page fetches now show in the run log, errors with their code. After an error the AI tries again instead of giving up the refill right away (in a new, empty household it once stopped with 0 cards)
+
 ## 1.3.4 – 2026-12-12
 - English: shopping list notes like “needed 3 cans, 1 can in cupboard; drained” are now fully translated (before, “im Schrank” stayed German when the recipe had a note on the ingredient)
 

@@ -98,12 +98,14 @@ def render(job, args, web=False):
         params[PARAM.get(name, name)] = v
     if job == "photo":  # the images come through the tool read_photos; their number from the job state
         params["bilder_via"] = "tool"
-        params["bilder"] = (jobs._meta("fotoimport", {}) or {}).get("bilder") or []
+        st = jobs._meta("fotoimport", {}) or {}
+        params["bilder"] = st.get("bilder") or []
+        params["art"] = st.get("art") or "rezept"  # teller: a photo of a served dish, the worker searches its recipe
     if job == "week" and not params.get("start"):
         today = datetime.now().date()
         params["start"] = str(today + timedelta(days=7 - today.weekday()))
     system, task = jobs.prompts(job, params, _settings(web))
-    return jobs.TASKS[job][0], system + "\n\n" + task
+    return jobs.TASKS["dish" if jobs.is_dish(job, params) else job][0], system + "\n\n" + task
 
 
 def _call(name, params, web):

@@ -263,6 +263,28 @@ class TwoHouseholdsTest(ServerTestCase):
         inv = self.ok(self.admin.post(f"/api/households/{hid}/invites", {"role": "member"}))
         self.assertEqual(self.ok(self.server.client().get("/auth/invite?code=" + inv["code"]))["household"], "Hütte")
 
+    def test_operator_manages_ai_of_a_household(self):
+        """#64: the instance admin sets a household's AI (key, limits) and can lock it for the household's admins."""
+        hid, other = self.second("Freunde")
+        self.ok(self.admin.post(f"/api/households/{hid}/ai", {"provider": "anthropic", "model": "claude-haiku-5-5", "api_key": "sk-test-operator",
+                                                                "day_budget": 1.5, "run_budget": 0.3, "managed": True}))
+        mine = self.ok(other.get("/api/ai"))["settings"]
+        self.assertEqual((mine["provider"], mine["model"], mine["day_budget"], mine["managed"], mine["has_key"]),
+                         ("anthropic", "claude-haiku-5-5", 1.5, True, True))
+        self.assertNotIn("sk-test-operator", other.get("/api/ai").text)
+        r = other.post("/api/ai", {"day_budget": 50})
+        self.assertEqual((r.status, r.json().get("managed")), (403, True))
+        self.assertEqual(other.post("/api/ai", {"managed": False}).status, 403)
+        self.assertEqual(other.get(f"/api/households/{hid}/ai").status, 403)  # only the operator
+        own = self.ok(self.admin.get("/api/ai"))["settings"]  # the operator's own household is untouched
+        self.assertNotEqual(own.get("model"), "claude-haiku-5-5")
+        hh = {h["id"]: h for h in self.ok(self.admin.get("/api/households"))}
+        self.assertEqual(hh[hid]["ai"], {"provider": "anthropic", "model": "claude-haiku-5-5", "day_budget": 1.5, "managed": True})
+        self.assertEqual(self.admin.get("/api/households/999/ai").status, 404)
+        # unlocked: the household's admins set it themselves again
+        self.ok(self.admin.post(f"/api/households/{hid}/ai", {"managed": False}))
+        self.assertEqual(self.ok(other.post("/api/ai", {"provider": "off"}))["settings"]["provider"], "off")
+
     def test_empty_household_can_be_deleted(self):
         d = self.ok(self.admin.post("/api/households", {"name": "Irrtum"}))
         self.ok(self.admin.post(f"/api/households/{d['id']}", {"delete": True}))

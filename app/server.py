@@ -46,6 +46,7 @@ import scrape
 import share
 import cookbooks
 import cookbook_pdf
+import foodfacts
 import updates
 import video
 import week
@@ -554,6 +555,9 @@ class H(BaseHTTPRequestHandler):
             if self.user and self.user["scope"] == "calendar":
                 self.send(403, {"error": "Dieses Token gilt nur für den Kalender"})
                 return True
+            if self.user and self.user["scope"] == "status" and not (method == "GET" and p == "/api/status"):
+                self.send(403, {"error": "Dieses Token darf nur den Status lesen"})  # e.g. a dashboard tile: read-only
+                return True
             if self.user and self.user["via"] == "internal" and not (method == "GET" and p.startswith(("/rezept/", "/mimg/", "/kochbuch/"))):
                 self.send(403, {"error": "nicht erlaubt"})
                 return True
@@ -596,13 +600,25 @@ class H(BaseHTTPRequestHandler):
         if not households.instance_admin(self.user):
             self.send(403, {"error": "Nur für Admins"})
             return True
+        a = re.fullmatch(r"/api/households/(\d+)(/ai(?:/test|/runs/\d+)?)", p)
+        if a:  # the AI of another household, set by the operator (#64)
+            if int(a.group(1)) not in households.ids():
+                self.send(404, {"error": "Haushalt nicht gefunden"})
+                return True
+            with store.in_household(int(a.group(1))):
+                return self._ai_admin(method, "/api" + a.group(2), operator=True)
         m = re.fullmatch(r"/api/households(?:/(\d+)(/invites)?)?", p)
         if not m:
             self.send(404, {"error": "unbekannt"})
             return True
         hid = int(m.group(1)) if m.group(1) else None
         if method == "GET" and not hid:
-            self.send(200, households.overview())
+            out = households.overview()
+            for h in out:  # which AI each household uses, for the operator's overview
+                with store.in_household(h["id"]):
+                    s = ai.settings()
+                    h["ai"] = {k: s[k] for k in ("provider", "model", "day_budget", "managed")}
+            self.send(200, out)
         elif method == "POST" and not hid:
             b = self.body()
             lang = b.get("language") if b.get("language") in household.LANGS else household.language()
@@ -828,19 +844,26 @@ class H(BaseHTTPRequestHandler):
         if me["role"] != "admin" or me["via"] != "session":
             self.send(403, {"error": "Nur für Admins"})
             return True
+        return self._ai_admin(method, p, operator=households.instance_admin(me))
+
+    def _ai_admin(self, method, p, operator=False):
+        """Settings → AI of the current household. operator: the instance admin (also for other households through
+        /api/households/<id>/ai…, #64); may set „managed“ and change a managed household's AI."""
         try:
             m = re.fullmatch(r"/api/ai/runs/(\d+)", p)
             if p == "/api/ai" and method == "GET":
                 self.send(200, {"settings": ai.settings(), "runs": ai.runs(), "today": round(ai.spent_today(), 4),
                                 "running": jobs.current(), "anthropic_models": list(ai.ANTHROPIC_MODELS), "sdk": ai.sdk_version()})
             elif p == "/api/ai" and method == "POST":
-                self.send(200, {"ok": True, "settings": ai.save(self.body())})
+                self.send(200, {"ok": True, "settings": ai.save(self.body(), operator=operator)})
             elif p == "/api/ai/test" and method == "POST":
                 self.send(200, ai.test())
             elif m and method == "GET":
                 self.send(200, ai.run_log(int(m.group(1))))
             else:
                 self.send(404, {"error": "unbekannt"})
+        except ai.Managed as e:
+            self.send(403, {"error": str(e), "managed": True})
         except ai.Error as e:
             self.send(400, {"error": str(e)})
         return True
@@ -1220,6 +1243,14 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, week.meal(q.get("id", [""])[0]))
                 except shopping.Error as e:
                     return self.send(502, {"error": str(e)})
+            m = re.fullmatch(r"/api/naehrwerte/(suche|barcode/(\d{6,14}))", p)
+            if m:  # nutrients per 100 g from Open Food Facts, for swapping an ingredient (#72)
+                try:
+                    lang = household.language()
+                    out = foodfacts.barcode(m.group(2), lang) if m.group(2) else foodfacts.search(q.get("q", [""])[0], lang)
+                    return self.send(200, out)
+                except foodfacts.Error as e:
+                    return self.send(502 if "erreichbar" in str(e) or "ausgeschaltet" in str(e) else 404 if m.group(2) else 400, {"error": str(e)})
             if p == "/api/aufwaermen":  # reheating of a recipe (?slug=) or a plan entry (?eintrag=), ?portionen= &watt=
                 try:
                     portions = float(q.get("portionen", ["1"])[0] or 1)
@@ -1409,7 +1440,7 @@ class H(BaseHTTPRequestHandler):
                 images = photos.decode(b.get("bilder"))
                 key, meta = photos.save(images)
                 st = {"state": "requested", "requested": now(), "hinweis": str(b.get("hinweis") or "").strip()[:300],
-                      "bilder": meta, "bilder_key": key}
+                      "bilder": meta, "bilder_key": key, "art": "teller" if b.get("art") == "teller" else "rezept"}
                 with lock, db() as con:
                     meta_set(con, "fotoimport", st)
                 jobs.wake()
@@ -1423,6 +1454,8 @@ class H(BaseHTTPRequestHandler):
                         cur["grund"], cur["note"] = "vision", re.sub(r"^NO_IMAGE[:\s]*", "", note)
                     elif cur["state"] == "failed" and note.startswith("NO_RECIPE"):
                         cur["grund"], cur["note"] = "kein_rezept", re.sub(r"^NO_RECIPE[:\s]*", "", note)
+                    elif cur["state"] == "failed" and note.startswith("NO_DISH"):
+                        cur["grund"], cur["note"] = "kein_gericht", re.sub(r"^NO_DISH[:\s]*", "", note)
                     meta_set(con, "fotoimport", cur)
                 if cur["state"] not in ("requested", "running"):
                     if cur["state"] == "done" and cur.get("slug"):
@@ -1564,8 +1597,9 @@ class H(BaseHTTPRequestHandler):
                     pp = dict(meal_info["pro_portion"])
                     if b.get("reis"):
                         pp = {k: (v or 0) + week.RICE[k] for k, v in pp.items()}
+                    pp, swapped = foodfacts.apply_swaps(pp, b.get("tausch") if isinstance(b.get("tausch"), list) else None)
                     nw = {k: (v * portions if v is not None else None) for k, v in pp.items()}
-                    name = meal_info["name"] + (" mit Reis" if b.get("reis") else "") + ("" if portions == 1 else f" ({str(portions).rstrip('0').rstrip('.').replace('.', ',')} Portionen)")
+                    name = meal_info["name"] + (" mit Reis" if b.get("reis") else "") + (f" ({', '.join(swapped)})" if swapped else "") + ("" if portions == 1 else f" ({str(portions).rstrip('0').rstrip('.').replace('.', ',')} Portionen)")
                     # Yazio is one account: the person set for it (meta yazio_person), else the first one per plan entry
                     yazio_for, yid, yazio_error = None, None, None
                     if yazio.configured():

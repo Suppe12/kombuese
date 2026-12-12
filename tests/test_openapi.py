@@ -151,7 +151,7 @@ class SpecDocumentTest(ServerTestCase):
                 self.assertIn(part, node, f"$ref {r} does not resolve")
                 node = node[part]
 
-        ids, access = set(), {"public", "member", "session", "admin", "instance", "calendar", "mcp", "push"}
+        ids, access = set(), {"public", "member", "session", "admin", "instance", "calendar", "mcp", "push", "status"}
         for path, ops in spec["paths"].items():
             self.assertTrue(path.startswith("/"), path)
             names = re.findall(r"\{(\w+)\}", path)
@@ -242,7 +242,7 @@ class SpecProbeTest(ServerTestCase):
             client, headers["X-Push-Secret"] = self.server.client(), self.push[1]
         elif access == "public":
             client = self.server.client()
-        elif access in ("member", "calendar", "mcp"):
+        elif access in ("member", "calendar", "mcp", "status"):
             client = self.api
         else:
             client = self.admin

@@ -2,6 +2,14 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## Noch nicht veröffentlicht
+- Neu: Zutat tauschen. Im Rezept und im Kochmodus über ⇄ an der Zutat, z. B. Rinderhack gegen das Light-Hack von Lidl: Werte je 100 g per Suche oder Barcode aus Open Food Facts oder selbst eingetragen. Die Nährwerte je Portion werden neu gerechnet, und der Tausch zählt für dieses Mal, wenn du das Gericht als gegessen einträgst (auch in Yazio)
+- Einstellungen → KI: Bei „Extern“ und „Aus“ erscheinen die Felder für Modell und Schlüssel nicht mehr
+- Neu: Rezept zum Gericht. Unter „+ Neu“ → „Gericht fotografiert“ ein Foto vom Essen machen, wie es serviert wurde (Restaurant, bei Freunden): Die KI erkennt das Gericht, sucht im Netz das passende Rezept, legt es mit deinem Foto als Rezeptbild an und schreibt dazu, was sie erkannt, angepasst und geschätzt hat
+- Mehrere Haushalte: Instanz-Admins richten unter ⚙️ → Haushalte → 🤖 die KI jedes Haushalts ein (Anbieter, Modell, Schlüssel, Kostengrenzen) und sehen seine Läufe. Mit „Vom Betreiber verwaltet“ können die Admins des Haushalts sie nicht mehr ändern. Die Haushaltsliste zeigt, welche KI jeder nutzt
+- API-Token mit dem Bereich „Nur Status lesen“: darf nur `GET /api/status`, z. B. für eine Dashboard-Kachel
+- KI-Läufe: Websuche und Seitenabruf stehen jetzt im Laufprotokoll, Fehler mit Code. Nach einem Fehler versucht die KI es erneut, statt den Nachschub gleich aufzugeben (in einem neuen, leeren Haushalt brach er so einmal mit 0 Karten ab)
+
 ## 1.3.4 – 2026-12-12
 - Englisch: Hinweise auf der Einkaufsliste wie „needed 3 cans, 1 can in cupboard; drained“ sind jetzt ganz übersetzt (vorher blieb „im Schrank“ stehen, wenn das Rezept noch eine Notiz zur Zutat hatte)
 

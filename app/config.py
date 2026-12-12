@@ -23,6 +23,7 @@ KOMBUESE_SESSION_DAYS (default 180), KOMBUESE_CALENDAR_PUBLIC=true (iCal feed wi
 KOMBUESE_ALLOW_PRIVATE_URLS=true lets recipe import and AI runs fetch pages in your own network (off by default).
 AI runs inside the app are set up in Settings → AI; see ai.py.
 KOMBUESE_BACKUP_MAX_MB (default 2048): largest backup file the import accepts (Settings → Backup, see backup.py).
+KOMBUESE_FOODFACTS_URL: Open Food Facts for swapping an ingredient (nutrients per 100 g), default world.openfoodfacts.org, "off" = none.
 KOMBUESE_UPDATE_URL: release feed for the update notice (GitHub "releases/latest" JSON), empty or "off" = no check.
 KOMBUESE_PUSH_CONTACT: contact for the Web Push services (sub claim of VAPID), "mailto:you@example.org" or an
 https address; default: the first https address in KOMBUESE_URLS, else the https address the app was opened with.
@@ -57,6 +58,7 @@ SESSION_DAYS = int(_env("KOMBUESE_SESSION_DAYS", "180"))
 CALENDAR_PUBLIC = _env("KOMBUESE_CALENDAR_PUBLIC", "false").lower() in ("1", "true", "yes")  # /kalender.ics without token
 # Fetching other sites (recipes, images, AI runs) refuses addresses in local networks (SSRF) unless this is true
 ALLOW_PRIVATE_URLS = _env("KOMBUESE_ALLOW_PRIVATE_URLS", "false").lower() in ("1", "true", "yes")
+FOODFACTS_URL = _env("KOMBUESE_FOODFACTS_URL", "https://world.openfoodfacts.org").strip().rstrip("/")  # foodfacts.py
 BACKUP_MAX_MB = int(_env("KOMBUESE_BACKUP_MAX_MB", "2048"))  # import limit for backups (backup.py)
 # Contact for Web Push services (push.py): mailto: or https address
 PUSH_CONTACT = _env("KOMBUESE_PUSH_CONTACT", "").strip()

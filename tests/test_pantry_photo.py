@@ -248,6 +248,40 @@ class PantryPhotoTest(ServerTestCase):
         self.assertFalse(d["bild"])  # a photo of a note is no recipe photo
         self.assertEqual(self.admin.get("/api/fotoimport/bild/1").status, 404)  # deleted after the job
 
+    def test_dish_photo_in_app(self):
+        """Photo of a served dish (art teller): web tools and read_recipe are there, the photo becomes the recipe photo."""
+        self.use_ai()
+        img = base64.b64encode(png(4, 4)).decode()
+        seen = {}
+
+        def first(body):
+            seen["tools"] = {t["function"]["name"] for t in body["tools"]}
+            seen["system"], seen["task"] = body["messages"][0]["content"], body["messages"][1]["content"][0]["text"]
+            return call(api("POST", "/api/rezepte", {"name": "Shakshuka mit Feta", "portionen": 2, "zutaten_text": "4 Eier\n400 g Tomaten\n80 g Feta",
+                                                     "quelle": "https://example.org/shakshuka", "naehrwerte": {"kcal": 420},
+                                                     "notizen": [{"titel": "From photo", "text": "Recognised as shakshuka (likely)."}]}))
+        self.ai.turns = [first, lambda b: call(api("POST", "/api/fotoimport/bild", {"slug": "shakshuka-mit-feta", "bild": 1})),
+                         lambda b: call(api("POST", "/api/fotoimport/state", {"state": "done", "slug": "shakshuka-mit-feta", "name": "Shakshuka mit Feta"})),
+                         lambda b: say("ok")]
+        st = self.ok(self.admin.post("/api/fotoimport", {"bilder": [{"daten": img}], "hinweis": "Frühstückscafé", "art": "teller"}))
+        self.assertEqual(st["art"], "teller")
+        st = self.wait("/api/fotoimport", None)
+        self.assertEqual(st["state"], "done", st)
+        self.assertTrue({"web_search", "web_fetch", "read_recipe"} <= seen["tools"], seen["tools"])
+        self.assertNotIn("no web access", seen["system"])
+        self.assertIn("as it was served", seen["task"])
+        self.assertIn("Frühstückscafé", seen["task"])
+        d = self.ok(self.admin.get("/api/rezepte/shakshuka-mit-feta"))
+        self.assertTrue(d["bild"])  # the household's photo of the dish is the recipe photo
+        self.assertIn("From photo", d["tags"])
+
+    def test_dish_photo_without_food(self):
+        self.use_ai()
+        self.ai.turns = [lambda b: call(api("POST", "/api/fotoimport/state", {"state": "failed", "note": "NO_DISH: a parking lot"})), lambda b: say("ok")]
+        self.ok(self.admin.post("/api/fotoimport", {"bilder": [{"daten": base64.b64encode(png()).decode()}], "art": "teller"}))
+        st = self.wait("/api/fotoimport", None)
+        self.assertEqual((st["state"], st.get("grund"), st["note"]), ("failed", "kein_gericht", "a parking lot"), st)
+
     def test_photo_job_model_without_vision(self):
         self.use_ai()
         self.ai.turns = [lambda b: (400, {"error": {"message": "model does not support image input"}})]

@@ -165,6 +165,17 @@ class TokenTest(ServerTestCase):
             self.assertEqual(r.status, 403, path)
         self.assertEqual(c.post("/api/einkauf/neu", {"text": "x"}).status, 403)
 
+    def test_status_token_only_reads_status(self):
+        """#79: a dashboard tile (Homepage) reads /api/status with a token that can do nothing else."""
+        t = self.token("status")
+        c = self.server.client(token=t["token"])
+        self.assertIn("counts", self.ok(c.get("/api/status")))
+        for path in ("/api/rezepte", "/api/me", "/api/einkauf", "/kalender.ics", "/api/tokens", "/"):
+            self.assertEqual(c.get(path).status, 403, path)
+        self.assertEqual(c.post("/api/einkauf/neu", {"text": "x"}).status, 403)
+        self.assertEqual(c.post("/api/status", {}).status, 403)
+        self.assertEqual(self.admin.post("/api/tokens", {"name": "x", "scope": "alles"}).status, 400)
+
     def test_revoked_token_refused(self):
         t = self.token("api")
         c = self.server.client(token=t["token"])

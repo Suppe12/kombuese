@@ -20,6 +20,7 @@ app starts.
 | `KOMBUESE_CALENDAR_PUBLIC` | `false` | iCal feed without token (only in trusted networks) |
 | `KOMBUESE_ALLOW_PRIVATE_URLS` | `false` | Let recipe import and AI runs fetch pages in your own network |
 | `KOMBUESE_BACKUP_MAX_MB` | `2048` | Largest backup file a restore accepts |
+| `KOMBUESE_FOODFACTS_URL` | `https://world.openfoodfacts.org` | Open Food Facts for swapping an ingredient (product search and barcode, nutrients per 100 g); `off` = no lookups, values are typed in |
 | `KOMBUESE_UPDATE_URL` | GitHub releases of Kombüse | Release feed for the update notice in ⚙️ → What's new (GitHub `releases/latest` JSON); empty or `off` = no check |
 | `KOMBUESE_SOURCE_URL` | `https://github.com/Suppe12/kombuese` | Link to the source code shown in ⚙️ → What's new. If you run a changed version for others, set it to your repository (AGPL-3.0 §13) |
 | `KOMBUESE_TRUSTED_PROXIES` | | Addresses or networks of your reverse proxy (e.g. `172.18.0.0/16`). Only from them the sign-in rate limit believes `X-Forwarded-For`; without it all requests through a proxy share one limit |
@@ -60,7 +61,7 @@ had already signed in before the update that brought the tour count as having se
 **API tokens** (⚙️ Settings → API tokens, or `tools/admin.py create-token`) are for scripts, AI workers and MCP
 clients: header `Authorization: Bearer kmb_…`. A token belongs to the household it was created in and only sees that
 household's data. A token with the scope *calendar* only opens the iCal feed
-(`/kalender.ics?token=…`). Tokens are shown once and stored as hashes.
+(`/kalender.ics?token=…`), one with the scope *status* only reads `GET /api/status` (for dashboards such as Homepage). Tokens are shown once and stored as hashes.
 
 **OpenID Connect** (Authentik, Keycloak, Pocket ID, Authelia …): register a confidential client with the redirect URI
 `<your address>/auth/oidc/callback` and set `KOMBUESE_OIDC_ISSUER`, `KOMBUESE_OIDC_CLIENT_ID` and

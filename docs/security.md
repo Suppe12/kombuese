@@ -14,7 +14,7 @@ or a few households that know each other (family, flat share, friends on one ser
 | Member of a household | everything in their own household except managing accounts, tokens, connections, AI settings | see or change another household's data, become admin, read secrets (Bring!/Yazio passwords, AI key) |
 | Admin of a household | manage their household's accounts, invitations, tokens, connections, AI | reach other households |
 | Admin of household 1 (instance admin) | additionally households, backup and restore of the whole installation | – (trusted with everything) |
-| API token (`api` / `calendar`) | the household's API (no accounts, tokens, connections, backup); `calendar` only the iCal feed | the routes above |
+| API token (`api` / `calendar` / `status`) | the household's API (no accounts, tokens, connections, backup); `calendar` only the iCal feed; `status` only `GET /api/status` | the routes above |
 | AI run inside the app (agent token) | only the API paths of its job (`jobs.py` `ALLOW`), web fetch through `netsafe.py` | accounts, tokens, connections, backup, notifications settings, sharing |
 | A web page, photo or feed the AI reads | influence the AI's answer | anything beyond what the job's paths allow |
 

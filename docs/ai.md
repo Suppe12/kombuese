@@ -12,6 +12,7 @@ Kombüse's AI jobs are agent runs that use the app's own API as tools:
 | **prep** | after accepting a plan, or by hand | builds the step-by-step sequence for the meal prep mode |
 | **pantry** | "What can I cook?" in the pantry | proposes 3–5 dishes that use the cupboard and freezer (soon-expiring first): own recipes first, otherwise found recipes as swipe cards with a reason ("uses your chickpeas and the frozen spinach") |
 | **photo** | "+ New" → photo or screenshot | creates a recipe from 1–6 images (cookbook page, screenshot, handwritten note), in the household language, tagged "From photo", nutrition estimated |
+| **photo** (dish) | "+ New" → photo of a dish | recognises a served dish on 1–6 photos (restaurant, at friends'), searches the web for the closest recipe, creates it with your photo as the recipe photo and a note on what it recognised, changed and guessed (sauces and spices stay a guess); needs web search like a refill |
 | **reheat** | "Add reheating tips" below the recipe list (shown while recipes lack them) | writes microwave watt and minutes from the fridge and frozen, standing time, a hint and an oven or pan alternative into the field `aufwaermen` of every recipe without it (`POST /api/aufwaermen/job {"alle": true}` also redoes the others); changes nothing else |
 
 The AI never writes the plan or the shopping list directly: week plans are proposals you accept.
@@ -42,6 +43,14 @@ spicy, dislikes, notes; ⚙️ Settings → Household). Dishes have to suit ever
 people; a week plan can be asked for a different number (guests). With several households on one installation the
 scheduler goes through them in turn; every household has its own AI settings, cost limits and run history, and a run
 only reaches its own household's data (its own internal token).
+
+**Running the AI for others:** instance admins (admins of household 1) set the AI of every household under ⚙️ →
+Households → 🤖: provider, model, key and cost limits, and see its runs. With *Managed by the operator* the household's own
+admins see the settings and runs but cannot change them, so your key and limits stay yours (`POST /api/households/<id>/ai`
+with `managed`). The overview of households shows which AI each one uses.
+
+**Run log:** besides the app's own tools the log shows Anthropic's web searches and page fetches (`web`) and their errors
+(`web-error`, e.g. `invalid_tool_input`). After an error the AI retries with a plain query instead of giving up.
 
 **Daily cost limit:** before a run starts, the app estimates its cost from the last 5 runs of the same job. If that
 would go past what is left of today's limit, the job is not started but stays requested until the limit starts again

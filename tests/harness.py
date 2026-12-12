@@ -123,6 +123,7 @@ class Server:
             "KOMBUESE_INTERNAL_URL": f"http://127.0.0.1:{self.port}",
             "KOMBUESE_GOTENBERG_URL": "http://127.0.0.1:9",
             "KOMBUESE_UPDATE_URL": "off",  # the default asks GitHub
+            "KOMBUESE_FOODFACTS_URL": "off",  # the default asks Open Food Facts
             "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONUNBUFFERED": "1",
             "PYTHONIOENCODING": "utf-8",

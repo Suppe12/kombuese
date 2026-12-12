@@ -29,7 +29,8 @@ import secretbox
 
 PROVIDERS = ("extern", "anthropic", "openai", "off")
 DEFAULTS = {"provider": "extern", "model": "", "base_url": "", "effort": "medium", "search_url": "",
-            "run_budget": 2.0, "day_budget": 5.0, "price_in": 0.0, "price_out": 0.0, "max_turns": 120}
+            "run_budget": 2.0, "day_budget": 5.0, "price_in": 0.0, "price_out": 0.0, "max_turns": 120,
+            "managed": False}  # managed: set by the instance admin, the household's own admins cannot change it (#64)
 ANTHROPIC_MODELS = {  # USD per million tokens: input, output, cache read (cache writes cost 1.25 x input)
     "claude-opus-5-5": (4.0, 20.0, 0.20),
     "claude-sonnet-5-5": (2.0, 10.0, 0.10),
@@ -47,6 +48,10 @@ class Error(Exception):
 
 class Budget(Error):
     pass
+
+
+class Managed(Error):
+    """The instance admin manages this household's AI (key and limits stay with the operator)."""
 
 
 # ---------- settings ----------
@@ -81,9 +86,15 @@ def settings(with_key=False):
     return s
 
 
-def save(b):
+def save(b, operator=False):
+    """operator: the instance admin saves for a household (⚙️ → Households → 🤖); only then can „managed“ change,
+    and a managed household's own admins cannot save at all."""
     old = settings(with_key=True)
+    if old.get("managed") and not operator:
+        raise Managed("Die KI dieses Haushalts verwaltet der Betreiber der Installation")
     s = dict(old)
+    if operator and "managed" in b:
+        s["managed"] = bool(b["managed"])
     if b.get("provider") in PROVIDERS:
         s["provider"] = b["provider"]
     for k in ("model", "base_url", "search_url"):
@@ -293,6 +304,7 @@ class AnthropicProvider:
                  "cache_write": getattr(u, "cache_creation_input_tokens", 0) or 0,
                  "searches": (getattr(stu, "web_search_requests", 0) or 0) if stu else 0}
         messages.append({"role": "assistant", "content": r.content})
+        self.events = web_events(r.content)
         text = "\n".join(b.text for b in r.content if b.type == "text").strip()
         calls = [(b.id, b.name, b.input) for b in r.content if b.type == "tool_use"]
         stop = r.stop_reason
@@ -317,6 +329,22 @@ class AnthropicProvider:
             return messages.append({"role": "user", "content": text})
         blocks = [{"type": "image", "source": {"type": "base64", "media_type": m, "data": base64.b64encode(d).decode()}} for m, d in images]
         messages.append({"role": "user", "content": blocks + [{"type": "text", "text": text}]})
+
+
+def web_events(content):
+    """Server tool calls (web_search, web_fetch) and their errors of one answer → [(kind, text)] for the run log.
+    The API runs them itself, so without this the log would not show them (#80: „Invalid tool input“ was invisible)."""
+    out = []
+    for b in content:
+        t = getattr(b, "type", "")
+        if t == "server_tool_use":
+            out.append(("web", f"{b.name} {json.dumps(getattr(b, 'input', None), ensure_ascii=False)[:300]}"))
+        elif t.endswith("_tool_result"):
+            c = getattr(b, "content", None)
+            code = c.get("error_code") if isinstance(c, dict) else getattr(c, "error_code", None)
+            if code:
+                out.append(("web-error", f"{t.removesuffix('_tool_result')}: {code}"))
+    return out
 
 
 class OpenAIProvider:
@@ -459,6 +487,8 @@ def agent(job, system, task, tools, handlers, web=True, s=None, images=None):
             run.note("wait", f"turn {run.turns + 1}: waiting for the model")  # shows that a slow model is still working
             text, calls, stop, usage = p.turn(system, messages, defs)
             run.add_usage(usage)
+            for kind, what in getattr(p, "events", None) or []:
+                run.note(kind, what)
             if text:
                 run.note("text", text)
             if stop == "refusal":
