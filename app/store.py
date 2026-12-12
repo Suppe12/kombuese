@@ -517,6 +517,25 @@ def add_plan_entry(day, meal_type, slug=None, title="", text="", scale=1.0, eid=
         return cur.lastrowid
 
 
+def delete_recipe(slug):
+    """Delete a recipe with its image and its place in cookbooks. Plan entries keep the dish as a plain entry with its name
+    (no longer on the shopping list), a Food Tinder card it came from counts as „nope“, so the AI does not suggest it again."""
+    r = recipe(slug)
+    with lock, con() as c:
+        tables = {x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        n = c.execute("UPDATE plan SET rezept_id=NULL, titel=CASE WHEN titel='' THEN ? ELSE titel END WHERE rezept_id=?",
+                      (r["name"], r["id"])).rowcount
+        if "kochbuch_rezept" in tables:
+            c.execute("DELETE FROM kochbuch_rezept WHERE rezept_id=?", (r["id"],))
+        if "cards" in tables:
+            c.execute("UPDATE cards SET status='nope', plan=0, mealie_slug=NULL WHERE mealie_slug=?", (r["slug"],))
+        c.execute("DELETE FROM rezept WHERE id=?", (r["id"],))
+    for f in os.listdir(images_dir()):
+        if f.startswith(r["id"]):
+            os.remove(os.path.join(images_dir(), f))
+    return {"id": r["id"], "name": r["name"], "plan": n}
+
+
 def delete_plan_entry(eid):
     with lock, con() as c:
         return c.execute("DELETE FROM plan WHERE id=?", (eid,)).rowcount

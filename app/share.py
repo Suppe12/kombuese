@@ -102,6 +102,12 @@ def revoke(sid):
     return {"ok": True}
 
 
+def forget_recipe(rid):
+    """The recipe was deleted: its link stops working."""
+    with store.lock, store.main() as c:
+        c.execute("DELETE FROM shares WHERE household_id=? AND recipe_id=?", (store.household_id(), rid))
+
+
 def remove_household(hid):
     with store.lock, store.main() as c:
         c.execute("DELETE FROM shares WHERE household_id=?", (int(hid),))

@@ -1523,6 +1523,14 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, {"ok": True, "slug": r["slug"], "id": r["id"]})
                 except store.Error as e:
                     return self.send(400, {"error": str(e)})
+            m = re.fullmatch(r"/api/rezepte/([a-z0-9-]{1,120})/weg", p)
+            if m:  # delete a recipe (store.delete_recipe), its share link stops working
+                try:
+                    out = store.delete_recipe(m.group(1))
+                except store.Error as e:
+                    return self.send(404, {"error": str(e)})
+                share.forget_recipe(out["id"])
+                return self.send(200, {"ok": True, "name": out["name"], "plan": out["plan"]})
             m = re.fullmatch(r"/api/rezepte/([a-z0-9-]{1,120})", p)
             if m:  # change a recipe: only the fields sent
                 try:

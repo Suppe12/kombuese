@@ -1950,6 +1950,7 @@ function editRecipe(isNew) {
       ${f('edSource', t('edit.source'), r.quelle, 'type="url" inputmode="url"')}
     </div>
     <div class="row2"><button class="btn" id="bEdSave" onclick="saveRecipe()">${t('common.save')}</button><button class="btn ghost" onclick="${isNew ? 'closeRecipe()' : 'renderRecipe()'}">${t('common.cancel')}</button></div>
+    ${isNew ? '' : `<button class="btn ghost" style="margin-top:18px;color:#c0392b" onclick="deleteRecipe()">🗑️ ${t('edit.delete')}</button>`}
   </div>`;
 }
 // PDF of a recipe. Not opened directly: in the home screen app you would get stuck in the PDF view
@@ -2164,6 +2165,13 @@ async function saveRecipe() {
     if (b.error) toast(b.error);
   }
   toast(t('common.saved')); RECIPES = null; openRecipe(r.slug);
+}
+async function deleteRecipe() {
+  if (!EDIT.slug || !window.confirm(t('edit.deleteConfirm', { name: REC.name }))) return;
+  const r = await api('rezepte/' + EDIT.slug + '/weg', {}).catch(offline);
+  if (r.error) return toast(r.error);
+  closeRecipe(); toast(t('edit.deleted', { name: r.name }));
+  RECIPES = null; if ($('#v-recipes').classList.contains('on')) loadRecipes();
 }
 async function planRemove(id) {
   if (!window.confirm(t('plan.confirmRemove'))) return;

@@ -527,6 +527,9 @@ TEXTS.de = {
   'nut.fiber': "Ballaststoffe",
   // ---- Recipe editor ----
   'edit.title': "Rezept bearbeiten",
+  'edit.delete': "Rezept löschen",
+  'edit.deleteConfirm': "„{name}“ endgültig löschen? Bild und Freigabelink verschwinden, im Wochenplan bleibt nur der Name stehen. Das lässt sich nicht rückgängig machen.",
+  'edit.deleted': "„{name}“ gelöscht",
   'edit.name': "Name",
   'edit.photo': "Foto",
   'edit.servings': "Portionen im Original",
@@ -1708,6 +1711,9 @@ TEXTS.en = {
   'nut.fiber': "Fiber",
   // ---- Recipe editor ----
   'edit.title': "Edit recipe",
+  'edit.delete': "Delete recipe",
+  'edit.deleteConfirm': "Delete \u201c{name}\u201d for good? Its picture and share link go away, the week plan keeps only the name. This cannot be undone.",
+  'edit.deleted': "\u201c{name}\u201d deleted",
   'edit.name': "Name",
   'edit.photo': "Photo",
   'edit.servings': "Servings in original",

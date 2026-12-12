@@ -438,6 +438,10 @@ post("/api/rezepte", "recipes", "Create a recipe", body=ref("RecipeInput"),
 get("/api/rezepte/{slug}", "recipes", "One recipe with the edit texts", ok=ref("RecipeDetail"), errors=(404,))
 post("/api/rezepte/{slug}", "recipes", "Change a recipe (only the fields sent)", body=ref("RecipeInput"),
      example={"tags": ["Mealprep"]}, ok=obj({"ok": b(), "slug": s()}))
+post("/api/rezepte/{slug}/weg", "recipes", "Delete a recipe",
+     desc="For good, with its image, its place in cookbooks and its share link. Plan entries keep the dish as a plain entry "
+          "with its name (no longer on the shopping list); the Food Tinder card it came from counts as „nope“.",
+     ok=obj({"ok": b(), "name": s(), "plan": i("Plan entries that now only carry the name")}), errors=(404,))
 get("/api/aufwaermen", "recipes", "Reheating of a recipe or a plan entry for some portions",
     desc="Leftover entries („Rest: Chili“) find their recipe by name. Without a reheating field the answer is an estimate (geschaetzt).",
     query=[("slug", s(), "Recipe slug"), ("eintrag", i(), "Instead of slug: plan entry id"), ("portionen", n(), "Default 1"),
