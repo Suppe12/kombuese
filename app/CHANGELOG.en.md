@@ -2,6 +2,10 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 1.4.1 – 2026-12-12
+- New: delete recipes. At the bottom of "Edit recipe" → "Delete recipe", after asking. Picture, cookbook place and share link go with it, the week plan keeps the name as a plain entry, and the AI does not suggest the dish again
+- Push notifications to iPhones work again when Kombüse only has an internal address (e.g. `https://kombuese.internal`): Apple refused the sender contact with "BadJwtToken". The app now only uses public addresses as contact, otherwise the project page
+
 ## 1.4.0 – 2026-12-12
 - New: swap an ingredient. In the recipe and in cooking mode via ⇄ next to the ingredient, e.g. ground beef for the lean one from your supermarket: values per 100 g from Open Food Facts by search or barcode, or typed in. The nutrients per serving are worked out again, and the swap counts this time when you log the dish as eaten (Yazio too)
 - Settings → AI: with "External" and "Off" the fields for model and key no longer show

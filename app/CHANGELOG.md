@@ -2,6 +2,10 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 1.4.1 – 2026-12-12
+- Neu: Rezepte löschen. Unten in „Rezept bearbeiten“ → „Rezept löschen“, mit Rückfrage. Bild, Platz im Kochbuch und Freigabelink verschwinden mit, im Wochenplan bleibt der Name als einfacher Eintrag stehen, und die KI schlägt das Gericht nicht noch einmal vor
+- Push-Benachrichtigungen aufs iPhone gehen wieder, wenn die Kombüse nur unter einer internen Adresse (z. B. `https://kombuese.internal`) läuft: Apple lehnte den Absender-Kontakt mit „BadJwtToken“ ab. Als Kontakt nimmt die App jetzt nur öffentliche Adressen, sonst die Projektseite
+
 ## 1.4.0 – 2026-12-12
 - Neu: Zutat tauschen. Im Rezept und im Kochmodus über ⇄ an der Zutat, z. B. Rinderhack gegen das Light-Hack von Lidl: Werte je 100 g per Suche oder Barcode aus Open Food Facts oder selbst eingetragen. Die Nährwerte je Portion werden neu gerechnet, und der Tausch zählt für dieses Mal, wenn du das Gericht als gegessen einträgst (auch in Yazio)
 - Einstellungen → KI: Bei „Extern“ und „Aus“ erscheinen die Felder für Modell und Schlüssel nicht mehr
