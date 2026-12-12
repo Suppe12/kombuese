@@ -57,7 +57,7 @@ def subscription(endpoint):
 
 
 class PushTest(ServerTestCase):
-    SERVER_ENV = {"KOMBUESE_ALLOW_PRIVATE_URLS": "true", "KOMBUESE_PUSH_CONTACT": "mailto:kitchen@example.org"}
+    SERVER_ENV = {"KOMBUESE_ALLOW_PRIVATE_URLS": "true", "KOMBUESE_PUSH_CONTACT": "mailto:kitchen@kochen-daheim.de"}
 
     @classmethod
     def setUpClass(cls):
@@ -101,7 +101,7 @@ class PushTest(ServerTestCase):
         self.assertEqual(json.loads(b64u_decode(head)), {"typ": "JWT", "alg": "ES256"})
         c = json.loads(b64u_decode(claims))
         self.assertEqual(c["aud"], self.push.url)
-        self.assertEqual(c["sub"], "mailto:kitchen@example.org")
+        self.assertEqual(c["sub"], "mailto:kitchen@kochen-daheim.de")
         self.assertTrue(time.time() < c["exp"] <= time.time() + 24 * 3600)
         self.assertEqual(len(b64u_decode(sig)), 64)
         # the service worker fetches the text without a session, with the device's secret, once

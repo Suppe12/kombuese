@@ -112,16 +112,33 @@ def public_key():
     return _key()[1]
 
 
+PROJECT = "https://github.com/Suppe12/kombuese"  # contact when the installation has no public address
+LOCAL_TLDS = {"internal", "local", "lan", "home", "localdomain", "invalid", "test", "localhost", "example", "arpa", "corp",
+              "intranet", "private", "fritz", "box"}
+
+
+def public_contact(c):
+    """Is c a contact the push services take (sub claim)? Apple answers 403 BadJwtToken for addresses in local
+    networks or reserved names (https://kombuese.internal, mailto:…@example.invalid), so only public domains count."""
+    m = re.fullmatch(r"mailto:[^@\s]+@([^\s/?#]+)|https://([^\s/?#:]+)(?::\d+)?(?:[/?#]\S*)?", str(c or "").strip())
+    host = (m.group(1) or m.group(2) or "").lower().rstrip(".") if m else ""
+    if not host or "." not in host or re.fullmatch(r"[\d.]+|\[?[0-9a-f:]+\]?", host):
+        return False
+    return host.rsplit(".", 1)[1] not in LOCAL_TLDS and not re.search(r"(^|\.)example\.(com|org|net)$", host)
+
+
 def _contact():
-    c = config.PUSH_CONTACT or config.https_url() or _key()[2]
-    if c and re.fullmatch(r"(mailto:\S+@\S+|https://\S+)", c):
-        return c
-    return "mailto:kombuese@example.invalid"
+    """sub claim of the VAPID token: KOMBUESE_PUSH_CONTACT, else the public https address of the installation, else the
+    project's address. Never an address in the local network: Apple rejects those."""
+    for c in (config.PUSH_CONTACT, *[u for u in config.URLS if u.startswith("https://")], _key()[2]):
+        if public_contact(c):
+            return c.strip()
+    return PROJECT
 
 
 def remember_contact(base_url):
     """The https address the app is used with, as contact for the push services (the sub claim), if none is configured."""
-    if not base_url.startswith("https://") or config.PUSH_CONTACT or config.https_url():
+    if not public_contact(base_url) or public_contact(config.PUSH_CONTACT) or any(public_contact(u) for u in config.URLS):
         return
     _key()
     with _lock, store.main() as c:

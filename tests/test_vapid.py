@@ -166,3 +166,16 @@ class CrossCheckTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PushContactTest(unittest.TestCase):
+    """Apple answers 403 BadJwtToken when the sub claim is an address in the local network or a reserved name."""
+
+    def test_only_public_contacts(self):
+        import push
+        for ok in ("https://kombuese.example-family.de", "https://dreamquest.taild658c7.ts.net", "mailto:jan@posteo.de",
+                   "https://github.com/Suppe12/kombuese", "https://kochen.example.de:8443/app"):
+            self.assertTrue(push.public_contact(ok), ok)
+        for bad in ("https://kombuese.internal", "mailto:kombuese@example.invalid", "https://192.168.2.68:9926", "http://kochen.de",
+                    "https://localhost", "https://nas.local", "https://example.com", "mailto:x@fritz.box", "", None, "https://kombuese"):
+            self.assertFalse(push.public_contact(bad), bad)
