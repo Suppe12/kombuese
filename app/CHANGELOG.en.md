@@ -2,7 +2,7 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
-## Unreleased
+## 1.4.0 – 2026-12-12
 - New: swap an ingredient. In the recipe and in cooking mode via ⇄ next to the ingredient, e.g. ground beef for the lean one from your supermarket: values per 100 g from Open Food Facts by search or barcode, or typed in. The nutrients per serving are worked out again, and the swap counts this time when you log the dish as eaten (Yazio too)
 - Settings → AI: with "External" and "Off" the fields for model and key no longer show
 - New: recipe for a dish. Under "+ New" → "Photo of a dish", snap the food as it was served (restaurant, at friends'): the AI recognises the dish, finds the matching recipe on the web, creates it with your photo as the recipe picture and notes what it recognised, adjusted and guessed

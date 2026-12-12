@@ -2,7 +2,7 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
-## Noch nicht veröffentlicht
+## 1.4.0 – 2026-12-12
 - Neu: Zutat tauschen. Im Rezept und im Kochmodus über ⇄ an der Zutat, z. B. Rinderhack gegen das Light-Hack von Lidl: Werte je 100 g per Suche oder Barcode aus Open Food Facts oder selbst eingetragen. Die Nährwerte je Portion werden neu gerechnet, und der Tausch zählt für dieses Mal, wenn du das Gericht als gegessen einträgst (auch in Yazio)
 - Einstellungen → KI: Bei „Extern“ und „Aus“ erscheinen die Felder für Modell und Schlüssel nicht mehr
 - Neu: Rezept zum Gericht. Unter „+ Neu“ → „Gericht fotografiert“ ein Foto vom Essen machen, wie es serviert wurde (Restaurant, bei Freunden): Die KI erkennt das Gericht, sucht im Netz das passende Rezept, legt es mit deinem Foto als Rezeptbild an und schreibt dazu, was sie erkannt, angepasst und geschätzt hat
