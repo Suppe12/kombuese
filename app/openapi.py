@@ -551,7 +551,10 @@ post("/api/cards/{card_id}/why", "swipe cards", "Reasons for a no",
 post("/api/cards/{card_id}/mealie", "swipe cards", "Mark a card as imported (with the recipe slug)",
      body=obj({"slug": s(pattern="^[a-z0-9-]{1,120}$")}, ["slug"]), example={"slug": "chili-con-carne"}, ok=OK)
 post("/api/cards/{card_id}/fehler", "swipe cards", "Mark a card's import as failed", body=obj({"note": s()}), example={"note": "page gone"}, ok=OK)
-post("/api/cards/{card_id}/nope", "swipe cards", "Changed my mind: a like becomes a no", body=obj(), example={}, ok=OK)
+post("/api/cards/{card_id}/nope", "swipe cards", "Changed my mind: a like becomes a no", body=obj(), example={},
+     ok=obj({"ok": b(), "vorher": nullable(obj({"status": s(enum=["like", "fehler"]), "plan": i()}, desc="For undo"))}))
+post("/api/cards/{card_id}/zurueck", "swipe cards", "Undo „changed my mind“ (while not imported)",
+     body=obj({"status": s(enum=["like", "fehler"]), "plan": i()}), example={"status": "like", "plan": 1}, ok=OK, errors=(409,))
 get("/api/known-urls", "swipe cards", "Addresses of all cards (to skip known ones)", ok=arr(s()))
 post("/api/nachschub", "swipe cards", "Ask for new cards (queues the AI job)",
      body=obj({"wunsch": s(), "meal": s(enum=["haupt", "fruehstueck", "gemischt"])}), example={"wunsch": "", "meal": "gemischt"}, ok=STATE)

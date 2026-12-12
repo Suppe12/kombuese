@@ -1852,6 +1852,12 @@ class H(BaseHTTPRequestHandler):
                 if p == "/api/geschmack":
                     meta_set(con, "profil", {"text": (b.get("text") or "").strip()[:1500], "stand": now()})
                     return self.send(200, {"ok": True})
+                m = re.fullmatch(r"/api/cards/(\d+)/zurueck", p)
+                if m:  # undo „Doch nicht“: {status: like | fehler, plan} as the nope call answered with „vorher“
+                    st = b.get("status") if b.get("status") in ("like", "fehler") else "like"
+                    n = con.execute("UPDATE cards SET status=?, plan=? WHERE id=? AND status='nope' AND imported IS NULL",
+                                    (st, 1 if b.get("plan") else 0, int(m.group(1)))).rowcount
+                    return self.send(200 if n else 409, {"ok": True} if n else {"error": "nicht rueckgaengig zu machen"})
                 m = re.fullmatch(r"/api/cards/(\d+)/(mealie|fehler|nope)", p)
                 if m:
                     cid, what = int(m.group(1)), m.group(2)
@@ -1863,8 +1869,10 @@ class H(BaseHTTPRequestHandler):
                                     (b.get("slug"), now(), cid))
                     elif what == "fehler":
                         con.execute("UPDATE cards SET status='fehler', note=? WHERE id=?", (b.get("note", ""), cid))
-                    else:  # "Doch nicht" (changed my mind) in the saved list
+                    else:  # "Doch nicht" (changed my mind) in the saved list; „vorher“ for undo (POST /api/cards/<id>/zurueck)
+                        r = con.execute("SELECT status, plan FROM cards WHERE id=? AND status IN ('like','fehler')", (cid,)).fetchone()
                         con.execute("UPDATE cards SET status='nope', plan=0 WHERE id=? AND status IN ('like','fehler')", (cid,))
+                        return self.send(200, {"ok": True, "vorher": {"status": r["status"], "plan": r["plan"]} if r else None})
                     return self.send(200, {"ok": True})
                 # ----- recipe from a link (AI run via the worker, like via Telegram) -----
                 if p == "/api/linkimport":  # {url, hinweis}

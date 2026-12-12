@@ -2994,9 +2994,9 @@ async function undoBooking(ids) {
   }
   toast(t('cupboard.undoneToast')); $('#utoast').classList.remove('on'); CUPBOARD = null; if (PTAB === 'cupboard' && $('#v-pantry').classList.contains('on')) loadCupboard();
 }
-function undoToast(text, ids) {  // hint with ↶, stays 8 s
+function undoToast(text, ids) {  // hint with ↶, stays 8 s; ids: cupboard bookings or a function that undoes
   const el = $('#utoast'); el.querySelector('span').textContent = text;
-  el.querySelector('button').onclick = () => undoBooking(ids);
+  el.querySelector('button').onclick = () => typeof ids === 'function' ? ids() : undoBooking(ids);
   el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 8000);
 }
 async function cupboardCook(slug, servings) {
@@ -3530,7 +3530,17 @@ function disHtml(list) {
 async function addDis() { const v = $('#disAdd').value.trim(); if (!v) return; await api('abneigungen', { zutat: v, aktion: 'add' }); loadLikes(); }
 async function dropDis(z) { await api('abneigungen', { zutat: z, aktion: 'remove' }); toast(t('dis.removed', { name: z })); loadLikes(); }
 async function togglePlan(id, plan) { await api(`cards/${id}/plan`, { plan }); loadLikes(); refreshStatus(); }
-async function dropLike(id) { await api(`cards/${id}/nope`, {}); loadLikes(); refreshStatus(); }
+async function dropLike(id) {
+  const r = await api(`cards/${id}/nope`, {}).catch(offline);
+  if (r.error) return toast(r.error);
+  loadLikes(); refreshStatus();
+  if (r.vorher) undoToast(t('likes.dropped'), async () => {
+    $('#utoast').classList.remove('on');
+    const u = await api(`cards/${id}/zurueck`, r.vorher).catch(offline);
+    if (u.error) return toast(u.error);
+    loadLikes(); refreshStatus();
+  });
+}
 
 // ----- Start: what matters today at a glance, built only from the existing endpoints -----
 let HOME = null;
