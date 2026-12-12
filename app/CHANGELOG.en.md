@@ -2,6 +2,9 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 1.3.4 – 2026-12-12
+- English: shopping list notes like “needed 3 cans, 1 can in cupboard; drained” are now fully translated (before, “im Schrank” stayed German when the recipe had a note on the ingredient)
+
 ## 1.3.3 – 2026-12-08
 - More variety in the stack: a refill brings each kind of dish at most once (no more 4× scrambled eggs or 2× stew), breakfast included. The AI gets a hint when it adds a card similar to one it just added
 - English: a recipe's standard tags (vegetarian, quick, meal prep …) show translated in the recipe view and the PDF, as they already did in the filters

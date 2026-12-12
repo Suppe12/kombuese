@@ -2,6 +2,9 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 1.3.4 – 2026-12-12
+- Englisch: Hinweise auf der Einkaufsliste wie „needed 3 cans, 1 can in cupboard; drained“ sind jetzt ganz übersetzt (vorher blieb „im Schrank“ stehen, wenn das Rezept noch eine Notiz zur Zutat hatte)
+
 ## 1.3.3 – 2026-12-08
 - Mehr Abwechslung im Stapel: Ein Nachschub bringt jede Gerichtsart höchstens einmal (nicht mehr 4× Rührei oder 2× Eintopf), auch beim Frühstück. Die KI bekommt beim Anlegen einer Karte einen Hinweis, wenn gerade eine ähnliche dazukam
 - Englisch: Die Standard-Tags eines Rezepts (Vegetarisch, Schnell, Mealprep …) erscheinen in der Rezeptansicht und im PDF übersetzt, wie schon in den Filtern
