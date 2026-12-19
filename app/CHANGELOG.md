@@ -2,7 +2,7 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
-## Noch nicht veröffentlicht
+## 1.5.0 – 2026-12-19
 - Sicherheit (Pentest 2026-12-12, Details in `docs/security.md`): Admins eines weiteren Haushalts können für ntfy, Whisper und die KI keine Adressen im lokalen Netz mehr eintragen, das darf nur der Betreiber (Haushalt 1). Bereits gespeicherte lokale Adressen anderer Haushalte werden nicht mehr abgerufen
 - Sicherheit: Ein API-Token in der Adresse (`?token=`) gilt nur noch für den Kalender-Feed, yt-dlp aktualisieren dürfen nur Instanz-Admins
 - Neu: „Nur als ganzes Rezept zubereiten“ unter „Rezept bearbeiten“, gedacht für Backwerk wie Bananenbrot, Muffins oder Kekse. Wochenplan, Planeinträge und Einkaufsliste nehmen dann immer ganze Formen oder Bleche statt z. B. einer Viertel-Form, der Rest kommt als Vorrat dazu. Die KI setzt das beim Import von Backwerk selbst
