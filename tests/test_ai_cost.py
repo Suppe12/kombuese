@@ -2,6 +2,7 @@
 import os
 import sys
 import unittest
+from types import SimpleNamespace as NS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "app"))
@@ -43,6 +44,24 @@ class CostTest(unittest.TestCase):
         r.add_usage({"input_tokens": 110_000, "output_tokens": 1_000})  # 0.055 + 0.0025 at the long-prompt prices
         with self.assertRaises(ai.Budget):
             r.check()
+
+    def test_fallback_attempts_billed_per_model(self):
+        """Server-side fallback: the top-level usage only covers the answering model; usage.iterations has every attempt."""
+        it = lambda t, m, i, o: NS(type=t, model=m, input_tokens=i, output_tokens=o, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+        fb = lambda cat: NS(type="fallback", trigger=NS(category=cat))
+        r = NS(content=[fb("bio"), NS(type="text", text="x")],
+               usage=NS(iterations=[it("message", "claude-sonnet-5-5", 1_000, 0), it("fallback_message", "claude-opus-5-5", 1_000, 500)]))
+        parts = ai.attempts(r, "claude-sonnet-5-5")
+        self.assertEqual([p["model"] for p in parts], ["claude-sonnet-5-5", "claude-opus-5-5"], "a bio refusal is billed")
+        x = run("claude-sonnet-5-5")
+        x.add_usage({"input_tokens": 1_000, "output_tokens": 500, "parts": parts})
+        self.assertAlmostEqual(x.cost, (1_000 * 2.0 + 1_000 * 4.0 + 500 * 20.0) / 1e6, places=9)
+        self.assertEqual((x.usage["input_tokens"], x.usage["output_tokens"]), (2_000, 500))
+        r.content[0] = fb("cyber")  # not billed before any output
+        self.assertEqual([p["model"] for p in ai.attempts(r, "claude-sonnet-5-5")], ["claude-opus-5-5"])
+        r.usage.iterations[0].output_tokens = 40  # declined mid-output: billed
+        self.assertEqual(len(ai.attempts(r, "claude-sonnet-5-5")), 2)
+        self.assertEqual(ai.attempts(NS(content=[], usage=NS(iterations=[it("message", "claude-sonnet-5-5", 5, 5)])), "x"), [])
 
 
 if __name__ == "__main__":

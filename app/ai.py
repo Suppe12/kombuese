@@ -40,6 +40,8 @@ ANTHROPIC_MODELS = {  # USD per million tokens: input, output, cache read (cache
 # Priced by prompt length: a request whose prompt (input + cache read + cache write) is over the limit pays the higher prices,
 # each request on its own (#89: the run log was about 9 % below the Anthropic Console)
 LONG_PROMPT = {"claude-haiku-5-5": (100_000, (0.50, 2.50, 0.05))}
+BILLED_REFUSALS = ("bio", "frontier_llm", "reasoning_extraction")  # refusals before any output in these categories are billed
+TOKENS = ("input_tokens", "output_tokens", "cache_read", "cache_write")
 WEB_SEARCH_USD = 0.01  # Anthropic web search, per search
 UA = "Mozilla/5.0 (Kombuese; self-hosted kitchen app)"
 NO_VISION = "The AI model cannot see images"  # start of the error when an OpenAI-compatible model refuses image input
@@ -239,11 +241,17 @@ class Run:
 
     def add_usage(self, u):
         """Usage of one request: prices depend on the request's own prompt length, so the cost is added per request."""
-        u = {k: int(u.get(k) or 0) for k in self.usage}
-        for k in self.usage:
-            self.usage[k] += u[k]
-        pin, pout, pcr, pcw = _price(self.s, self.model, u["input_tokens"] + u["cache_read"] + u["cache_write"])
-        self.cost += (u["input_tokens"] * pin + u["output_tokens"] * pout + u["cache_read"] * pcr + u["cache_write"] * pcw) / 1e6
+        # parts: one entry per model attempt when the API retried a refusal on a fallback model (usage.iterations);
+        # each attempt is billed at the rates of the model that ran it
+        parts = u.get("parts") or [dict(u, model=self.model)]
+        for p in parts:
+            p = dict({k: int(p.get(k) or 0) for k in TOKENS}, model=p.get("model") or self.model)
+            for k in TOKENS:
+                self.usage[k] += p[k]
+            pin, pout, pcr, pcw = _price(self.s, p["model"], p["input_tokens"] + p["cache_read"] + p["cache_write"])
+            self.cost += (p["input_tokens"] * pin + p["output_tokens"] * pout + p["cache_read"] * pcr + p["cache_write"] * pcw) / 1e6
+        u = {"searches": int(u.get("searches") or 0)}
+        self.usage["searches"] += u["searches"]
         if self.s["provider"] == "anthropic":
             self.cost += u["searches"] * WEB_SEARCH_USD
         self.turns += 1
@@ -276,6 +284,27 @@ class Run:
 
 
 # ---------- providers ----------
+
+def attempts(r, model):
+    """Billed model attempts of one answer from usage.iterations (server-side fallback), [] when only one model ran.
+    A declined attempt without output is billed only in some refusal categories (the fallback blocks name them in order)."""
+    its = [i for i in (getattr(r.usage, "iterations", None) or []) if getattr(i, "type", "") in ("message", "fallback_message")]
+    if not any(i.type == "fallback_message" for i in its):
+        return []
+    cats = [getattr(getattr(b, "trigger", None), "category", None) for b in r.content if getattr(b, "type", "") == "fallback"]
+    out, hop = [], 0
+    for i in its:
+        p = {"model": getattr(i, "model", None) or model, "input_tokens": getattr(i, "input_tokens", 0) or 0,
+             "output_tokens": getattr(i, "output_tokens", 0) or 0, "cache_read": getattr(i, "cache_read_input_tokens", 0) or 0,
+             "cache_write": getattr(i, "cache_creation_input_tokens", 0) or 0}
+        if i.type == "message":  # a model that declined
+            cat = cats[hop] if hop < len(cats) else None
+            hop += 1
+            if not p["output_tokens"] and cat not in BILLED_REFUSALS:
+                continue
+        out.append(p)
+    return out
+
 
 class AnthropicProvider:
     """Claude via the official SDK. Messages are kept in the API's own format."""
@@ -327,6 +356,7 @@ class AnthropicProvider:
                  "cache_read": getattr(u, "cache_read_input_tokens", 0) or 0,
                  "cache_write": getattr(u, "cache_creation_input_tokens", 0) or 0,
                  "searches": (getattr(stu, "web_search_requests", 0) or 0) if stu else 0}
+        usage["parts"] = attempts(r, self.model)
         messages.append({"role": "assistant", "content": r.content})
         self.events = web_events(r.content)
         text = "\n".join(b.text for b in r.content if b.type == "text").strip()

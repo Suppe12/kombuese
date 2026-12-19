@@ -7,7 +7,7 @@ Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 - Sicherheit: Ein API-Token in der Adresse (`?token=`) gilt nur noch für den Kalender-Feed, yt-dlp aktualisieren dürfen nur Instanz-Admins
 - Neu: „Nur als ganzes Rezept zubereiten“ unter „Rezept bearbeiten“, gedacht für Backwerk wie Bananenbrot, Muffins oder Kekse. Wochenplan, Planeinträge und Einkaufsliste nehmen dann immer ganze Formen oder Bleche statt z. B. einer Viertel-Form, der Rest kommt als Vorrat dazu. Die KI setzt das beim Import von Backwerk selbst
 - Wochenplan tauschen: Es zählen jetzt die Mahlzeiten, die das alte Gericht abgedeckt hat, nicht seine Rezept-Portionen. Die KI muss alle Texte zum alten Gericht neu schreiben (Kochtag, Reste, Mealprep-Tag, Ablauf, Zusammenfassung), sonst lehnt die App den Vorschlag ab
-- KI-Kosten: Claude Haiku 5.5 wird bei Anfragen mit mehr als 100.000 Tokens Prompt teurer abgerechnet. Das Laufprotokoll rechnet jetzt jede Anfrage einzeln so wie Anthropic, vorher lag es etwa 9 % unter der Console und die Tageslimits griffen zu spät
+- KI-Kosten: Claude Haiku 5.5 wird bei Anfragen mit mehr als 100.000 Tokens Prompt teurer abgerechnet. Lehnt ein Modell eine Anfrage ab und ein anderes springt ein, zählen jetzt beide Versuche zum jeweiligen Preis. Das Laufprotokoll rechnet damit jede Anfrage so wie Anthropic; vorher lag es etwa 9 % unter der Console, und die Tageslimits griffen zu spät
 - Kochbuch als PDF: Das Fenster zeigt wieder einen ganzen Satz („Das Kochbuch wird erstellt …“) statt „… dauert es etwas. wird erstellt …“
 - Eine Portionszahl wie „nan“ konnte die Rezeptliste eines Haushalts lahmlegen; falsche Eingaben an die API ergeben jetzt eine klare Fehlermeldung (400) statt eines Serverfehlers
 
