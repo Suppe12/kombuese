@@ -37,6 +37,9 @@ ANTHROPIC_MODELS = {  # USD per million tokens: input, output, cache read (cache
     "claude-sonnet-5-5": (2.0, 10.0, 0.10),
     "claude-haiku-5-5": (0.10, 0.50, 0.01),
 }
+# Priced by prompt length: a request whose prompt (input + cache read + cache write) is over the limit pays the higher prices,
+# each request on its own (#89: the run log was about 9 % below the Anthropic Console)
+LONG_PROMPT = {"claude-haiku-5-5": (100_000, (0.50, 2.50, 0.05))}
 WEB_SEARCH_USD = 0.01  # Anthropic web search, per search
 UA = "Mozilla/5.0 (Kombuese; self-hosted kitchen app)"
 NO_VISION = "The AI model cannot see images"  # start of the error when an OpenAI-compatible model refuses image input
@@ -210,9 +213,13 @@ def day_reset():
     return (datetime.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0).isoformat(timespec="minutes")
 
 
-def _price(s, model):
+def _price(s, model, prompt=0):
+    """→ USD per million tokens (input, output, cache read, cache write) for one request with this many prompt tokens."""
     if s["provider"] == "anthropic":
-        base = next((v for k, v in ANTHROPIC_MODELS.items() if model.startswith(k)), ANTHROPIC_MODELS["claude-opus-5-5"])
+        key = next((k for k in ANTHROPIC_MODELS if model.startswith(k)), "claude-opus-5-5")
+        base = ANTHROPIC_MODELS[key]
+        if key in LONG_PROMPT and prompt > LONG_PROMPT[key][0]:
+            base = LONG_PROMPT[key][1]
         return base[0], base[1], base[2], base[0] * 1.25
     return s["price_in"], s["price_out"], s["price_in"], s["price_in"]
 
@@ -231,13 +238,14 @@ class Run:
                                 (job, datetime.now().isoformat(timespec="seconds"), s["provider"], self.model)).lastrowid
 
     def add_usage(self, u):
+        """Usage of one request: prices depend on the request's own prompt length, so the cost is added per request."""
+        u = {k: int(u.get(k) or 0) for k in self.usage}
         for k in self.usage:
-            self.usage[k] += int(u.get(k) or 0)
-        pin, pout, pcr, pcw = _price(self.s, self.model)
-        self.cost = (self.usage["input_tokens"] * pin + self.usage["output_tokens"] * pout + self.usage["cache_read"] * pcr
-                     + self.usage["cache_write"] * pcw) / 1e6
+            self.usage[k] += u[k]
+        pin, pout, pcr, pcw = _price(self.s, self.model, u["input_tokens"] + u["cache_read"] + u["cache_write"])
+        self.cost += (u["input_tokens"] * pin + u["output_tokens"] * pout + u["cache_read"] * pcr + u["cache_write"] * pcw) / 1e6
         if self.s["provider"] == "anthropic":
-            self.cost += self.usage["searches"] * WEB_SEARCH_USD
+            self.cost += u["searches"] * WEB_SEARCH_USD
         self.turns += 1
         self._store()
 

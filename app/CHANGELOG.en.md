@@ -7,6 +7,8 @@ Newest first. The app shows the version at the bottom, tap it to open this list.
 - Security: an API token in the URL (`?token=`) only works for the calendar feed now, and only instance admins can update yt-dlp
 - New: "Only make the whole recipe" in "Edit recipe", meant for baking such as banana bread, muffins or cookies. The week plan, plan entries and the shopping list then always take whole tins or trays instead of, say, a quarter tin, and the rest is added to the freezer. The AI sets it itself when it imports baking
 - Week plan swap: what counts now is the meals the old dish covered, not its recipe servings. The AI has to rewrite every text about the old dish (cooking day, leftovers, meal prep day, sequence, summary), otherwise the app refuses the proposal
+- AI costs: Claude Haiku 5.5 bills requests with a prompt over 100,000 tokens at higher prices. The run log now prices each request on its own like Anthropic does; before, it was about 9 % below the Console and the daily limits kicked in too late
+- Cookbook PDF: the sheet shows a whole sentence again ("The cookbook is being created …") instead of "… takes a moment. is being created …"
 - A serving count like "nan" could break a household's recipe list; wrong input to the API now gets a clear error (400) instead of a server error
 
 ## 1.4.2 – 2026-12-12

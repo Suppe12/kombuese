@@ -1967,13 +1967,13 @@ function recipePdf() {  // PDF in the language of the recipe
 // fetched first and downloaded as a file. „Ansehen“ opens it in a new tab on the same address (signed in there);
 // in the home screen app on another address of the installation (iOS would show it inside the app window without a
 // way back) with a short-lived link that needs no login (printing.pdf_link, 30 minutes)
-async function pdfSheet(title, info, path, fileName) {
+async function pdfSheet(title, info, path, fileName, note) {  // info + ' is being created …' / ' is ready'; note: an extra line
   const phone = matchMedia('(pointer: coarse)').matches;
   const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const share = phone && !!(navigator.canShare && window.File && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] }));
   const fetchIt = share || !phone;
   PDF_FILE = null;
-  $('#sheetIn').innerHTML = `<h3>📄 ${esc(title)}</h3><p class="muted">${esc(info)}${fetchIt ? t('pdf.creating') : ''}</p>
+  $('#sheetIn').innerHTML = `<h3>📄 ${esc(title)}</h3><p class="muted" id="pdfState">${esc(info)}${fetchIt ? t('pdf.creating') : ''}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}
     <div class="row2" style="flex-direction:column">
       ${fetchIt ? `<button class="btn" id="bPdf" disabled onclick="${share ? 'pdfShare()' : 'pdfDownload()'}">${share ? t('pdf.share') : t('pdf.download')}</button>` : ''}
       <a class="btn ${fetchIt ? 'ghost' : ''}" id="aPdf" style="text-align:center;text-decoration:none" href="${esc(path)}" target="_blank" rel="noopener">${fetchIt ? t('pdf.view') : t('pdf.viewThere')}</a>
@@ -1987,7 +1987,7 @@ async function pdfSheet(title, info, path, fileName) {
   try {
     const blob = await fetch(path).then(x => { if (!x.ok) throw new Error('PDF failed'); return x.blob(); });
     PDF_FILE = new File([blob], fileName, { type: 'application/pdf' });
-    const b = $('#bPdf'); if (b) { b.disabled = false; $('#sheetIn p.muted').textContent = info + t('pdf.ready'); }
+    const b = $('#bPdf'); if (b) { b.disabled = false; $('#pdfState').textContent = info + t('pdf.ready'); }
   } catch (e) { toast(t('pdf.failed')); }
 }
 function pdfDownload() {
@@ -2105,7 +2105,7 @@ async function bookDelete(id) {
 }
 function bookPdf(id) {
   const b = bookOf(id);
-  pdfSheet(b.name, t('books.pdfInfo'), `kochbuch/${id}.pdf?lang=${LANG}`, b.name.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf');
+  pdfSheet(b.name, t('books.pdfWhat'), `kochbuch/${id}.pdf?lang=${LANG}`, b.name.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', t('books.pdfInfo'));
 }
 // ----- Share a recipe by link: a public, read-only page of this recipe, revocable -----
 async function shareSheet() {
