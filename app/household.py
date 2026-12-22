@@ -44,7 +44,8 @@ def get():  # read every time: admin.py demo or a restore may change it from ano
     h = _load() or {}
     return {"language": h.get("language") if h.get("language") in LANGS else "en",
             "description": str(h.get("description") or ""), "people": _people(h.get("people")),
-            "microwave_watt": _watt(h.get("microwave_watt"))}
+            "microwave_watt": _watt(h.get("microwave_watt")),
+            "pool": h.get("pool") is not False}  # takes part in the recipe pool when the operator switched it on (#71)
 
 
 def _people(v):
@@ -77,6 +78,8 @@ def save(b):
         h["people"] = _people(b["people"])
     if "microwave_watt" in b:
         h["microwave_watt"] = _watt(b["microwave_watt"])
+    if "pool" in b:
+        h["pool"] = b["pool"] is not False
     with store.con() as c:
         c.execute("INSERT OR REPLACE INTO meta(key,value) VALUES('household',?)", (json.dumps(h, ensure_ascii=False),))
     return get()

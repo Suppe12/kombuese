@@ -389,6 +389,12 @@ post("/api/household", "households", "Change the household", access="admin",
                "people": nullable(i("Servings 1–30, null = number of members")),
                "microwave_watt": i("Own microwave, W: reheating times are converted to it")}),
      example={"description": "Two adults, little time on weekdays"}, ok=obj())
+SHARING = obj({"pool_available": b("The operator switched the recipe pool on"), "pool": b("This household takes part"),
+               "search_available": b("Claude with a SearXNG address set"), "own_search": b("Search with the SearXNG instead of Anthropic's web search")})
+get("/api/household/sharing", "households", "Recipe pool and own web search of this household", ok=SHARING)
+post("/api/household/sharing", "households", "Switch the recipe pool or the own web search for this household: every member may, "
+     "also when the operator manages the household's AI (signed in in the app, not with a token)",
+     body=obj({"pool": b(), "own_search": b()}), example={"pool": False}, ok=SHARING)
 post("/api/members/{user_id}", "households", "Display name and preferences of a member",
      desc="Your own; admins with a session also any member's.", body=ref("MemberPrefs"), example={"diet": "vegetarian"}, ok=obj())
 get("/api/households", "households", "All households of the installation", access="instance",

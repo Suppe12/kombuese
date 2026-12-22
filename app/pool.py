@@ -3,7 +3,8 @@ searches the web. The operator switches it on for the whole installation (instan
 
 What is shared: only swipe cards, so only recipes found on the web (own recipes, photos of dishes and books never are),
 with what the card shows (title, description, web image, tags, main ingredients, time, kcal) and how many other
-households liked or rejected it. Never shared: names of households or people, the card reason, why-no answers, stars,
+households liked or rejected it. Each household's admins can leave the pool (⚙️ → Household): it then gets no pool
+cards and its cards count for no one else. Never shared: names of households or people, the card reason, why-no answers, stars,
 notes. The pool is read live from the other households' card tables: undo, match votes and deleted recipes need no
 bookkeeping. A card taken from the pool is a normal card in the receiving household (source 'pool'), so its URL is
 known there from then on and a no counts for that household's dislikes like any other card. Its column pool_likes
@@ -33,6 +34,15 @@ def set_enabled(on):
         c.execute("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)", (KEY, json.dumps(bool(on))))
 
 
+def joined():
+    """This household takes part (its admins can switch that off in ⚙️ → Household)."""
+    return household.get()["pool"]
+
+
+def active():
+    return enabled() and joined()
+
+
 def _jl(v):
     try:
         out = json.loads(v or "[]")
@@ -42,13 +52,14 @@ def _jl(v):
 
 
 def _others():
-    """The other households with the same language as this one (a pool card is shown as it is, untranslated)."""
+    """The other households taking part, with the same language as this one (a pool card is shown as it is, untranslated)."""
     me, lang = store.household_id(), household.language()
     for hid in households.ids():
         if hid == me:
             continue
         with store.in_household(hid):
-            if household.language() == lang:
+            h = household.get()
+            if h["language"] == lang and h["pool"]:
                 yield hid
 
 
@@ -89,7 +100,7 @@ def _blocked(card, dislikes):
 def candidates(meal, dislikes, limit=LIMIT):
     """Pool cards for this household: liked by at least as many other households as rejected them, not known here,
     without a disliked ingredient. Best liked first. dislikes: ingredient names in lower case."""
-    if not enabled():
+    if not active():
         return []
     with store.con() as c:
         known = _known(c)
@@ -139,7 +150,7 @@ def adopt_likes():
     Cards whose source recipe is gone stay liked, the AI import then makes them from the URL as usual."""
     with store.con() as c:
         rows = c.execute("SELECT id, url, title, description, image FROM cards WHERE status='like' AND pool_likes>0").fetchall()
-    if not rows or not enabled():
+    if not rows or not active():  # left the pool: liked pool cards are imported from their page as usual
         return 0
     lang, made = household.language(), 0
     for r in rows:

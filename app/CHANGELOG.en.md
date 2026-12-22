@@ -3,9 +3,9 @@
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
 ## Unreleased
-- New: with Claude as the AI, web search can go through your own SearXNG instead of Anthropic's search (⚙️ → AI, "Own web search"). That saves 0.01 USD per search, and a refill often runs 15–20. Anthropic still reads the pages
+- New: with Claude as the AI, web search can go through your own SearXNG instead of Anthropic's search (⚙️ → AI, "Own web search"). That saves 0.01 USD per search, and a refill often runs 15–20. Anthropic still reads the pages. Every member can switch it off again for their household, also when the operator manages the AI
 - English app: the hint when swapping to a recipe that is only made whole, and the freezer note for the rest, were in German
-- New: recipe pool for installations with several households (⚙️ → Households, only the operator switches it on). When the stack is refilled, the AI first looks at web recipes other households liked that fit this household's taste, and searches the web only for the rest. Such cards show "❤️ Liked by 2 other households", and a like turns them into a recipe without an AI run. Only what the card shows is shared, never names, own recipes, notes or stars. Recipes more households rejected than liked are no longer offered
+- New: recipe pool for installations with several households (⚙️ → Households, only the operator switches it on). When the stack is refilled, the AI first looks at web recipes other households liked that fit this household's taste, and searches the web only for the rest. Such cards show "❤️ Liked by 2 other households", and a like turns them into a recipe without an AI run. Only what the card shows is shared, never names, own recipes, notes or stars. Recipes more households rejected than liked are no longer offered. Every member can switch the pool off for their household (⚙️ → Recipe pool and web search): no more pool cards, and the household's cards count for no one
 
 ## 1.5.0 – 2026-12-19
 - Security (penetration test 2026-12-12, details in `docs/security.md`): admins of another household can no longer enter addresses in the local network for ntfy, Whisper and the AI; only the operator (household 1) can. Local addresses other households saved before are no longer fetched

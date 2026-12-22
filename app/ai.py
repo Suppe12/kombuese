@@ -93,6 +93,17 @@ def settings(with_key=False):
     return s
 
 
+def set_own_search(on):
+    """Own web search on or off; every member of the household may switch it, also when the operator manages its AI
+    (it only saves money or brings Anthropic's search back). Needs the SearXNG address the admin or operator set."""
+    return save({"own_search": on is True}, operator=True)  # operator=True only lets a managed AI save: nothing else changes
+
+
+def own_search_state():
+    s = settings()
+    return {"search_available": s["provider"] == "anthropic" and bool(s.get("search_url")), "own_search": bool(s.get("own_search"))}
+
+
 def save(b, operator=False):
     """operator: the instance admin saves for a household (⚙️ → Households → 🤖); only then can „managed“ change,
     and a managed household's own admins cannot save at all."""

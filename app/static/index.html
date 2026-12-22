@@ -868,6 +868,9 @@ async function setList() {
   const act = (icon, js, title, info) => `<button${tip(info)} onclick="${js}">${row(icon, title, info)}</button>`;
   const link = (icon, url, title, info) => /^https?:\/\//i.test(String(url || '')) ? act(icon, `window.open(${jsq(url)}, '_blank', 'noopener')`, title, info) : '';
   const grp = (title, body) => body.trim() ? `<div class="sec">${title}</div><div class="sgrp">${body}</div>` : '';
+  SHARING = ME && ME.via === 'session' ? await fetch('api/household/sharing').then(json).catch(() => null) : null;
+  const share = SHARING && (SHARING.pool_available || SHARING.search_available)
+    ? item('🤝', 'sharingSheet', t('sharing.title'), t('sharing.info')) : '';
   // Language and appearance: <i> is the label on the phone, <em> the short one in the single desktop row
   const theme = t('settings.theme'), dev = `<div class="setsw"><div class="setsw1"><label class="muted">Sprache / Language</label>
       <div class="meals" title="Sprache / Language"><button class="${LANG === 'de' ? 'on' : ''}" title="Deutsch" onclick="setLangHere('de')"><i>🇩🇪 Deutsch</i><em>DE</em></button>
@@ -881,7 +884,8 @@ async function setList() {
     + grp(t('settings.account'), ME ? `<div class="mpl">${item('👤', 'accountSheet', t('settings.account'), esc(ME.display_name || ME.username) + (admin ? ' · Admin' : ''), 1)}
       ${act('🚪', 'signOut()', t('account.signOut'), t('settings.signOutInfo'))}</div>` : '')
     + (admin ? grp(t('settings.household'), `<div class="mpl">${item('🏠', 'householdSheet', t('settings.household'), t('settings.householdInfo'))}
-        ${item('👥', 'usersSheet', t('settings.users'), t('settings.usersInfo'))}${item('🔗', 'sharesSheet', t('settings.shares'), t('settings.sharesInfo'))}</div>`) : '')
+        ${item('👥', 'usersSheet', t('settings.users'), t('settings.usersInfo'))}${item('🔗', 'sharesSheet', t('settings.shares'), t('settings.sharesInfo'))}${share}</div>`)
+      : share ? grp(t('settings.household'), `<div class="mpl">${share}</div>`) : '')
     + '</div><div class="scol">' + (admin ? grp(t('settings.gServices'), `<div class="mpl">${item('🔌', 'connSheet', t('settings.conn'), t('settings.connInfo'))}${item('🤖', 'aiOwn', t('settings.ai'), t('settings.aiInfo'))}${item('🎬', 'videoSheet', t('settings.video'), t('settings.videoInfo'))}</div>`)
       + grp(t('settings.gAdmin'), `<div class="mpl">${item('🔑', 'tokenSheet', t('settings.tokens'), t('settings.tokensInfo'))}
         ${act('📖', "window.open('api/docs', '_blank', 'noopener')", t('tokens.docs'), t('settings.docsInfo'))}
@@ -960,6 +964,24 @@ async function householdSheet() {
     <div class="row2"><button class="btn" onclick="householdSave()">${t('common.save')}</button><button class="btn ghost" onclick="settingsSheet()">${t('common.back')}</button></div>
     ${ME && ME.instance_admin ? `<p class="muted" style="font-size:13px;text-align:center"><a href="#" onclick="householdsSheet();return false">${t('hh.manageAll')}</a></p>` : ''}`;
   $('#sheet').classList.add('on');
+}
+// Recipe pool and own web search (#71): every member of the household switches them, also without admins
+let SHARING = null;
+function sharingSheet() {
+  const s = SHARING || {};
+  const box = (id, on, title, info) => `<label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:14px">
+    <input type="checkbox" id="${id}" ${on ? 'checked' : ''} onchange="sharingSet('${id}', this.checked)" style="width:auto;flex:0 0 auto;margin-top:3px">
+    <span><b>${title}</b><br><small class="muted">${info}</small></span></label>`;
+  $('#sheetIn').innerHTML = `<h3>${t('sharing.title')}</h3><p class="muted" style="font-size:13px">${t('sharing.intro')}</p>
+    ${s.pool_available ? box('shPool', s.pool, t('sharing.pool'), t('sharing.poolInfo')) : ''}
+    ${s.search_available ? box('shSearch', s.own_search, t('sharing.search'), t('sharing.searchInfo')) : ''}
+    <div class="row2"><button class="btn ghost" onclick="settingsSheet()">${t('common.back')}</button></div>`;
+  $('#sheet').classList.add('on');
+}
+async function sharingSet(id, on) {
+  const r = await api('household/sharing', id === 'shPool' ? { pool: on } : { own_search: on }).catch(offline);
+  if (!r || r.error) { if (r && r.error) toast(srv(r.error)); return sharingSheet(); }
+  SHARING = r; toast(on ? t('sharing.on') : t('sharing.off'));
 }
 async function householdSave() {
   const on = document.querySelector('#hhL .on');

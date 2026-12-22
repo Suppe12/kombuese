@@ -1074,6 +1074,23 @@ class H(BaseHTTPRequestHandler):
             except store.Error as e:
                 self.send(400, {"error": str(e)})
             return True
+        if p == "/api/household/sharing":  # recipe pool and own web search: every member of the household decides (#71)
+            if method == "POST":
+                if me["via"] != "session":
+                    self.send(403, {"error": "Nur in der App möglich"})
+                    return True
+                b = self.body()
+                if "pool" in b:
+                    household.save({"pool": b["pool"] is True})
+                if "own_search" in b:
+                    try:
+                        ai.set_own_search(b["own_search"] is True)
+                    except ai.Error as e:
+                        self.send(400, {"error": str(e)})
+                        return True
+            self.send(200, {"pool_available": pool.enabled() and len(households.ids()) > 1, "pool": household.get()["pool"],
+                                   **ai.own_search_state()})
+            return True
         if p == "/api/household":  # household: language and description; everyone reads, admins change
             if method == "POST":  # also name and people (number of servings, null = number of members)
                 if me["role"] != "admin" or me["via"] != "session":
@@ -1428,7 +1445,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, [r["url"] for r in con.execute("SELECT url FROM cards")])
                 if p == "/api/pool":  # recipe pool (#71): web recipes other households of this installation liked
                     meal = q.get("meal", [""])[0]
-                    return self.send(200, {"on": pool.enabled(), "cards": pool.candidates(meal if meal in MEALS else "", pool_dislikes(con))})
+                    return self.send(200, {"on": pool.active(), "cards": pool.candidates(meal if meal in MEALS else "", pool_dislikes(con))})
             return self.send(404, {"error": "unbekannt"})
         except ValueError as e:  # wrong input (a number that is none, bad JSON): the client's fault
             return self.send(400, {"error": str(e)})

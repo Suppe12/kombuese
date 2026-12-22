@@ -24,7 +24,10 @@ liked). The AI picks those that fit the taste profile and adds them with `POST /
 at least 2 cards per refill still come from the web, so the pool keeps growing. These cards show how many other
 households liked them. A like on such a card becomes the recipe the other household already has (without its notes,
 stars or own photo) with no AI run; if that recipe is gone, the normal import makes it from the page. Only what a card
-shows is shared, never names of households or people, own recipes, notes or stars.
+shows is shared, never names of households or people, own recipes, notes or stars. Every member of a household can
+leave the pool for the household (⚙️ → Recipe pool and web search): it then gets no pool cards and its cards count for
+no one else. There every member can also switch the own web search off and on, even when the operator manages the
+household's AI.
 
 Without any AI, `GET /api/schrank/rezepte` ranks your own recipes by how much of them is in the cupboard and freezer
 (names matched against the ingredient list, salt, pepper, oil, water and the "always at home" list left out), shows

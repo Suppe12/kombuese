@@ -42,6 +42,13 @@ class PoolTest(ServerTestCase):
         assert c.post("/auth/invite", {"code": d["invite"]["code"], "username": user, "password": user + "-passwort-1"}).status == 200
         return c
 
+    def member_of(self, admin_client, user):
+        """A member (not admin) of that household: the friends' households have only members."""
+        code = self.ok(admin_client.post("/api/invites", {"role": "member"}))["code"]
+        c = self.server.client()
+        assert c.post("/auth/invite", {"code": code, "username": user, "password": user + "-passwort-1"}).status == 200
+        return c
+
     def pool(self, client, meal="haupt"):
         return self.ok(client.get(f"/api/pool?meal={meal}"))
 
@@ -111,3 +118,35 @@ class PoolTest(ServerTestCase):
             self.assertEqual(self.nb.post("/api/pool/karte", {"url": MUSHROOMS}).status, 404)
         finally:
             self.ok(self.admin.post("/api/households/pool", {"on": True}))
+
+    def test_7_a_member_leaves_the_pool(self):
+        """Every member decides for the household: no pool cards, and its likes count for no one else."""
+        m = self.member_of(self.nb, "mitbewohner")
+        s = self.ok(m.get("/api/household/sharing"))
+        self.assertEqual((s["pool_available"], s["pool"]), (True, True))
+        fifth = self.join("Fünfte", "fuenfte", "de")
+        before = next(x for x in self.pool(fifth)["cards"] if x["url"] == LENTILS)["liked_by"]
+        self.assertFalse(self.ok(m.post("/api/household/sharing", {"pool": False}))["pool"])
+        try:
+            self.assertEqual(self.pool(self.nb), {"on": False, "cards": []})
+            after = next(x for x in self.pool(fifth)["cards"] if x["url"] == LENTILS)["liked_by"]
+            self.assertEqual(after, before - 1, "the neighbours' like no longer counts")
+            self.assertEqual(self.nb.post("/api/pool/karte", {"url": MUSHROOMS}).status, 404)
+        finally:
+            self.assertTrue(self.ok(m.post("/api/household/sharing", {"pool": True}))["pool"])
+
+    def test_8_a_member_switches_the_own_search_of_a_managed_ai(self):
+        d = self.ok(self.admin.post("/api/households", {"name": "Sechste", "language": "de"}))
+        owner = self.server.client()
+        assert owner.post("/auth/invite", {"code": d["invite"]["code"], "username": "sechste", "password": "sechste-passwort-1"}).status == 200
+        m = self.member_of(owner, "sechste-mitglied")
+        self.assertFalse(self.ok(m.get("/api/household/sharing"))["search_available"])
+        self.ok(self.admin.post(f"/api/households/{d['id']}/ai", {"provider": "anthropic", "api_key": "sk-ant-test", "managed": True,
+                                                                  "search_url": "http://192.168.2.68:9940", "own_search": True}))
+        s = self.ok(m.get("/api/household/sharing"))
+        self.assertEqual((s["search_available"], s["own_search"]), (True, True))
+        self.assertEqual(m.post("/api/ai", {"model": "x"}).status, 403, "the rest of a managed AI stays locked")
+        self.assertFalse(self.ok(m.post("/api/household/sharing", {"own_search": False}))["own_search"])
+        ai = self.ok(self.admin.get(f"/api/households/{d['id']}/ai"))["settings"]
+        self.assertEqual((ai["own_search"], ai["managed"], ai["search_url"], ai["has_key"]), (False, True, "http://192.168.2.68:9940", True))
+        self.assertTrue(self.ok(m.post("/api/household/sharing", {"own_search": True}))["own_search"])
