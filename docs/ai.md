@@ -17,6 +17,15 @@ Kombüse's AI jobs are agent runs that use the app's own API as tools:
 
 The AI never writes the plan or the shopping list directly: week plans are proposals you accept.
 
+**Recipe pool** (several households on one installation, ⚙️ → Households, off until the operator switches it on): a
+refill first asks `GET /api/pool` for web recipes other households of the installation liked (same language, not known
+in this household, without its or its members' dislikes, best liked first, none that more households rejected than
+liked). The AI picks those that fit the taste profile and adds them with `POST /api/pool/karte`, without a web search;
+at least 2 cards per refill still come from the web, so the pool keeps growing. These cards show how many other
+households liked them. A like on such a card becomes the recipe the other household already has (without its notes,
+stars or own photo) with no AI run; if that recipe is gone, the normal import makes it from the page. Only what a card
+shows is shared, never names of households or people, own recipes, notes or stars.
+
 Without any AI, `GET /api/schrank/rezepte` ranks your own recipes by how much of them is in the cupboard and freezer
 (names matched against the ingredient list, salt, pepper, oil, water and the "always at home" list left out), shows
 what is missing or too little, and `POST /api/schrank/rezepte/einkauf` puts only the missing things on the list.

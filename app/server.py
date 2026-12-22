@@ -39,6 +39,7 @@ import netsafe
 import notify
 import nutrition
 import openapi
+import pool
 import push
 import recipes
 import pantry
@@ -149,7 +150,8 @@ def init_db():
                          ("zutaten", "TEXT DEFAULT '[]'"),             # main ingredients in German (for the picker on a no)
                          ("why_zutaten", "TEXT DEFAULT '[]'"),         # which ingredient the user does not like
                          ("why_text", "TEXT DEFAULT ''"),              # free-text reason
-                         ("why_at", "TEXT")):                          # when the reason was set
+                         ("why_at", "TEXT"),                           # when the reason was set
+                         ("pool_likes", "INTEGER NOT NULL DEFAULT 0")):  # > 0: card from the recipe pool, liked by this many other households (#71)
             if col not in cols:
                 con.execute(f"ALTER TABLE cards ADD COLUMN {col} {ddl}")
 
@@ -187,6 +189,14 @@ def dislikes(con):
         if t["manuell"] and not t["entfernt"]:
             out.setdefault(k, {"zutat": t["name"], "n": 0, "manuell": False})["manuell"] = True
     return sorted(out.values(), key=lambda x: (-x["n"], x["zutat"].lower()))
+
+
+def pool_dislikes(con):
+    """Ingredients this household does not want, for the recipe pool: its dislikes and those of its members."""
+    out = {d["zutat"].strip().lower() for d in dislikes(con)}
+    for p in households.prefs(households.member_ids()).values():
+        out |= {str(z).strip().lower() for z in p["dislikes"] if str(z).strip()}
+    return sorted(out)
 
 
 def taste(con):
@@ -654,6 +664,11 @@ class H(BaseHTTPRequestHandler):
                 return True
             with store.in_household(int(a.group(1))):
                 return self._ai_admin(method, "/api" + a.group(2), operator=True)
+        if p == "/api/households/pool":  # recipe pool between the households of this installation (#71)
+            if method == "POST":
+                pool.set_enabled(self.body().get("on") is True)
+            self.send(200, {"on": pool.enabled()})
+            return True
         m = re.fullmatch(r"/api/households(?:/(\d+)(/invites)?)?", p)
         if not m:
             self.send(404, {"error": "unbekannt"})
@@ -1411,6 +1426,9 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, freezer(con))
                 if p == "/api/known-urls":
                     return self.send(200, [r["url"] for r in con.execute("SELECT url FROM cards")])
+                if p == "/api/pool":  # recipe pool (#71): web recipes other households of this installation liked
+                    meal = q.get("meal", [""])[0]
+                    return self.send(200, {"on": pool.enabled(), "cards": pool.candidates(meal if meal in MEALS else "", pool_dislikes(con))})
             return self.send(404, {"error": "unbekannt"})
         except ValueError as e:  # wrong input (a number that is none, bad JSON): the client's fault
             return self.send(400, {"error": str(e)})
@@ -2180,6 +2198,23 @@ class H(BaseHTTPRequestHandler):
                     cur.update({"state": b.get("state", "idle"), "note": b.get("note", ""), "changed": now()})
                     meta_set(con, "refill", cur)
                     return self.send(200, cur)
+                if p == "/api/pool/karte":  # {url, reason}: a card from the recipe pool, without reading the page again
+                    c = pool.take(b.get("url"), b.get("reason"), pool_dislikes(con))
+                    if not c:
+                        return self.send(404, {"error": "nicht (mehr) im Rezept-Pool"})
+                    if con.execute("SELECT 1 FROM cards WHERE url=?", (c["url"],)).fetchone():
+                        return self.send(409, {"error": "schon eine Karte"})
+                    cid = con.execute(
+                        "INSERT INTO cards(url,title,description,reason,tags,minutes,servings,kcal,kcal_est,ingredients,source,batch,added,meal,zutaten,pool_likes)"
+                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (c["url"], c["title"], c["description"], c["reason"], json.dumps(c["tags"], ensure_ascii=False), c["minutes"], c["servings"],
+                         c["kcal"], 1 if c["kcal_est"] else 0, json.dumps(c["ingredients"], ensure_ascii=False), urlparse(c["url"]).hostname or "", now(), now(), c["meal"],
+                         json.dumps(c["zutaten"], ensure_ascii=False), c["pool_likes"])).lastrowid
+                    if c["image_from"]:
+                        name = pool.copy_image(c["image_from"], cid, img_dir())
+                        if name:
+                            con.execute("UPDATE cards SET image=? WHERE id=?", (name, cid))
+                    return self.send(200, {"ok": True, "id": cid, "title": c["title"], "liked_by": c["pool_likes"]})
                 if p == "/api/cards":
                     items = b if isinstance(b, list) else [b]
                     added, dup = [], []

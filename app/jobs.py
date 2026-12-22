@@ -31,6 +31,7 @@ import ai
 import config
 import household
 import households
+import pool
 import store
 import netsafe
 import notify
@@ -43,8 +44,9 @@ LANG = {"de": "German", "en": "English"}
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 S = r"[a-z0-9-]{1,120}"
 ALLOW = {  # job → method → paths (regex, full match on the path without query)
-    "refill": {"GET": [r"/api/geschmack", r"/api/history", r"/api/rezepte", r"/api/abneigungen", r"/api/known-urls", r"/api/likes", r"/api/stack"],
-               "POST": [r"/api/geschmack", r"/api/cards/\d+/(kcal|edit)", r"/api/nachschub/state"]},
+    "refill": {"GET": [r"/api/geschmack", r"/api/history", r"/api/rezepte", r"/api/abneigungen", r"/api/known-urls", r"/api/likes", r"/api/stack",
+                       r"/api/pool"],
+               "POST": [r"/api/geschmack", r"/api/cards/\d+/(kcal|edit)", r"/api/nachschub/state", r"/api/pool/karte"]},
     "import": {"GET": [r"/api/likes", rf"/api/rezepte(/{S})?", r"/api/zutaten", r"/api/einheiten"],
                "POST": [rf"/api/rezepte(/{S}(/bild)?)?", r"/api/cards/\d+/(mealie|fehler)"]},
     "link": {"GET": [rf"/api/rezepte(/{S})?", r"/api/zutaten", r"/api/einheiten"],
@@ -436,12 +438,13 @@ Wish of the household for this refill: {wish}
    - Every dish must suit all people above: no disliked ingredients, mild when someone avoids spicy food; with a vegetarian or vegan person the dish is vegetarian/vegan or the reason names a simple variant for them.
    - Lunch and dinner (meal haupt), unless the wish says otherwise: at least a quarter good for meal prep (stews, curries, oven dishes), at least a quarter vegetarian, a few quick ones under 30 min, something seasonal (mind today's date), one or two the household probably does not know yet. About two thirds safe bets from the profile, one third to try something new, so learning does not get stuck.
    - Variety, for every meal: at most one card per kind of dish in this refill (one scrambled egg, one burrito, one curry, one stew, one tray bake …), and none that is already open in the stack (GET /api/stack). Vary the main ingredient too. add_card answers SIMILAR when a card of the same kind was just added: then take something else.
+   - Recipe pool first: GET /api/pool?meal=haupt and ?meal=fruehstueck list web recipes that other households of this installation liked (on false or no cards: skip this). liked_by and rejected_by count other households, not this one. Choose only those that fit this household's taste and people, by the same rules as any other dish, and add each with POST /api/pool/karte {{"url": "…", "reason": "one personal, concrete sentence for this household"}}: no web search and no add_card needed for them. At most {n} minus 2 from the pool: at least 2 cards of every refill come from the web, so the pool keeps growing.
    - Real recipe pages with clean recipe markup (schema.org Recipe), in {language}. No videos, no paywalls.
    - No duplicates: GET /api/known-urls and GET /api/rezepte?suche=<name>.
    - add_card: title short and appetizing ("Pumpkin coconut curry", not "The best recipe for …"); reason one personal, concrete sentence ("keeps 4 days, perfect for two lunches"), no advertising; tags 2–4 (vegetarian, meal prep, quick, curry, soup, pasta, oven, high protein, seasonal, something new …, in {language}); main_ingredients 4–8 defining ingredients without salt, oil, water (the household picks from them when swiping no).
    - Calories per serving: if add_card says "kcal missing", estimate from ingredients and servings and POST /api/cards/<id>/kcal {{"kcal": 520}}. Count oil, cream, cheese, pasta and rice; round to 10. Some sources give kcal per piece (muffin, pancake): convert. Better: when you already know the source has none, pass kcal to add_card.
    - Fix a card: POST /api/cards/<id>/edit with title, reason, description, tags, kcal, kcal_est, minutes, servings or meal.
-3. State: POST /api/nachschub/state {{"state": "done", "note": "<n> new cards"}} (fewer than 5 cards: "failed" with a short reason).
+3. State: POST /api/nachschub/state {{"state": "done", "note": "<n> new cards, <p> of them from the recipe pool"}} (fewer than 5 cards: "failed" with a short reason).
 4. notify: one short message, e.g. "Kombüse: 15 new dishes in the stack, including … Have fun swiping."
 
 Limits: do not create or delete recipes (the import after a like does that), no week plans, nothing to the shopping list, no settings."""),
@@ -772,6 +775,10 @@ def _loop():
         for hid in _household_ids():  # every household in turn, each with its own settings
             try:
                 with store.in_household(hid):
+                    try:  # liked cards from the recipe pool become recipes without an AI run (#71), also with the MCP worker
+                        pool.adopt_likes()
+                    except Exception as e:  # noqa: BLE001  the AI import takes them by URL then
+                        print(f"Recipe pool (household {hid}): {e}", flush=True)
                     if ai.active():
                         job, params = _claim()
                         if job:

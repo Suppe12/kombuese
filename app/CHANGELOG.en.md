@@ -2,6 +2,9 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## Unreleased
+- New: recipe pool for installations with several households (⚙️ → Households, only the operator switches it on). When the stack is refilled, the AI first looks at web recipes other households liked that fit this household's taste, and searches the web only for the rest. Such cards show "❤️ Liked by 2 other households", and a like turns them into a recipe without an AI run. Only what the card shows is shared, never names, own recipes, notes or stars. Recipes more households rejected than liked are no longer offered
+
 ## 1.5.0 – 2026-12-19
 - Security (penetration test 2026-12-12, details in `docs/security.md`): admins of another household can no longer enter addresses in the local network for ntfy, Whisper and the AI; only the operator (household 1) can. Local addresses other households saved before are no longer fetched
 - Security: an API token in the URL (`?token=`) only works for the calendar feed now, and only instance admins can update yt-dlp

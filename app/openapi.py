@@ -182,6 +182,7 @@ SCHEMAS = {
         "image": s("img/<file> or empty"), "tags": arr(s()), "minutes": nullable(i()), "servings": s(), "kcal": nullable(i()),
         "kcal_est": i("1 = calories estimated"), "ingredients": arr(s()), "zutaten": arr(s("Main ingredients (German)")),
         "source": s("Host of the page"), "batch": s(), "added": s(), "meal": CARD_MEAL,
+        "pool_likes": i("> 0: from the recipe pool, liked by this many other households"),
         "status": s("neu = in the stack, like, nope, mealie = imported as a recipe, fehler = import failed"),
         "plan": i("1 = cook this week"), "swiped": nullable(s()), "mealie_slug": nullable(s("Slug of the imported recipe")),
         "imported": nullable(s()), "note": s(), "why": arr(s("Reason codes, see GET /api/gruende")),
@@ -396,6 +397,10 @@ get("/api/households", "households", "All households of the installation", acces
 post("/api/households", "households", "Create a household (answer with an invitation for its first admin)", access="instance",
      body=obj({"name": s(), "language": s(enum=["de", "en"]), "days": i()}, ["name"]), example={"name": "Flat share"},
      ok=obj({"ok": b(), "id": i(), "name": s(), "invite": ref("InviteCreated")}))
+get("/api/households/pool", "households", "Recipe pool between the households of this installation: on or off", access="instance",
+    ok=obj({"on": b()}))
+post("/api/households/pool", "households", "Switch the recipe pool on or off", access="instance",
+     body=obj({"on": b()}, ["on"]), example={"on": True}, ok=obj({"on": b()}))
 post("/api/households/{household_id}", "households", "Rename (`{name}`) or delete an empty household (`{delete: true}`)",
      access="instance", body=obj({"name": s(), "delete": b()}), example={"name": "Flat share"}, ok=obj(), errors=(404,))
 post("/api/households/{household_id}/invites", "households", "New invitation into a household", access="instance",
@@ -557,6 +562,15 @@ post("/api/cards/{card_id}/nope", "swipe cards", "Changed my mind: a like become
 post("/api/cards/{card_id}/zurueck", "swipe cards", "Undo „changed my mind“ (while not imported)",
      body=obj({"status": s(enum=["like", "fehler"]), "plan": i()}), example={"status": "like", "plan": 1}, ok=OK, errors=(409,))
 get("/api/known-urls", "swipe cards", "Addresses of all cards (to skip known ones)", ok=arr(s()))
+get("/api/pool", "swipe cards", "Recipe pool: web recipes other households of this installation liked, not known here, without disliked "
+    "ingredients, best liked first (at most 25). Empty when the operator has not switched the pool on",
+    query=[("meal", s(enum=["haupt", "fruehstueck"]), "Only this meal")],
+    ok=obj({"on": b(), "cards": arr(obj({"url": s(), "title": s(), "meal": CARD_MEAL, "tags": arr(s()), "main_ingredients": arr(s()),
+                                         "minutes": nullable(i()), "kcal": nullable(i()), "liked_by": i(), "rejected_by": i()}))}))
+post("/api/pool/karte", "swipe cards", "Add a card from the recipe pool (no need to read the page again); a like on it becomes a "
+     "recipe without an AI run", body=obj({"url": s(), "reason": s("One personal sentence for this household")}, ["url"]),
+     example={"url": "https://example.org/rezept/dal", "reason": "Lentils you like, keeps 4 days"},
+     ok=obj({"ok": b(), "id": i(), "title": s(), "liked_by": i()}), errors=(404,))
 post("/api/nachschub", "swipe cards", "Ask for new cards (queues the AI job)",
      body=obj({"wunsch": s(), "meal": s(enum=["haupt", "fruehstueck", "gemischt"])}), example={"wunsch": "", "meal": "gemischt"}, ok=STATE)
 post("/api/nachschub/state", "AI jobs", "State of the refill job (from the run)", body=STATE_BODY, example={"state": "done"}, ok=STATE)
