@@ -2,7 +2,7 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
-## Noch nicht veröffentlicht
+## 1.6.0 – 2026-12-22
 - Neu: Mit Claude als KI kann die Websuche über ein eigenes SearXNG laufen statt über Anthropics Suche (⚙️ → KI, „Eigene Websuche“). Das spart 0,01 $ pro Suche, ein Nachschub braucht oft 15–20 Suchen. Seiten liest weiter Anthropic. Jedes Mitglied kann sie für seinen Haushalt wieder ausschalten, auch wenn der Betreiber die KI verwaltet
 - Englische App: Der Hinweis beim Tauschen auf ein Rezept, das nur ganz gemacht wird, und die Vorratsnotiz zum Rest kamen auf Deutsch
 - Neu: Rezept-Pool für Installationen mit mehreren Haushalten (⚙️ → Haushalte, nur der Betreiber schaltet ihn an). Beim Nachschub schaut die KI zuerst, welche Rezepte aus dem Netz anderen Haushalten gefallen haben und zum eigenen Geschmack passen, und sucht nur den Rest im Netz. Solche Karten zeigen „❤️ Hat 2 anderen Haushalten gefallen“, ein Like macht daraus das Rezept ohne KI-Lauf. Geteilt wird nur, was auf der Karte steht, nie Namen, eigene Rezepte, Notizen oder Sterne. Was mehr Haushalten nicht gefallen hat, als es mochten, wird nicht mehr angeboten. Jedes Mitglied kann den Pool für seinen Haushalt ausschalten (⚙️ → Rezept-Pool und Websuche), dann gibt es keine Pool-Karten mehr und die eigenen Karten zählen für niemanden
