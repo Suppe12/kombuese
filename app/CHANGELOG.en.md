@@ -3,6 +3,7 @@
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
 ## Unreleased
+- English app: the hint when swapping to a recipe that is only made whole, and the freezer note for the rest, were in German
 - New: recipe pool for installations with several households (⚙️ → Households, only the operator switches it on). When the stack is refilled, the AI first looks at web recipes other households liked that fit this household's taste, and searches the web only for the rest. Such cards show "❤️ Liked by 2 other households", and a like turns them into a recipe without an AI run. Only what the card shows is shared, never names, own recipes, notes or stars. Recipes more households rejected than liked are no longer offered
 
 ## 1.5.0 – 2026-12-19

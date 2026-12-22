@@ -2091,6 +2091,7 @@ class H(BaseHTTPRequestHandler):
                         info = {"einfrieren": True, "monate": 2}
                     new_name, p_old, p_new = stored[new]["name"], week._number(stored[old].get("portionen")) if old in stored else None, week._number(stored[new].get("portionen"))
                     hints, extra = [], []
+                    en = household.language() == "en"  # the rest note is stored, so it is written in the household language (#98)
                     for e in v["eintraege"]:
                         if e["slug"] == old:  # keep the same number of meals (not the recipe's servings, #92)
                             e["slug"] = new
@@ -2101,9 +2102,10 @@ class H(BaseHTTPRequestHandler):
                                 if rest >= 0.5:  # only whole batches: the rest goes to the freezer
                                     extra.append({"name": new_name, "anzahl": rest, "einheit": "Portion", "recipe_slug": new,
                                                   "kategorie": "fruehstueck" if info.get("kategorie") == "fruehstueck" else "haupt",
-                                                  "eingefroren": e["datum"], "notiz": f"Rest der ganzen Form vom {e['datum']}",
+                                                  "eingefroren": e["datum"], "notiz": (f"Rest of the whole batch from {e['datum']}" if en else f"Rest der ganzen Form vom {e['datum']}"),
                                                   "haltbar_bis": str(datetime.strptime(e["datum"], "%Y-%m-%d").date() + timedelta(days=30 * info["monate"]))})
-                                    hints.append(f"{new_name} gibt es nur ganz: {rest:g} Portionen mehr als gebraucht, sie stehen unter „Neu in den Vorrat“")
+                                    hints.append(f"{new_name} is only made whole: {rest:g} servings more than needed, they go into the freezer afterwards" if en else
+                                                 f"{new_name} gibt es nur ganz: {rest:g} Portionen mehr als gebraucht, sie kommen danach in den Vorrat")
                         elif not e["slug"] and old_name in (e["titel"] or ""):
                             e["titel"] = e["titel"].replace(old_name, new_name)
                             if not info["einfrieren"] and "eingefroren" in (e["text"] or "").lower():

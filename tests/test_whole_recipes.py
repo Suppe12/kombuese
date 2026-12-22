@@ -13,6 +13,7 @@ class WholeRecipeTest(ServerTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.admin.post("/api/household", {"language": "de"})  # the German texts below
         cls.bread = cls.admin.post("/api/rezepte", {"name": "Bananenbrot", "portionen": 6, "zutaten_text": BREAD, "ganz": True,
                                                     "kategorien": ["Frühstück"], "naehrwerte": {"kcal": 300}}).json()["slug"]
         cls.muesli = cls.admin.post("/api/rezepte", {"name": "Bircher Müsli", "portionen": 3, "zutaten_text": "150 g Haferflocken",
@@ -99,3 +100,16 @@ class WholeRecipeTest(ServerTestCase):
         self.assertEqual(self.admin.post("/api/wochenplan/vorschlag", q).status, 400)
         self.ok(self.admin.post("/api/wochenplan/state", {"state": "failed", "note": "Test"}))  # the run gives up: no more swap checks
         self.ok(self.admin.post("/api/wochenplan/vorschlag", q))
+
+    def test_swap_hint_in_the_household_language(self):
+        """#98: in an English household the hint and the stored rest note were German."""
+        lang = self.ok(self.admin.get("/api/household")).get("language", "de")
+        self.ok(self.admin.post("/api/household", {"language": "en"}))
+        try:
+            self.ok(self.admin.post("/api/wochenplan/vorschlag", self.proposal()))
+            r = self.ok(self.admin.post("/api/wochenplan/tauschen", {"slug": self.muesli, "neu": self.bread}))
+            self.assertEqual(r["hinweise"], ["Bananenbrot is only made whole: 3 servings more than needed, they go into the freezer afterwards"])
+            f = self.ok(self.admin.get("/api/wochenplan"))["vorschlag"]["vorrat_neu"][0]
+            self.assertEqual(f["notiz"], "Rest of the whole batch from 2031-01-13")
+        finally:
+            self.ok(self.admin.post("/api/household", {"language": lang}))
