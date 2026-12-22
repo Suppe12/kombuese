@@ -999,7 +999,9 @@ function aiRender() {
       ${oa ? `<label>${t('ai.baseUrl')}<input id="aiU" type="url" value="${esc(s.base_url)}" placeholder="http://ollama:11434/v1"></label>` : ''}
       <label>${oa ? t('ai.keyOptional') : t('ai.key')}<input id="aiK" type="password" autocomplete="off" placeholder="${s.has_key ? t('common.keepSecret') : ''}"></label>
       ${an ? `<label>${t('ai.effort')}<select id="aiE">${['low', 'medium', 'high', 'xhigh', 'max'].map(e => `<option ${s.effort === e ? 'selected' : ''}>${e}</option>`).join('')}</select></label>
-        ${AIDATA.sdk ? '' : `<div class="note">${t('ai.noSdk')}</div>`}` : ''}
+        ${AIDATA.sdk ? '' : `<div class="note">${t('ai.noSdk')}</div>`}
+        <label style="display:flex;gap:10px;align-items:flex-start;font-size:14px"><input type="checkbox" id="aiOs" ${s.own_search ? 'checked' : ''} style="width:auto;flex:0 0 auto;margin-top:3px"><span>${t('ai.ownSearch')}</span></label>
+        <label>${t('ai.search')}<input id="aiS" type="url" value="${esc(s.search_url)}" placeholder="http://searxng:8080"></label>` : ''}
       ${oa ? `<label>${t('ai.search')}<input id="aiS" type="url" value="${esc(s.search_url)}" placeholder="http://searxng:8080"></label>
         <div class="row2" style="gap:8px"><label style="flex:1">${t('ai.priceIn')}<input id="aiPi" type="number" step="0.01" min="0" value="${s.price_in}"></label>
         <label style="flex:1">${t('ai.priceOut')}<input id="aiPo" type="number" step="0.01" min="0" value="${s.price_out}"></label></div>` : ''}
@@ -1022,7 +1024,7 @@ function aiValues() {
   const v = id => $(id) ? $(id).value.trim() : undefined;
   return Object.fromEntries(Object.entries({ ...aiSettings, model: v('#aiM'), base_url: v('#aiU'), api_key: v('#aiK'), effort: v('#aiE'), search_url: v('#aiS'),
     price_in: v('#aiPi'), price_out: v('#aiPo'), run_budget: v('#aiB1'), day_budget: v('#aiB2'),
-    managed: $('#aiMg') ? $('#aiMg').checked : undefined }).filter(([, x]) => x !== undefined));
+    managed: $('#aiMg') ? $('#aiMg').checked : undefined, own_search: $('#aiOs') ? $('#aiOs').checked : undefined }).filter(([, x]) => x !== undefined));
 }
 function aiRedraw() {  // provider switched: keep the inputs, build the form again
   const w = aiValues(); delete w.api_key;

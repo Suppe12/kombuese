@@ -31,7 +31,8 @@ import secretbox
 PROVIDERS = ("extern", "anthropic", "openai", "off")
 DEFAULTS = {"provider": "extern", "model": "", "base_url": "", "effort": "medium", "search_url": "",
             "run_budget": 2.0, "day_budget": 5.0, "price_in": 0.0, "price_out": 0.0, "max_turns": 120,
-            "managed": False}  # managed: set by the instance admin, the household's own admins cannot change it (#64)
+            "managed": False,  # managed: set by the instance admin, the household's own admins cannot change it (#64)
+            "own_search": False}  # Anthropic: search with the SearXNG of search_url (free) instead of Anthropic's web search (0.01 USD each)
 ANTHROPIC_MODELS = {  # USD per million tokens: input, output, cache read (cache writes cost 1.25 x input)
     "claude-opus-5-5": (4.0, 20.0, 0.20),
     "claude-sonnet-5-5": (2.0, 10.0, 0.10),
@@ -108,6 +109,8 @@ def save(b, operator=False):
             s[k] = str(b[k] or "").strip()[:300]
     if b.get("effort") in ("low", "medium", "high", "xhigh", "max"):
         s["effort"] = b["effort"]
+    if "own_search" in b:
+        s["own_search"] = b["own_search"] is True
     for k, lo, hi in (("run_budget", 0, 100), ("day_budget", 0, 500), ("price_in", 0, 1000), ("price_out", 0, 1000), ("max_turns", 5, 400)):
         if k in b:
             try:
@@ -126,6 +129,9 @@ def save(b, operator=False):
     for k in ("base_url", "search_url"):
         if s[k] and not re.fullmatch(r"https?://\S+", s[k]):
             raise Error(f"{k}: http(s) address expected")
+    if s.get("own_search") and s["provider"] == "anthropic" and not s["search_url"]:
+        # DuckDuckGo answers automated searches with a block page (2026-12), so the own search needs a SearXNG
+        raise Error("own_search: needs the address of a SearXNG (search_url)")
     if any(k in b and str(b[k] or "").strip()[:300] != str(old.get(k) or "") for k in ("base_url", "search_url")):
         # security review 2026-12-12: who set the addresses decides whether they may be in the local network (urls_trusted)
         s["urls_by_operator"] = bool(operator)
@@ -320,6 +326,7 @@ class AnthropicProvider:
         self.sdk = anthropic
         self.client = anthropic.Anthropic(api_key=s["api_key"], max_retries=4, timeout=900)
         self.model, self.effort = model, s["effort"]
+        self.own_search = bool(s.get("own_search"))  # web_search is then the app's own tool (jobs.tools_for), fetch stays Anthropic's
 
     def _create(self, system, messages, tools):
         kw = {"model": self.model, "max_tokens": 16000, "system": system, "messages": messages, "tools": tools,
@@ -343,8 +350,9 @@ class AnthropicProvider:
     def tool_defs(self, tools, web):
         out = [{"name": t["name"], "description": t["description"], "input_schema": t["schema"]} for t in tools]
         if web:
-            out += [{"type": "web_search_20260209", "name": "web_search", "max_uses": 40},
-                    {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 60}]
+            if not self.own_search:
+                out.append({"type": "web_search_20260209", "name": "web_search", "max_uses": 40})
+            out.append({"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 60})
         return out
 
     def turn(self, system, messages, tools):

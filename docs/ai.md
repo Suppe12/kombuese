@@ -73,8 +73,8 @@ Choose under ⚙️ Settings → AI (admins).
 | Provider | What happens |
 |---|---|
 | **External** (default) | Nothing runs inside the app. Your own worker polls `GET /api/work` with an API token and does the jobs – for example Claude Code with the example worker below. |
-| **Claude (Anthropic API)** | The app runs the jobs with the official `anthropic` SDK and your API key. Web search and fetch are Anthropic's server tools. Default model `claude-opus-5-5`, effort adjustable; `claude-sonnet-5-5` and `claude-haiku-5-5` are cheaper. A refusal by a safety classifier is retried on Anthropic's recommended fallback model (`fallbacks: "default"`, not available for Haiku). Prompt caching is on. |
-| **OpenAI-compatible** | Any `/chat/completions` endpoint with tool calling: OpenAI, OpenRouter, Ollama, LM Studio, vLLM … Base URL, model and an optional key. Web search goes through your SearXNG (search URL, JSON output enabled) or DuckDuckGo; pages are read by the app. |
+| **Claude (Anthropic API)** | The app runs the jobs with the official `anthropic` SDK and your API key. Web search and fetch are Anthropic's server tools; with "Own web search" and a SearXNG address the search goes through your SearXNG instead (free, Anthropic charges 0.01 USD per search) and Anthropic still reads the pages. Default model `claude-opus-5-5`, effort adjustable; `claude-sonnet-5-5` and `claude-haiku-5-5` are cheaper. A refusal by a safety classifier is retried on Anthropic's recommended fallback model (`fallbacks: "default"`, not available for Haiku). Prompt caching is on. |
+| **OpenAI-compatible** | Any `/chat/completions` endpoint with tool calling: OpenAI, OpenRouter, Ollama, LM Studio, vLLM … Base URL, model and an optional key. Web search goes through your SearXNG (search URL, JSON output enabled) or DuckDuckGo (which often blocks automated searches, so a SearXNG is the reliable way); pages are read by the app. |
 | **Off** | No AI runs. |
 
 When a provider inside the app is active, `GET /api/work` reports nothing to do, so an external worker that is still

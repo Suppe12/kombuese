@@ -732,7 +732,8 @@ get("/api/ai", "AI jobs", "AI settings and the last runs (the key never comes ba
             "today": n("Cost today"), "running": nullable(obj()), "anthropic_models": arr(s()), "sdk": nullable(s())}))
 post("/api/ai", "AI jobs", "Change the AI settings (403 with `managed` when the operator manages this household's AI)", access="admin",
      body=obj({"provider": s(enum=["extern", "anthropic", "openai"]), "model": s(), "base_url": s(), "api_key": s(format="password"),
-               "api_key_clear": b(), "run_budget": n(), "day_budget": n(), "max_turns": i(), "effort": s(), "search_url": s()}),
+               "api_key_clear": b(), "run_budget": n(), "day_budget": n(), "max_turns": i(), "effort": s(), "search_url": s(),
+               "own_search": b("Anthropic: search with the SearXNG of search_url instead of Anthropic's paid web search")}),
      example={"provider": "extern"}, ok=obj({"ok": b(), "settings": obj()}))
 post("/api/ai/test", "AI jobs", "Test the AI settings", access="admin", body=obj(), example={}, ok=obj())
 get("/api/ai/runs/{run_id}", "AI jobs", "Log of one AI run", access="admin", ok=obj(), errors=(400,))

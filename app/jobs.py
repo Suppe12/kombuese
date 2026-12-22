@@ -342,14 +342,17 @@ def tools_for(job, s, web=None, dish=False):
                          "different": {"type": "boolean", "description": "only after SIMILAR: it really is a different dish"}},
                          "required": ["url", "title", "reason", "tags", "main_ingredients", "meal"]}})
         handlers["add_card"] = add_card
+    search_only = False
     if web is None:  # Anthropic brings its own web search and fetch (server tools)
         web = s["provider"] != "anthropic"
-    if web:
+        search_only = not web and bool(s.get("own_search") and s.get("search_url"))  # Anthropic with a SearXNG (free), fetch stays Anthropic's
+    if web or search_only:
         defs.append({"name": "web_search", "description": "Search the web. Returns titles, links and snippets.",
                      "schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}})
+        handlers["web_search"] = lambda i: web_search(i.get("query"), s)
+    if web:
         defs.append({"name": "web_fetch", "description": "Read a web page as text with its links.",
                      "schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}})
-        handlers["web_search"] = lambda i: web_search(i.get("query"), s)
         handlers["web_fetch"] = lambda i: page_text(str(i.get("url") or ""))
     return defs, handlers
 
