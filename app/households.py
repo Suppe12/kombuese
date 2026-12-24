@@ -172,6 +172,16 @@ def agent_token(hid=None):
     return auth.AGENT_TOKEN if hid == 1 else _internal.setdefault(hid, (secrets.token_urlsafe(32), secrets.token_urlsafe(32)))[0]
 
 
+# not for AI runs inside the app: accounts, settings, backup (jobs.py also has a list of allowed paths per job)
+AGENT_BANNED = ("/api/users", "/api/tokens", "/api/integrations", "/api/ai", "/api/notify", "/api/backup", "/api/household",
+                "/api/invites", "/api/members", "/api/push")
+
+
+def agent_banned(p):
+    """/api/me only as a whole path segment: /api/mealprep belongs to the meal prep run."""
+    return not p.startswith("/api/") or p == "/api/me" or p.startswith(("/api/me/", *AGENT_BANNED))
+
+
 def internal_token(hid=None):
     """Token of the PDF renderer (printing.py) for a household: only the print view and images."""
     hid = store.household_id() if hid is None else int(hid)

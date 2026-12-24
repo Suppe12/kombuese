@@ -2,6 +2,9 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 1.6.1 – 2026-12-24
+- Mealprep-Ablauf: Läuft die KI in der App (Claude oder OpenAI-kompatibel), konnte sie den fertigen Ablauf nicht speichern („403 nicht erlaubt“), und jeder Lauf endete als fehlgeschlagen. Die Sperre für Kontoseiten traf versehentlich auch den Mealprep-Modus
+
 ## 1.6.0 – 2026-12-22
 - Neu: Mit Claude als KI kann die Websuche über ein eigenes SearXNG laufen statt über Anthropics Suche (⚙️ → KI, „Eigene Websuche“). Das spart 0,01 $ pro Suche, ein Nachschub braucht oft 15–20 Suchen. Seiten liest weiter Anthropic. Jedes Mitglied kann sie für seinen Haushalt wieder ausschalten, auch wenn der Betreiber die KI verwaltet
 - Englische App: Der Hinweis beim Tauschen auf ein Rezept, das nur ganz gemacht wird, und die Vorratsnotiz zum Rest kamen auf Deutsch

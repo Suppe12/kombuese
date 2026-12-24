@@ -615,7 +615,7 @@ class H(BaseHTTPRequestHandler):
             if self.user and self.user["via"] == "internal" and not (method == "GET" and p.startswith(("/rezept/", "/mimg/", "/kochbuch/"))):
                 self.send(403, {"error": "nicht erlaubt"})
                 return True
-            if self.user and self.user["via"] == "agent" and (not p.startswith("/api/") or p.startswith(("/api/me", "/api/users", "/api/tokens", "/api/integrations", "/api/ai", "/api/notify", "/api/backup", "/api/household", "/api/invites", "/api/members", "/api/push"))):
+            if self.user and self.user["via"] == "agent" and households.agent_banned(p):
                 self.send(403, {"error": "nicht erlaubt"})  # AI runs inside the app (jobs.py) also check their paths themselves
                 return True
             if not self.user:

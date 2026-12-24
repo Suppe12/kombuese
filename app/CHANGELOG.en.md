@@ -2,6 +2,9 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 1.6.1 – 2026-12-24
+- Meal prep sequence: when the AI runs inside the app (Claude or OpenAI-compatible), it could not save the finished sequence ("403 nicht erlaubt") and every run ended as failed. The ban on account pages also hit the meal prep mode by mistake
+
 ## 1.6.0 – 2026-12-22
 - New: with Claude as the AI, web search can go through your own SearXNG instead of Anthropic's search (⚙️ → AI, "Own web search"). That saves 0.01 USD per search, and a refill often runs 15–20. Anthropic still reads the pages. Every member can switch it off again for their household, also when the operator manages the AI
 - English app: the hint when swapping to a recipe that is only made whole, and the freezer note for the rest, were in German
