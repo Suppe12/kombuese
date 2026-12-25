@@ -73,8 +73,11 @@ STATE_KEY = {"refill": ("refill", "/api/nachschub/state"), "week": ("wochenplan"
 # meta key → job, in the order the scheduler (and tools/mcp_worker.py) looks at them
 QUEUE = (("refill", "refill"), ("wochenplan", "week"), ("mealprep_job", "prep"), ("linkimport", "link"),
          ("fotoimport", "photo"), ("kochideen", "pantry"))
+ALLOW["blocks"] = {"GET": [rf"/api/rezepte(/{S})?", r"/api/bloecke/job"], "POST": [rf"/api/rezepte/{S}", r"/api/bloecke/state"]}
 STATE_KEY["reheat"] = ("aufwaermen", "/api/aufwaermen/state")  # reheating tips for the recipes without
 QUEUE += (("aufwaermen", "reheat"),)
+STATE_KEY["blocks"] = ("bloecke", "/api/bloecke/state")  # which recipes suit frozen blocks, only on request
+QUEUE += (("bloecke", "blocks"),)
 _current = {"job": None, "since": None, "household": None}  # one run at a time for the whole installation
 _wake = threading.Event()  # set when a job is requested, so the scheduler does not wait for its next round
 _last_import = store.PerHousehold()
@@ -387,6 +390,7 @@ SYSTEM = """You are the kitchen assistant inside Kombüse, a self-hosted kitchen
 
 Today: {today} ({weekday}).
 Language: write everything the household will read (titles, reasons, recipes, ingredients, steps, notes, profile, messages) in {language}. Prefer recipe sites in {language}.
+Notes and messages say in plain words what worked or what is missing, for people who cook, not for developers: never quote paths, status codes, JSON or error texts of the API in them.
 Fixed internal values stay exactly as they are, whatever the language: meal "haupt" (lunch and dinner) or "fruehstueck" (breakfast); recipe categories "Hauptgericht" or "Frühstück"; leftover entries titled "{leftover}: <recipe name>"; JSON field names.
 Household (from the settings, written by the household): {household}
 People (who eats, servings, preferences; dislikes and diets here are firm rules): {people}
@@ -608,6 +612,22 @@ TASKS["reheat"] = ("Add reheating tips", """Task: give the household's recipes a
 5. notify only if you changed 5 or more recipes: e.g. "Kombüse: reheating tips for 27 recipes added, look at Leftovers in the week plan."
 
 Limits: change nothing but the field aufwaermen, create or delete no recipes, no week plans, nothing to the shopping list, no settings.""")
+TASKS["blocks"] = ("Recipes for frozen blocks", """Task: the household freezes food in silicone moulds (blocks of up to about 250 ml) and puts meals together from them later: a block of sauce, stew or curry plus a block of rice, pasta or mash. Decide for its recipes whether they suit this and what goes into the mould (field bloecke). You change only this one field.
+
+1. GET /api/bloecke/job: alle true = every recipe, otherwise only the recipes without the field.
+2. GET /api/rezepte: the list; bloecke null = the recipe has no field yet.
+3. For each of these recipes: GET /api/rezepte/<slug> (portionen, zutaten, schritte, notizen, naehrwerte; bloecke_info is only the app's rough guess). If bloecke.hand is true, the household checked it: leave it alone. Otherwise POST /api/rezepte/<slug> {{"bloecke": {{…}}}} with only this field:
+   {{"eignung": "gut", "grund": "one short sentence why, and what to watch when thawing", "name": "Bolognese sauce", "ml": 900, "beilage": "nudeln", "beilage_zutaten": ["Spaghetti"]}}
+   - eignung: "gut" (stews, curries, chili, ragù, sauces, dal, thick soups, braised meat), "mittel" (works with a drawback: cream sauce may split, potatoes get mealy, thin soup), "nein" (salads, bowls with raw vegetables, fried or crispy food, whole pieces of fish or meat, pizza, burgers, eggs, breakfast, anything that does not fit a mould).
+   - name: the dish part that goes into the mould, short, as the household would call it. If the dish has no separate side, the name of the whole dish.
+   - ml: cooked volume of the dish part of the WHOLE recipe (all portionen together, without the side). Count what evaporates: a ragù simmers down, a curry hardly.
+   - beilage: the side dish cooked separately: "reis", "nudeln", "pueree" (mashed potatoes) or "" if there is none or it is cooked in the same pot and cannot be separated (risotto, pasta bake, one-pot). beilage_zutaten: exactly the names of its ingredients as in zutaten (field name), otherwise [].
+   - "nein" needs only eignung and grund.
+   Write grund and name in the language of the recipe (field sprache; otherwise {language}). The answer must be {{"ok": true, …}}; otherwise fix it and send again.
+4. POST /api/bloecke/state {{"state": "done", "note": "<n> recipes"}} (nothing to do: done with note "nothing to do"; if it does not work: "failed" with a short reason).
+5. notify only if you changed 5 or more recipes: e.g. "Kombüse: looked at 27 recipes, 14 of them suit frozen blocks."
+
+Limits: change nothing but the field bloecke, create or delete no recipes, no week plans, nothing to the shopping list, no settings.""")
 
 READ_VIDEO = ("Read a cooking video (TikTok, Instagram, YouTube, Facebook … any site yt-dlp knows): title, uploader, link, the "
               "description, a transcript of what is said (Whisper) and up to 12 stills as images. Takes up to a few minutes. "

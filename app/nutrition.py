@@ -9,6 +9,7 @@ Planned nutrients: one serving per person of every plan entry of a day that has 
 import json
 from datetime import date, timedelta
 
+import blocks
 import household
 import households
 import store
@@ -132,6 +133,8 @@ def set_yazio_person(uid):
 # ---------- planned ----------
 def _per_serving(e, cache):
     """Nutrients per serving of a plan entry (dict of KEYS) or None."""
+    if e["bloecke"]:
+        return blocks.nutrients(e["bloecke"])
     r = e["rezept"]
     key = r["slug"] if r else household.strip_leftover(e["titel_roh"] or "")
     if not key:

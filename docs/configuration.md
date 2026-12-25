@@ -49,8 +49,8 @@ can be revoked, role member or admin). The invited person opens the link (or ent
 invitation" on the sign-in page), chooses a username and password, or signs in with OIDC, and lands in that household.
 Only a hash of the code is stored, so it is shown once. Creating an account with a start password still works.
 
-**Guided tour:** on its first sign-in every account gets a short tour of the app (home, discover, saved, recipes, week,
-shopping, pantry, settings): one step per area with the element highlighted and a short text. It can be skipped or
+**Guided tour:** on its first sign-in every account gets a short tour of the app (home, the ＋, the bar, discover, saved,
+recipes, week, shopping, pantry, settings, blocks): one step per area with the element highlighted and a short text. It can be skipped or
 ended at any step and started again under ⚙️ Settings → About → *Tour of the app*. The server remembers per account
 that it was seen (`tour_seen`, `POST /api/me/tour`), so it does not come back on the next device. The tour only shows
 what the account can use: members hear about language, appearance, notifications and their account in the settings,
@@ -103,7 +103,8 @@ Storage: household 1 is the installation as it always was (`/data/food-tinder.db
 every further household has the same files in `/data/households/<id>/`. Accounts, sessions, API tokens, households,
 invitations and preferences live in the first household's database. Upgrading from an older version changes nothing:
 all data stays where it was and becomes household 1. Backups always contain the whole installation with all
-households and only instance admins can download or import them (see [backup.md](backup.md)). The internal tokens of
+households and only instance admins can download or import them (see [backup.md](backup.md)). Under ⚙️ → Households
+the instance admin can also write a message that everybody sees on the home page until they close it. The internal tokens of
 the AI runs and the PDF renderer exist per household. `KOMBUESE_SECRETS` files (`bring.json`, `yazio.json`) only
 count for household 1.
 

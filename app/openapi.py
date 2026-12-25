@@ -70,7 +70,7 @@ AUTH_TEXT = """
 ## Errors
 
 Errors come as `{"error": "…"}` with a 4xx/5xx status (texts are German). 401 answers also carry `"login": true`.
-An unknown route answers 404 `{"error": "unbekannt"}`.
+An unknown route answers 404 `{"error": "unknown"}` (`"unbekannt"` in a German household).
 
 ## Naming
 
@@ -161,7 +161,7 @@ SCHEMAS = {
         "tags": arr(s()), "sprache": s("Language of the recipe", enum=["de", "en"]),
         "zutaten": arr(ref("Ingredient")), "schritte": arr(ref("TextBlock"), "Steps"),
         "naehrwerte": ref("Nutrition"), "notizen": arr(ref("TextBlock"), "Notes, e.g. „Mealprep / Reste“"),
-        "quelle": s("Source address"), "aufwaermen": ref("Reheat"),
+        "quelle": s("Source address"), "aufwaermen": ref("Reheat"), "bloecke": ref("BlockSplit"),
         "ganz": b("Only whole batches (baking): week plan, plan entries and the shopping list round the factor up to whole tins or trays"),
         "zutaten_text": s("Instead of zutaten: one ingredient per line `menge einheit name; notiz`, `## Title` for a section"),
         "schritte_text": s("Instead of schritte: blocks separated by an empty line, `## Title` optional"),
@@ -171,11 +171,16 @@ SCHEMAS = {
         "id": i(), "slug": s(), "name": s(), "kategorien": arr(s()), "tags": arr(s()), "zeit": s("Total time as text"),
         "portionen": nullable(n()), "kcal": nullable(n()), "protein": nullable(n()), "bewertung": nullable(i("Stars 1–5")),
         "bild": b("Has an image"), "quelle": nullable(s()), "sprache": s(),
+        "erstellt": nullable(s("Created (ISO time)")), "zuletzt": nullable(s("Last day up to today on which it was on the week plan")),
+        "bloecke": nullable(obj({"eignung": s(), "name": s(), "beilage": s(), "grund": s()}, desc="Suits frozen blocks? null = nobody looked yet")),
         "aufwaermen": b("Has its own reheating field"), "ganz": b("Only whole batches")}),
     "RecipeDetail": {"allOf": [ref("RecipeInput"), obj({
         "id": i(), "slug": s(), "bewertung": nullable(i("Stars 1–5")), "bild": b("Has an image"),
         "erstellt": s("Created (ISO time)"), "geaendert": s("Changed (ISO time)"),
         "aufwaermen_info": ref("ReheatInfo"),
+        "bloecke_info": {"allOf": [ref("BlockSplit"), obj({
+            "geschaetzt": b("Only a guess, the recipe has no field bloecke"), "beilage_g": i("Raw weight of the side dish in the recipe"),
+            "nw": nullable(obj({"kcal": n(), "protein": n(), "kh": n(), "fett": n()}, desc="The whole dish part"))})]},
         "zutaten": arr({"allOf": [ref("Ingredient"), obj({"text": s("The line as the app shows it")})]})})]},
     "Card": obj({
         "id": i(), "url": s("Recipe page"), "title": s(), "description": s(), "reason": s("Why the AI suggests it"),
@@ -193,7 +198,8 @@ SCHEMAS = {
         "zutaten": arr(s("Main ingredients in German, for the picker on a no")), "source": s(), "meal": CARD_MEAL}, ["url", "title"]),
     "PlanEntry": obj({
         "id": i(), "date": DATE, "typ": MEAL_TYPE, "titel": s(), "rezept": nullable(obj(desc="The recipe (summary) or null")),
-        "scale": n("Factor of the recipe's servings"), "text": s(), "rest": b("Leftovers entry"), "gefroren": b("Leftovers from the freezer"),
+        "scale": n("Factor of the recipe's servings"), "text": s(), "rest": b("Leftovers entry"), "gefroren": b("From the freezer"),
+        "bloecke": nullable(ref("BlockMeal")),
         "gegessen": nullable(obj(desc="My eaten entry")), "gegessen_von": arr(obj({"id": i(), "name": s()}))}),
     "ShoppingItem": obj({
         "id": s(), "checked": b(), "name": s(), "menge": s("Amount and unit as text"), "note": s(), "kategorie": s(),
@@ -208,12 +214,36 @@ SCHEMAS = {
     "FreezerInput": obj({
         "name": s(), "anzahl": n(), "einheit": s(), "kategorie": s(enum=["fruehstueck", "haupt", "sonstiges"]),
         "eingefroren": DATE, "haltbar_bis": DATE, "notiz": s(), "recipe_slug": s()}),
+    "BlockSplit": obj({
+        "eignung": s("Suits frozen blocks: gut = well, mittel = with a drawback, nein = no", enum=["gut", "mittel", "nein"]),
+        "grund": s("Why, one sentence"), "name": s("The dish part that goes into the mould, empty = name of the recipe"),
+        "ml": i("Cooked volume of the dish part of the whole recipe"), "beilage": s("Side dish cooked separately", enum=["", "reis", "nudeln", "pueree"]),
+        "beilage_zutaten": arr(s("Name of an ingredient that belongs to the side dish")), "hand": b("Checked by the household")},
+        desc="What of a recipe goes into silicone moulds"),
+    "BlockForm": obj({"id": i(), "ml": i("One well"), "faecher": i("Wells of one mould"), "anzahl": i("How many of this mould")}),
+    "BlockMeal": obj({
+        "teile": arr(obj({"id": i(), "name": s(), "n": n("Blocks"), "ml": i(), "kcal": nullable(n()), "protein": nullable(n()),
+                          "kh": nullable(n()), "fett": nullable(n())})),
+        "frisch": nullable(obj({"beilage": s(), "name": s(), "g": i("Raw weight"), "kcal": n(), "protein": n(), "kh": n(), "fett": n()}))},
+        desc="A meal for one person made of frozen blocks, nutrients per block"),
+    "Blocks": obj({
+        "formen": arr(ref("BlockForm")), "beilagen": obj(desc="Side dishes: raw weight per serving, volume and nutrients per raw gram"),
+        "bloecke": arr(obj({
+            "id": i(), "name": s(), "slug": nullable(s()), "rezept": nullable(s()), "rezept_id": nullable(s()), "bild": b(), "beilage": s(),
+            "n": n("Blocks left"), "geplant": n("Of these on the week plan, not eaten yet"), "ml": i("One block"), "je_essen": n("Blocks per meal"),
+            "eingefroren": nullable(DATE), "haltbar_bis": nullable(DATE), "kcal": nullable(n("One block")), "protein": nullable(n()),
+            "kh": nullable(n()), "fett": nullable(n())}))}),
     "Me": obj({
         "id": i(), "username": s(), "display_name": nullable(s()), "email": nullable(s()), "role": s(enum=["admin", "member"]),
         "via": s("How you are signed in", enum=["session", "token", "agent", "internal"]), "oidc": b(),
         "household": obj({"id": i(), "name": s()}), "instance_admin": b(), "households": i("Only for instance admins"),
         "tour_seen": b("The guided tour of the app was finished or skipped (always true for API tokens)"),
+        "news_tour": nullable(s("Tour of what changed with an update that this account has not seen yet")),
+        "nav": ref("Nav"),
         "prefs": obj(desc="Own preferences (diet, no_spicy, dislikes, notes)")}),
+    "Nav": obj({"bar": arr(s(enum=["home", "deck", "recipes", "week", "pantry", "blocks", "shop"])),
+                "off": arr(s(enum=["deck", "pantry", "blocks"]))}, desc="Where the areas of the app are: in the bar, switched off, "
+               "or (in neither list) as a tile on the start page"),
     "User": obj({"id": i(), "username": s(), "display_name": nullable(s()), "email": nullable(s()),
                  "role": s(enum=["admin", "member"]), "disabled": i(), "created": s(), "last_login": nullable(s())}),
     "Token": obj({"id": i(), "name": s(), "scope": s(enum=["api", "calendar", "status"]), "created": s(), "last_used": nullable(s()),
@@ -253,6 +283,7 @@ PARAMS = {
     "share_id": (i(), "Shared link id", 1),
     "book_id": (i(), "Cookbook id", 1),
     "pantry_id": (i(), "Cupboard entry id", 1),
+    "block_id": (i(), "Block id", 1),
     "freezer_id": (i(), "Freezer entry id", 1),
     "run_id": (i(), "AI run id", 1),
     "nr": (i(minimum=1, maximum=6), "Number of the image, 1 = first", 1),
@@ -357,8 +388,14 @@ post("/api/me/password", "account", "Change own password (ends your other sessio
      body=obj({"old": s(format="password"), "new": s(format="password")}, ["old", "new"]), example={"old": "…", "new": "…"}, ok=OK)
 post("/api/me/tour", "account", "Mark the guided tour as seen (or show it again)", access="session",
      desc="The app shows its guided tour once per account, on the first sign-in, and calls this when it is finished or "
-          "skipped. `seen: false` shows it again on the next start.",
-     body=obj({"seen": b("Default true")}), example={"seen": True}, ok=obj({"ok": b(), "tour_seen": b()}))
+          "skipped. `seen: false` shows it again on the next start. `tour: \"news\"` marks the short tour after an update instead.",
+     body=obj({"seen": b("Default true"), "tour": s(enum=["news"])}), example={"seen": True}, ok=obj({"ok": b(), "tour_seen": b()}))
+post("/api/me/nav", "account", "Choose what is in the bar, on the start page or switched off", access="session",
+     desc="Per account, on all its devices. The start page is always in the bar. Unknown areas are ignored.",
+     body=ref("Nav"), example={"bar": ["home", "recipes", "week", "shop"], "off": ["blocks"]}, ok=ref("Nav"))
+post("/api/me/motd", "account", "Close the message of the operator", access="session",
+     desc="GET /api/status has the message as `motd: {id, text}` until the account closes it; a new message appears again.",
+     body=obj({"id": s()}, ["id"]), example={"id": "1f2e3d4c5b6a"}, ok=OK)
 
 # ================= admin =================
 get("/api/users", "admin", "Accounts of the household", access="admin", ok=arr(ref("User")))
@@ -403,6 +440,11 @@ get("/api/households", "households", "All households of the installation", acces
 post("/api/households", "households", "Create a household (answer with an invitation for its first admin)", access="instance",
      body=obj({"name": s(), "language": s(enum=["de", "en"]), "days": i()}, ["name"]), example={"name": "Flat share"},
      ok=obj({"ok": b(), "id": i(), "name": s(), "invite": ref("InviteCreated")}))
+get("/api/households/motd", "households", "Message of the operator to everybody on this installation", access="instance",
+    ok=obj({"text": s(), "changed": nullable(s())}))
+post("/api/households/motd", "households", "Set the message of the operator (empty: remove it)", access="instance",
+     desc="At most 500 characters. Shown on the start page of every household until each account closes it.",
+     body=obj({"text": s()}, ["text"]), example={"text": "Update tonight at 10 pm"}, ok=obj({"text": s(), "changed": nullable(s())}))
 get("/api/households/pool", "households", "Recipe pool between the households of this installation: on or off", access="instance",
     ok=obj({"on": b()}))
 post("/api/households/pool", "households", "Switch the recipe pool on or off", access="instance",
@@ -430,12 +472,12 @@ get("/api/config", "app", "Addresses of the installation and language", ok=obj({
                                                                                  "language": s()}))
 get("/api/status", "app", "Counts and the state of every AI job", access="status",
     ok=obj({"counts": obj(desc="Cards per status"), "plan": i(), "stack": obj(desc="Cards in the stack per meal"),
-            "refill": STATE, "wochenplan": STATE, "linkimport": STATE, "mealprep": STATE, "kochideen": STATE, "fotoimport": STATE, "aufwaermen": STATE,
+            "refill": STATE, "wochenplan": STATE, "linkimport": STATE, "mealprep": STATE, "kochideen": STATE, "fotoimport": STATE, "aufwaermen": STATE, "bloecke": STATE,
             "match": obj({"members": i(), "waiting": i()}, desc="Only with several members")}))
 get("/api/work", "AI jobs", "Waiting AI jobs (for an outside worker, polled every few minutes)",
     desc="`ai: \"app\"` = the app runs AI jobs itself, an outside worker has nothing to do.",
     ok=obj({"likes_pending": i(), "last_swipe_age_s": nullable(i()), "refill": STATE, "stack": i(), "wochenplan": STATE,
-            "linkimport": STATE, "mealprep": STATE, "kochideen": STATE, "fotoimport": STATE, "aufwaermen": STATE,
+            "linkimport": STATE, "mealprep": STATE, "kochideen": STATE, "fotoimport": STATE, "aufwaermen": STATE, "bloecke": STATE,
             "language": s(), "ai": s()}))
 get("/api/openapi.json", "app", "This OpenAPI description", access="public", ok=obj(desc="OpenAPI 3.1 document"))
 get("/api/docs", "app", "API documentation (Swagger UI)", access="public", ok_type=HTML, ok=s())
@@ -658,7 +700,9 @@ post("/api/schrank/{pantry_id}", "pantry", "Change an amount or mark as empty",
      body=obj({"menge": nullable(n()), "einheit": s(), "leer": b(), "notiz": s()}), example={"menge": 500, "einheit": "g"}, ok=obj())
 post("/api/schrank/rueckgaengig", "pantry", "Undo a booking", body=obj({"buchung": i()}, ["buchung"]), example={"buchung": 1}, ok=obj())
 post("/api/schrank/kochen", "pantry", "Cooked: take the ingredients out of the cupboard",
-     body=obj({"plan_id": i(), "slug": s(), "portionen": n()}), example={"slug": "chili-con-carne", "portionen": 2},
+     body=obj({"plan_id": i(), "slug": s(), "portionen": n(), "nr": s("Repeating the same number books only once (with zutaten)"),
+              "zutaten": arr(obj({"name": s(), "menge": n(), "einheit": s()}), "What was really used, when it differs from the recipe")}),
+     example={"slug": "chili-con-carne", "portionen": 2},
      ok=obj({"ok": b(), "schrank": obj()}))
 post("/api/schrank/mealprep", "pantry", "Meal prep cooked: take the ingredients of these recipes out",
      body=obj({"datum": DATE, "slugs": arr(s())}), example={"datum": "2026-11-29", "slugs": ["chili-con-carne"]}, ok=obj({"ok": b(), "schrank": obj()}))
@@ -680,6 +724,28 @@ post("/api/vorrat", "pantry", "Add to the freezer", body=ref("FreezerInput"), ex
      ok=arr(ref("FreezerItem")))
 post("/api/vorrat/{freezer_id}", "pantry", "Change a freezer entry (`{delta: -1}` or fields; at 0 it is gone)",
      body={"allOf": [ref("FreezerInput"), obj({"delta": n()})]}, example={"delta": -1}, ok=arr(ref("FreezerItem")), errors=(404,))
+get("/api/bloecke", "pantry", "Frozen blocks: moulds, blocks in the freezer, side dishes", ok=ref("Blocks"))
+post("/api/bloecke", "pantry", "Blocks went into the freezer",
+     desc="Each entry is a dish (`slug`) or a side dish (`beilage`). The nutrients of a block come from its volume.",
+     body=obj({"eintraege": arr(obj({"slug": s(), "beilage": s(enum=["reis", "nudeln", "pueree"]), "n": n("Blocks"), "ml": n("One block"),
+                                     "je_essen": n("Blocks per meal, default 1"), "name": s(), "haltbar_bis": DATE}, ["n", "ml"]))}, ["eintraege"]),
+     example={"eintraege": [{"beilage": "reis", "n": 4, "ml": 225}]}, ok=ref("Blocks"), errors=(404,))
+post("/api/bloecke/{block_id}", "pantry", "Change a block (`{delta: -1}` or fields; at 0 it is gone)",
+     body=obj({"delta": n(), "n": n(), "name": s(), "haltbar_bis": DATE}), example={"delta": -1}, ok=ref("Blocks"), errors=(404,))
+post("/api/bloecke/formen", "pantry", "Set the silicone moulds of the household (the whole list)",
+     body=obj({"formen": arr(ref("BlockForm"))}, ["formen"]), example={"formen": [{"ml": 250, "faecher": 4, "anzahl": 2}]}, ok=ref("Blocks"))
+post("/api/bloecke/plan", "week", "Plan a meal of frozen blocks (one person)",
+     desc="Planning takes nothing out of the freezer. `POST /api/gegessen` with the plan entry does, for every person who ate it; undoing it puts them back.",
+     body=obj({"datum": DATE, "typ": MEAL_TYPE, "teile": arr(obj({"id": i("Block id"), "n": n("Blocks")}, ["id"])),
+               "frisch": nullable(obj({"beilage": s(enum=["reis", "nudeln", "pueree"]), "g": n("Raw weight")}, desc="Side dish cooked fresh"))},
+              ["datum", "typ", "teile"]),
+     example={"datum": "2026-12-28", "typ": "dinner", "teile": [{"id": 1, "n": 1}], "frisch": {"beilage": "reis", "g": 75}},
+     ok=obj({"ok": b(), "id": i("Plan entry"), "datum": DATE, "titel": s()}), errors=(404,))
+get("/api/bloecke/job", "AI jobs", "State of the job „which recipes suit blocks“ and how many recipes nobody looked at",
+    ok={"allOf": [STATE, obj({"ohne": i("Recipes without the field"), "alle": b()})]})
+post("/api/bloecke/job", "AI jobs", "Find out which recipes suit frozen blocks (queues the AI job blocks)",
+     body=obj({"alle": b("Also recipes that have the field, except those checked by hand")}), example={}, ok=STATE)
+post("/api/bloecke/state", "AI jobs", "State of the blocks job (from the run)", body=STATE_BODY, example={"state": "running"}, ok=STATE)
 get("/api/kochideen", "pantry", "AI ideas what to cook from the pantry",
     ok=obj({"status": STATE, "vorschlag": nullable(obj({"zusammenfassung": s(), "ideen": arr(obj({
         "titel": s(), "grund": s(), "nutzt": arr(s()), "fehlt": arr(s()), "slug": s(), "rezept": obj(), "karte": i(),

@@ -101,6 +101,51 @@ def init_household():
             at TEXT NOT NULL, PRIMARY KEY (card_id, user_id))""")
 
 
+# ---------- message of the operator to everybody on this installation ----------
+MOTD_MAX = 500
+
+
+def motd():
+    """{"id", "text", "changed"} or None."""
+    with store.in_household(1), store.con() as c:
+        r = c.execute("SELECT value FROM meta WHERE key='motd'").fetchone()
+    m = json.loads(r["value"]) if r else None
+    return m if m and m.get("text") else None
+
+
+def set_motd(text):
+    """A new text is a new message: everybody sees it, also those who closed the last one. Empty = no message."""
+    text = str(text or "").strip()
+    if len(text) > MOTD_MAX:
+        raise AuthError(f"Höchstens {MOTD_MAX} Zeichen")
+    old = motd()
+    if old and old["text"] == text:
+        return old
+    with store.in_household(1), store.con() as c:
+        if text:
+            c.execute("INSERT OR REPLACE INTO meta(key,value) VALUES('motd',?)",
+                      (json.dumps({"id": secrets.token_hex(6), "text": text, "changed": store.now()}, ensure_ascii=False),))
+        else:
+            c.execute("DELETE FROM meta WHERE key='motd'")
+    return motd()
+
+
+def motd_for(uid):
+    """The message for this account: {"id", "text"}, None once it was closed there."""
+    m = motd()
+    if not m:
+        return None
+    with store.main() as c:
+        r = c.execute("SELECT motd_seen FROM users WHERE id=?", (uid,)).fetchone()
+    return None if r and r["motd_seen"] == m["id"] else {"id": m["id"], "text": m["text"]}
+
+
+def motd_close(uid, mid):
+    with store.lock, store.main() as c:
+        c.execute("UPDATE users SET motd_seen=? WHERE id=?", (str(mid or "")[:40], uid))
+    return {"ok": True}
+
+
 # ---------- households ----------
 def ids():
     with store.main() as c:

@@ -1,0 +1,10 @@
+// Run by test_step_amounts.py: takes the code of the step amounts out of index.html and converts sample steps.
+const fs = require('fs'), path = require('path');
+const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'static', 'index.html'), 'utf8');
+const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); if (a < 0 || b < 0) throw new Error('not found: ' + from); return html.slice(a, b); };
+const code = cut('const QTY = ', 'function stepHtml') + cut('function stepHtml', '// ----- Pantry: freezer -----') + cut('function fmtQ(q)', 'async function openRecipe') + cut('const fbRound = ', 'const fbAmount = ');
+const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
+const run = new Function('cases', `const LANG = 'de', esc = s => String(s), fbNum = x => String(Math.round(x * 100) / 100).replace('.', ',');
+${code}
+return cases.map(c => stepHtml(c.text, { zutaten: c.zutaten }, c.f).replace(/<\\/?span[^>]*>/g, m => m[1] === '/' ? ']' : '['));`);
+console.log(JSON.stringify(run(cases)));

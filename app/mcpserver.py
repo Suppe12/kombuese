@@ -21,6 +21,8 @@ import urllib.parse
 from datetime import datetime, timedelta
 
 import ai
+import household
+import i18n
 import jobs
 
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # initialize, newest first
@@ -38,7 +40,7 @@ def _version():
 
 SERVER = {"name": "kombuese", "title": "Kombüse", "version": _version()}
 INSTRUCTIONS = ("Kombüse is a self-hosted kitchen app (recipes, swipe cards, week plan, meal prep, shopping list, pantry). "
-                "The prompts refill, import, link, week, swap, prep, pantry, photo and reheat are the app's AI jobs with the household's settings. "
+                "The prompts refill, import, link, week, swap, prep, pantry, photo, reheat and blocks are the app's AI jobs with the household's settings. "
                 "kombuese_api calls the app's JSON API; the allowed paths are listed in its description. "
                 "read_photos shows the images of a waiting photo import. "
                 "read_video reads a cooking video link (description, transcript, stills; the app runs yt-dlp and Whisper).")
@@ -60,6 +62,7 @@ PROMPTS = {  # job → (description, [(argument, description, required)])
               [("hint", "hint from the household (optional)", False)]),
 }
 PROMPTS["reheat"] = ("Add reheating tips (microwave watt and minutes) to the recipes that have none.", [])
+PROMPTS["blocks"] = ("Decide which recipes suit frozen blocks (silicone moulds) and what of them goes into the mould.", [])
 PARAM = {"wish": "wunsch", "hint": "hinweis", "people": "personen"}  # MCP argument → job parameter (as in the app's state)
 CHECK = {"start": r"\d{4}-\d{2}-\d{2}", "datum": r"\d{4}-\d{2}-\d{2}", "slug": jobs.S, "url": r"https?://\S{4,800}",
          "meal": r"fruehstueck|haupt|gemischt", "people": r"[1-9]|[12]d|30"}
@@ -134,7 +137,7 @@ def _call(name, params, web):
                 return {"content": out["_content"], "isError": False}
             text, err = out if isinstance(out, str) else json.dumps(out, ensure_ascii=False), False
         except Exception as e:  # noqa: BLE001  tool errors go back to the model, like in the app's runs
-            text, err = f"{type(e).__name__}: {e}", True
+            text, err = f"{type(e).__name__}: {i18n.tr(str(e), household.language())}", True
         return {"content": [{"type": "text", "text": text}], "isError": err}
     if name == "prompts/list":
         return {"prompts": [{"name": job, "title": jobs.TASKS[job][0], "description": d,

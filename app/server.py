@@ -26,11 +26,13 @@ from urllib.parse import parse_qs, quote, urlparse
 import ai
 import auth
 import backup
+import blocks
 import config
 import printing
 import shopping
 import household
 import households
+import i18n
 import integrations
 import jobs
 import store
@@ -431,6 +433,8 @@ class H(BaseHTTPRequestHandler):
     # ----- helpers -----
     def send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
         if isinstance(body, (dict, list)):
+            if isinstance(body, dict) and i18n.has_messages(body) and (getattr(self, "user", None) or {}).get("via") != "session":
+                body = i18n.answer(body, household.language())  # AI runs, MCP and scripts never run srv() of the app (i18n.py)
             try:
                 body = json.dumps(body, ensure_ascii=False, allow_nan=False).encode()
             except ValueError:  # NaN/Infinity from older data: null, so the app can still parse the answer
@@ -664,6 +668,12 @@ class H(BaseHTTPRequestHandler):
                 return True
             with store.in_household(int(a.group(1))):
                 return self._ai_admin(method, "/api" + a.group(2), operator=True)
+        if p == "/api/households/motd":  # message to everybody on this installation
+            if method == "POST":
+                households.set_motd(self.body().get("text"))
+            m = households.motd()
+            self.send(200, {"text": m["text"] if m else "", "changed": m["changed"] if m else None})
+            return True
         if p == "/api/households/pool":  # recipe pool between the households of this installation (#71)
             if method == "POST":
                 pool.set_enabled(self.body().get("on") is True)
@@ -1011,7 +1021,9 @@ class H(BaseHTTPRequestHandler):
             out = {**{k: me.get(k) for k in ("id", "username", "display_name", "email", "role", "via")}, "oidc": auth.oidc_enabled(),
                    "household": households.info(hid), "instance_admin": households.instance_admin(me),
                    # the guided tour only concerns people in the app; tokens and AI runs never get it
-                   "tour_seen": auth.tour_seen(me["id"]) if me["via"] == "session" else True}
+                   "tour_seen": auth.tour_seen(me["id"]) if me["via"] == "session" else True,
+                   "news_tour": auth.news_tour(me["id"]) if me["via"] == "session" else None,
+                   "nav": auth.nav(me["id"])}
             if households.instance_admin(me):
                 out["households"] = len(households.ids())
             if households.voter(me):
@@ -1065,7 +1077,17 @@ class H(BaseHTTPRequestHandler):
                 self.send(403, {"error": "nicht erlaubt"})
                 return True
             b = self.body()
+            if b.get("tour") == "news":  # the short tour of what changed with an update
+                self.send(200, auth.news_tour_done(me["id"]))
+                return True
             self.send(200, auth.set_tour_seen(me["id"], not (isinstance(b, dict) and b.get("seen") is False)))
+            return True
+        if p in ("/api/me/nav", "/api/me/motd") and method == "POST":  # where the areas are; message of the operator closed
+            if me["via"] != "session":
+                self.send(403, {"error": "nicht erlaubt"})
+                return True
+            b = self.body()
+            self.send(200, auth.set_nav(me["id"], b) if p == "/api/me/nav" else households.motd_close(me["id"], b.get("id")))
             return True
         if p == "/api/notify" and method == "POST":  # notification to every configured channel
             b = self.body()
@@ -1219,7 +1241,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(404, {"error": str(e)})
             if p == "/kalender.ics":  # week plan for Home Assistant (Remote Calendar)
                 meal_types = [t for t in q.get("typ", [""])[0].split(",") if t in store.MEAL_TYPES]  # ?typ=lunch,dinner
-                return self.send(200, store.ical(meal_types or None), "text/calendar; charset=utf-8")
+                return self.send(200, store.ical(meal_types or None, lang=household.language()), "text/calendar; charset=utf-8")
             if p == "/api/scrape":  # read a recipe page (AI runs, karte.py)
                 try:
                     u = q.get("url", [""])[0]
@@ -1345,6 +1367,11 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/aufwaermen/job":  # the AI job "add reheating tips": state and how many recipes lack the field
                 with db() as con:
                     return self.send(200, {**meta_get(con, "aufwaermen", {"state": "idle"}), "ohne": sum(1 for r in recipes.list_all() if not r["aufwaermen"])})
+            if p == "/api/bloecke":  # frozen blocks: moulds, stock, side dishes (blocks.py)
+                return self.send(200, blocks.overview())
+            if p == "/api/bloecke/job":  # the AI job "which recipes suit": state and how many recipes nobody has looked at
+                with db() as con:
+                    return self.send(200, {**meta_get(con, "bloecke", {"state": "idle"}), "ohne": sum(1 for r in recipes.list_all() if not r["bloecke"])})
             if p == "/api/ernaehrung":  # nutrition per person and day, ?start=YYYY-MM-DD&tage=7
                 d = nutrition.overview(q.get("start", [""])[0], q.get("tage", ["7"])[0] or 7, nutrition.person(self.user))
                 return self.send(200, {**d, "yazio": yazio.configured()})
@@ -1388,13 +1415,16 @@ class H(BaseHTTPRequestHandler):
                     rows = con.execute(sql, args).fetchall()
                     return self.send(200, [card_out(r) for r in rows])
                 if p == "/api/status":
-                    return self.send(200, self.status(con))
+                    st = self.status(con)
+                    if self.user["via"] == "session":
+                        st["motd"] = households.motd_for(self.user["id"])
+                    return self.send(200, st)
                 if p == "/api/work":  # every 5 min from the worker: also check whether something was checked off in Bring
                     check_purchases_in_background()
                     if ai.active():  # the app does the AI runs itself, an outside worker has nothing to do
                         idle = {"state": "idle"}
                         return self.send(200, {"likes_pending": 0, "last_swipe_age_s": None, "refill": idle, "stack": 0, "wochenplan": idle,
-                                               "linkimport": idle, "mealprep": idle, "kochideen": idle, "fotoimport": idle, "aufwaermen": idle, "ai": "app"})
+                                               "linkimport": idle, "mealprep": idle, "kochideen": idle, "fotoimport": idle, "aufwaermen": idle, "bloecke": idle, "ai": "app"})
                     st = self.status(con)
                     last = meta_get(con, "last_swipe")
                     age = int(time.time() - datetime.fromisoformat(last).timestamp()) if last else None
@@ -1402,7 +1432,7 @@ class H(BaseHTTPRequestHandler):
                                            "refill": st["refill"], "stack": st["counts"].get("neu", 0),
                                            "wochenplan": st["wochenplan"], "linkimport": st["linkimport"], "mealprep": st["mealprep"],
                                            "kochideen": st["kochideen"], "fotoimport": st["fotoimport"],
-                                           "aufwaermen": st["aufwaermen"],
+                                           "aufwaermen": st["aufwaermen"], "bloecke": st["bloecke"],
                                            "language": household.language()})
                 if p == "/api/wochenplan":
                     return self.send(200, {"status": meta_get(con, "wochenplan", {"state": "idle"}),
@@ -1488,7 +1518,7 @@ class H(BaseHTTPRequestHandler):
                "mealprep": meta_get(con, "mealprep_job", {"state": "idle"}),
                "kochideen": meta_get(con, "kochideen", {"state": "idle"}),
                "fotoimport": photos.public(meta_get(con, "fotoimport", {"state": "idle"})),
-               "aufwaermen": meta_get(con, "aufwaermen", {"state": "idle"})}
+               "aufwaermen": meta_get(con, "aufwaermen", {"state": "idle"}), "bloecke": meta_get(con, "bloecke", {"state": "idle"})}
         if mine:  # several members: how many of my likes wait for the others
             out["match"] = {"members": len(households.member_ids()), "waiting": con.execute(
                 "SELECT COUNT(*) FROM card_votes v JOIN cards k ON k.id = v.card_id WHERE v.user_id=? AND v.vote IN ('like','plan') AND k.status='neu'",
@@ -1639,6 +1669,17 @@ class H(BaseHTTPRequestHandler):
                     return self.send(400, {"error": "name und kategorie"})
                 store.set_category(n, k)
                 return self.send(200, {"ok": True})
+            m = re.fullmatch(r"/api/bloecke(?:/(\d+|formen|plan))?", p)
+            if m:  # frozen blocks (blocks.py): frozen {eintraege}, one changed {delta}, the moulds {formen}, a meal planned
+                try:
+                    k = m.group(1)
+                    if k == "formen":
+                        return self.send(200, blocks.save_forms(b.get("formen")))
+                    if k == "plan":
+                        return self.send(200, blocks.plan(b.get("datum"), b.get("typ"), b.get("teile"), b.get("frisch")))
+                    return self.send(200, blocks.change(int(k), b) if k else blocks.add(b.get("eintraege")))
+                except store.Error as e:
+                    return self.send(404 if "nicht gefunden" in str(e) else 400, {"error": str(e)})
             m = re.fullmatch(r"/api/gegessen(?:/(-?\d+)/weg)?", p)
             if m:
                 try:
@@ -1659,7 +1700,9 @@ class H(BaseHTTPRequestHandler):
                             except shopping.Error as e:
                                 yazio_error = str(e)
                         with lock, db() as con:
-                            con.executemany("DELETE FROM gegessen WHERE id=?", [(r["id"],) for r in rows])
+                            for r in rows:  # blocks go back into the freezer
+                                if con.execute("DELETE FROM gegessen WHERE id=?", (r["id"],)).rowcount:
+                                    blocks.put_back(con, json.loads(r["bloecke"] or "[]"))
                         return self.send(200, {"ok": True, "geloescht": len(rows), **({"yazio_fehler": yazio_error} if yazio_error else {})})
                     people = b.get("personen")  # who ate it: ids of members, default the person asking
                     if people:
@@ -1696,23 +1739,25 @@ class H(BaseHTTPRequestHandler):
                     name = meal_info["name"] + (" mit Reis" if b.get("reis") else "") + (f" ({', '.join(swapped)})" if swapped else "") + ("" if portions == 1 else f" ({str(portions).rstrip('0').rstrip('.').replace('.', ',')} Portionen)")
                     # Yazio is one account: the person set for it (meta yazio_person), else the first one per plan entry
                     yazio_for, yid, yazio_error = None, None, None
-                    if yazio.configured():
+                    if yazio.configured() and nw["kcal"] is not None:
                         target = nutrition.yazio_person()
                         if target in people:
                             yazio_for = target
                         elif target is None and not any(r["yazio_id"] for r in before):
                             yazio_for = people[0]
-                    if yazio_for is not None or (yazio.configured() and people == [None]):
+                    if yazio_for is not None or (yazio.configured() and people == [None] and nw["kcal"] is not None):
                         try:
                             yid = yazio.log_meal(name, meal_info["datum"], meal_info["typ"], nw)
                         except shopping.Error as e:
                             yazio_error = str(e)
                     with lock, db() as con:
                         for who in people:
-                            con.execute("INSERT INTO gegessen(mealplan_id,user_id,datum,typ,name,slug,portionen,kcal,protein,fett,kh,yazio_id,am)"
-                                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            taken = blocks.take(con, meal_info["bloecke"], portions) if meal_info.get("bloecke") else None
+                            con.execute("INSERT INTO gegessen(mealplan_id,user_id,datum,typ,name,slug,portionen,kcal,protein,fett,kh,yazio_id,am,bloecke)"
+                                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                         (mid, who, meal_info["datum"], meal_info["typ"], meal_info["name"], meal_info["slug"], portions,
-                                         nw["kcal"], nw["protein"], nw["fett"], nw["kh"], yid if who == yazio_for else None, now()))
+                                         nw["kcal"], nw["protein"], nw["fett"], nw["kh"], yid if who == yazio_for else None, now(),
+                                         json.dumps(taken) if taken else None))
                     try:
                         stars = recipes.rating(meal_info["slug"])
                     except shopping.Error:
@@ -1765,6 +1810,8 @@ class H(BaseHTTPRequestHandler):
                     if p == "/api/schrank/kochen":  # {plan_id} or {slug, portionen}
                         if b.get("plan_id"):
                             return self.send(200, {"ok": True, "schrank": pantry.cook_plan_entry(int(b["plan_id"]))})
+                        if b.get("zutaten") is not None:  # {slug, zutaten, nr}: other amounts than the recipe's
+                            return self.send(200, {"ok": True, "schrank": pantry.cook_used(str(b.get("slug") or ""), b["zutaten"], b.get("nr"))})
                         return self.send(200, {"ok": True, "schrank": pantry.cook_free(str(b.get("slug") or ""), b.get("portionen"))})
                     if p == "/api/schrank/mealprep":  # {datum, slugs}
                         return self.send(200, {"ok": True, "schrank": pantry.cook_mealprep(str(b.get("datum") or ""), [str(s) for s in b.get("slugs") or []])})
@@ -2014,6 +2061,19 @@ class H(BaseHTTPRequestHandler):
                     cur = meta_get(con, "aufwaermen", {"state": "idle"})
                     cur.update({"state": str(b.get("state") or "idle")[:20], "note": str(b.get("note") or "")[:300], "changed": now()})
                     meta_set(con, "aufwaermen", cur)
+                    return self.send(200, cur)
+                if p == "/api/bloecke/job":  # {alle: true} = look again at every recipe the household has not checked by hand
+                    cur = meta_get(con, "bloecke", {"state": "idle"})
+                    if cur.get("state") in ("requested", "running"):
+                        return self.send(200, cur)
+                    st = {"state": "requested", "requested": now(), "alle": b.get("alle") is True}
+                    meta_set(con, "bloecke", st)
+                    jobs.wake()
+                    return self.send(200, st)
+                if p == "/api/bloecke/state":  # from the run: {state, note}
+                    cur = meta_get(con, "bloecke", {"state": "idle"})
+                    cur.update({"state": str(b.get("state") or "idle")[:20], "note": str(b.get("note") or "")[:300], "changed": now()})
+                    meta_set(con, "bloecke", cur)
                     return self.send(200, cur)
                 if p == "/api/kochideen/verwerfen":
                     meta_set(con, "kochideen_vorschlag", None)
@@ -2362,6 +2422,7 @@ def init_household():
     init_db()
     nutrition.init()
     store.init()
+    blocks.init()
     integrations.init()
     pantry.init()
     ai.init()

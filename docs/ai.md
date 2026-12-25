@@ -14,6 +14,7 @@ Kombüse's AI jobs are agent runs that use the app's own API as tools:
 | **photo** | "+ New" → photo or screenshot | creates a recipe from 1–6 images (cookbook page, screenshot, handwritten note), in the household language, tagged "From photo", nutrition estimated |
 | **photo** (dish) | "+ New" → photo of a dish | recognises a served dish on 1–6 photos (restaurant, at friends'), searches the web for the closest recipe, creates it with your photo as the recipe photo and a note on what it recognised, changed and guessed (sauces and spices stay a guess); needs web search like a refill |
 | **reheat** | "Add reheating tips" below the recipe list (shown while recipes lack them) | writes microwave watt and minutes from the fridge and frozen, standing time, a hint and an oven or pan alternative into the field `aufwaermen` of every recipe without it (`POST /api/aufwaermen/job {"alle": true}` also redoes the others); changes nothing else |
+| **blocks** | "Let the AI look" in the area Blocks (only there, never on its own) | decides once per recipe whether it suits frozen blocks, what goes into the mould, its volume and which side dish belongs to it (field `bloecke`, `POST /api/bloecke/job {"alle": true}` looks again at all recipes except those you checked by hand) |
 
 The AI never writes the plan or the shopping list directly: week plans are proposals you accept.
 
@@ -147,5 +148,5 @@ failed afterwards. Run it every 5 minutes on a machine where Claude Code is sign
 
 You can also write your own worker against the plain HTTP API: poll `GET /api/work`, set a job's state to `running`
 (`POST /api/nachschub/state`, `/api/wochenplan/state`, `/api/mealprep/state`, `/api/linkimport/state`,
-`/api/fotoimport/state`, `/api/kochideen/state`, `/api/aufwaermen/state`), do the work
+`/api/fotoimport/state`, `/api/kochideen/state`, `/api/aufwaermen/state`, `/api/bloecke/state`), do the work
 through the API, and set `done` or `failed`. See [api.md](api.md).

@@ -2,6 +2,15 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 2.0.0 – 2026-12-25
+- Neu: ein **＋** in der Mitte der Leiste. Von dort trägst du alles ein: Rezept, Einkaufsliste, Gericht für die Woche, Mealprep, Gefrierschrank, Schrank oder Kochbuch
+- Neu: Jeder stellt sich seine Leiste selbst zusammen (⚙️ → „Leiste und Startseite“). Was nicht in der Leiste steht, liegt als Kachel auf der Startseite, Entdecken und Vorrat lassen sich auch ganz ausblenden. Bestehende Konten behalten ihre Leiste, neue starten mit Start, Rezepte, Woche und Einkauf
+- Neu: **Blöcke** für alle, die Saucen und Beilagen in Silikonformen einfrieren (aus, einschalten unter ⚙️ → „Leiste und Startseite“). Du trägst deine Formen ein und wählst, wie groß ein Essen sein soll. Die Kombüse rechnet das Rezept passend um, stimmt es auf ganze Packungen ab und führt dich im Kochmodus bis zum Einfrieren. Später stellst du dir aus den Blöcken ein Essen zusammen, mit Nährwerten. Welche Rezepte sich eignen, schätzt auf Wunsch die KI einmal ein, oder du trägst es selbst ein
+- Neu: Kochst du mehr oder weniger Portionen, stehen auch in den Schritten und im Kochmodus die passenden Mengen
+- Neu: Nachricht des Betreibers (⚙️ → Haushalte, nur mit mehreren Haushalten): Sie steht bei allen auf der Startseite, bis man sie schließt
+- Nach diesem Update zeigt eine kurze Tour einmal pro Konto, was neu ist. Du findest sie danach unter ⚙️ → Über
+- Übersetzungen: Meldungen vom Server, Hinweise der KI-Läufe und Notizen in Rezepten kommen jetzt in der Sprache der App. Vorher standen viele davon in der englischen App auf Deutsch. Für API-Tokens gilt die Sprache des Haushalts, eigene Skripte sollten also auf den Statuscode achten und nicht auf den Text
+
 ## 1.6.1 – 2026-12-24
 - Mealprep-Ablauf: Läuft die KI in der App (Claude oder OpenAI-kompatibel), konnte sie den fertigen Ablauf nicht speichern („403 nicht erlaubt“), und jeder Lauf endete als fehlgeschlagen. Die Sperre für Kontoseiten traf versehentlich auch den Mealprep-Modus
 

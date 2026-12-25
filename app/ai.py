@@ -24,6 +24,7 @@ import urllib.request
 from datetime import datetime, timedelta
 
 import household
+import i18n
 import netsafe
 import store
 import secretbox
@@ -594,7 +595,7 @@ def agent(job, system, task, tools, handlers, web=True, s=None, images=None):
                 try:
                     out, err = fn(inp or {}), False
                 except Exception as e:  # noqa: BLE001  the model gets the error and can react
-                    out, err = f"{type(e).__name__}: {e}", True
+                    out, err = f"{type(e).__name__}: {i18n.tr(str(e), household.language())}", True
                 if isinstance(out, dict) and isinstance(out.get("_content"), list):  # text and images (read_video, read_photos)
                     blocks = out["_content"]
                     n = sum(1 for b in blocks if b.get("type") == "image")

@@ -124,6 +124,24 @@ def empty():
     return not auth.user_count() and not recipes
 
 
+# frozen blocks (the moulds are left out, the app asks for them): suitability, cooked ml of the dish part, side dish, its ingredient in the recipe (en, de), name of the dish part
+BLOCKS = {"chili": ("gut", 3200, "reis", 1), "dal": ("gut", 1500, "", 0), "goulash": ("gut", 2700, "", 0), "chickpea": ("gut", 1950, "reis", 1),
+          "minestrone": ("mittel", 3300, "", 0), "chickencurry": ("mittel", 1500, "reis", 1), "lasagne": ("mittel", 2500, "", 0),
+          "oats": ("nein", 0, "", 0), "pancakes": ("nein", 0, "", 0), "wrap": ("nein", 0, "", 0), "falafel": ("nein", 0, "", 0)}
+
+
+def split(key, r, L):
+    """The field `bloecke` of a demo recipe, as the AI would write it."""
+    if key not in BLOCKS:
+        return {}
+    fit, ml, side, own = BLOCKS[key]
+    why = {"gut": L("Stays juicy and tastes the same after freezing.", "Bleibt saftig und schmeckt nach dem Einfrieren wie frisch."),
+           "mittel": L("Vegetables or cream change a little, stir well after reheating.", "Gemüse oder Sahne verändern sich etwas, nach dem Aufwärmen gut umrühren."),
+           "nein": L("Best eaten fresh.", "Schmeckt nur frisch.")}[fit]
+    return {"eignung": fit, "grund": why, "name": "", "ml": ml, "beilage": side,
+            "beilage_zutaten": [z["name"] for z in r["zutaten"] if own and "asmati" in z["name"]]}
+
+
 def fill(lang="en", public=False, images=True, out=print):
     """Fill household 1 of an empty installation. Returns the counts; prints the admin password once via out."""
     lang = lang if lang in ("en", "de") else "en"
@@ -164,7 +182,7 @@ def fill(lang="en", public=False, images=True, out=print):
             data = image(img) if c else None
             if data:
                 r["notizen"].append({"titel": L("Photo", "Foto"), "text": credit_text(c, lang)})
-            saved = store.save({**r, "sprache": lang, "quelle": L("Kombüse demo recipe", "Kombüse-Demorezept")}, name=r["name"],
+            saved = store.save({**r, "bloecke": split(key, r, L), "sprache": lang, "quelle": L("Kombüse demo recipe", "Kombüse-Demorezept")}, name=r["name"],
                                rating=stars.get(key))
             if data:
                 store.save_image(saved["slug"], data)
@@ -271,9 +289,9 @@ def _meta(hid, key, value):
         c.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?,?)", (key, json.dumps(value, ensure_ascii=False)))
 
 
-def _amount(z, f):
+def _amount(z, f, point):
     q = (z["menge"] or 0) * f
-    return " ".join(x for x in (store.fmt_number(round(q, 1)) if q else "", z["einheit"]) if x)
+    return " ".join(x for x in (store.fmt_number(round(q, 1)).replace(",", point) if q else "", z["einheit"]) if x)
 
 
 def mealprep_sequence(L, day, recipes):
@@ -286,7 +304,7 @@ def mealprep_sequence(L, day, recipes):
         for want in names:
             for x in r["zutaten"]:
                 if x["name"].lower().startswith(want.lower()):
-                    out.append({"menge": _amount(x, f[r["slug"]]), "name": x["name"], "rezept": r["slug"]})
+                    out.append({"menge": _amount(x, f[r["slug"]], L(".", ",")), "name": x["name"], "rezept": r["slug"]})
                     break
         return out
 

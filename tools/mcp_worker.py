@@ -50,10 +50,11 @@ JOBS = {
     "photo": ("fotoimport", "/api/fotoimport/state", 1800, {"hint": "hinweis"}),  # images via the MCP tool read_photos
     "pantry": ("kochideen", "/api/kochideen/state", 2400, {"wish": "wunsch"}),
     "reheat": ("aufwaermen", "/api/aufwaermen/state", 2400, {}),
+    "blocks": ("bloecke", "/api/bloecke/state", 2400, {}),
     "import": (None, None, 3000, {}),
 }
 ORDER = (("refill", "refill"), ("week", "wochenplan"), ("prep", "mealprep"), ("link", "linkimport"),
-         ("photo", "fotoimport"), ("pantry", "kochideen"), ("reheat", "aufwaermen"))
+         ("photo", "fotoimport"), ("pantry", "kochideen"), ("reheat", "aufwaermen"), ("blocks", "bloecke"))
 
 
 def log(msg):

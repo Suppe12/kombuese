@@ -107,7 +107,8 @@ class SecurityTest(ServerTestCase):
 
     def test_unknown_user_login_is_refused_like_wrong_password(self):
         r = self.server.client().post("/auth/login", {"username": "gibtsnicht", "password": "irgendwas-langes"})
-        self.assertEqual((r.status, r.json()["error"]), (403, "Benutzername oder Passwort falsch"))
+        self.assertEqual(r.status, 403)
+        self.assertIn(r.json()["error"], ("Benutzername oder Passwort falsch", "Wrong username or password"))  # household language
 
 
 class SecondHouseholdTest(ServerTestCase):

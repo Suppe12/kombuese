@@ -4,6 +4,7 @@ import re
 from datetime import date
 
 import household
+import blocksplit
 import reheat
 import store
 from store import Error
@@ -17,12 +18,14 @@ def _time(r):
 
 
 def list_all():
-    out = []
+    out, last = [], store.last_planned()
     for r in store.all_recipes():
         n = r["naehrwerte"]
         out.append({"id": r["id"], "slug": r["slug"], "name": r["name"], "kategorien": r["kategorien"], "tags": r["tags"],
                     "zeit": _time(r), "portionen": r["portionen"], "kcal": n.get("kcal"), "protein": n.get("protein"),
                     "bewertung": r["bewertung"], "bild": bool(r["bild"]), "quelle": r["quelle"], "sprache": r["sprache"],
+                    "erstellt": r["erstellt"], "zuletzt": last.get(r["id"]),  # last day on the week plan, not in the future
+                    "bloecke": {k: r["bloecke"][k] for k in ("eignung", "name", "beilage", "grund")} if r["bloecke"] else None,
                     "aufwaermen": bool(r.get("aufwaermen")),  # has its own reheating field
                     "ganz": bool(r.get("ganz"))})  # only whole batches (#92)
     return out
@@ -37,6 +40,7 @@ def detail(slug):
     return {**r, "bild": bool(r["bild"]), "zutaten": ingr,
             "zutaten_text": "\n".join(store.format_line(z) for z in r["zutaten"]),
             "schritte_text": _write_blocks(r["schritte"]), "notizen_text": _write_blocks(r["notizen"]),
+            "bloecke_info": blocksplit.info(r),  # what goes into the moulds, a guess without the field bloecke
             # reheating for one portion in the household microwave, the estimate if the recipe has no field
             "aufwaermen_info": reheat.info(r, household.microwave_watt())}
 

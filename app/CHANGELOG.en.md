@@ -2,6 +2,15 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 2.0.0 – 2026-12-25
+- New: a **＋** in the middle of the bar. Everything starts there: a recipe, the shopping list, a dish for the week, meal prep, freezer, cupboard or a cookbook
+- New: everybody puts their own bar together (⚙️ → "Bar and home page"). What is not in the bar is a tile on the home page, and Discover and Pantry can be hidden completely. Existing accounts keep their bar, new ones start with Home, Recipes, Week and Shopping
+- New: **blocks** for everybody who freezes sauces and side dishes in silicone moulds (off, switch it on under ⚙️ → "Bar and home page"). Enter your moulds and choose how big a meal should be. Kombüse converts the recipe, tunes it to whole packs and takes you through the cooking mode up to the freezer. Later you put a meal together from the blocks, with its nutrition. The AI can look once at which recipes suit, or you enter it yourself
+- New: when you cook more or fewer servings, the steps and the cooking mode show the right amounts too
+- New: message from the operator (⚙️ → Households, only with several households): it shows on everybody's home page until they close it
+- After this update a short tour shows once per account what is new. You find it again under ⚙️ → About
+- Translations: messages from the server, notes of AI runs and notes in recipes now come in the language of the app. Many of them were in German in the English app before. API tokens get the language of the household, so scripts of your own should look at the status code and not at the text
+
 ## 1.6.1 – 2026-12-24
 - Meal prep sequence: when the AI runs inside the app (Claude or OpenAI-compatible), it could not save the finished sequence ("403 nicht erlaubt") and every run ended as failed. The ban on account pages also hit the meal prep mode by mistake
 

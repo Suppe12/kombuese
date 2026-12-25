@@ -91,6 +91,13 @@ def init():
             # existed count as having seen it; accounts that never signed in still get it on their first sign-in.
             c.execute("ALTER TABLE users ADD COLUMN tour_seen TEXT")
             c.execute("UPDATE users SET tour_seen=? WHERE last_login IS NOT NULL", (now(),))
+        if "nav" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+            # The bar became adjustable. Accounts in use keep the six areas they know in it (nav) and get the short tour of
+            # what changed once (news_tour), unless they still have the first tour ahead of them, which explains it too.
+            for col in ("nav", "news_tour", "motd_seen"):
+                c.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT")
+            c.execute("UPDATE users SET nav=? WHERE last_login IS NOT NULL", (json.dumps(NAV_BEFORE),))
+            c.execute("UPDATE users SET news_tour=? WHERE tour_seen IS NOT NULL", (NEWS_TOUR,))
 
 
 # ---------- passwords ----------
@@ -208,6 +215,52 @@ def set_tour_seen(uid, seen=True):
     with store.lock, store.con() as c:
         c.execute("UPDATE users SET tour_seen=? WHERE id=?", (now() if seen else None, uid))
     return {"ok": True, "tour_seen": bool(seen)}
+
+
+def news_tour(uid):
+    """Name of the "what changed" tour this account still has to see, or None."""
+    with store.con() as c:
+        r = c.execute("SELECT news_tour FROM users WHERE id=?", (uid,)).fetchone()
+    return (r and r["news_tour"]) or None
+
+
+def news_tour_done(uid):
+    with store.lock, store.con() as c:
+        c.execute("UPDATE users SET news_tour=NULL WHERE id=?", (uid,))
+    return {"ok": True, "news_tour": None}
+
+
+# ---------- where the areas of the app are, per account ----------
+AREAS = ("home", "deck", "recipes", "week", "pantry", "blocks", "shop")  # in this order in the bar
+NAV_NEW = {"bar": ["home", "recipes", "week", "shop"], "off": ["blocks"]}  # new accounts; neither bar nor off = tile on the start page
+NAV_BEFORE = {"bar": ["home", "deck", "recipes", "week", "pantry", "shop"], "off": ["blocks"]}  # the fixed bar before 2.0
+CAN_BE_OFF = ("deck", "pantry", "blocks")
+NEWS_TOUR = "bar"  # name of the current "what changed" tour (index.html), a later one gets another name
+
+
+def _nav(v):
+    """{"bar": [...], "off": [...]} with known areas only, in the fixed order; the start page is always in the bar."""
+    v = v if isinstance(v, dict) else {}
+    bar, off = (v.get(k) if isinstance(v.get(k), list) else [] for k in ("bar", "off"))
+    off = [a for a in CAN_BE_OFF if a in off]
+    return {"bar": [a for a in AREAS if a == "home" or (a in bar and a not in off)], "off": off}
+
+
+def nav(uid):
+    with store.con() as c:
+        r = c.execute("SELECT nav FROM users WHERE id=?", (uid,)).fetchone()
+    try:
+        v = json.loads(r["nav"]) if r and r["nav"] else NAV_NEW
+    except ValueError:
+        v = NAV_NEW
+    return _nav(v)
+
+
+def set_nav(uid, v):
+    v = _nav(v)
+    with store.lock, store.con() as c:
+        c.execute("UPDATE users SET nav=? WHERE id=?", (json.dumps(v), uid))
+    return v
 
 
 # ---------- sessions ----------

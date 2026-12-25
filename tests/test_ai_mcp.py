@@ -127,7 +127,7 @@ class AiSettingsTest(ServerTestCase):
         tok = self.token("api")["token"]
         w = self.ok(self.server.client(token=tok).get("/api/work"))
         self.assertEqual(w["ai"], "app")
-        for k in ("refill", "wochenplan", "linkimport", "mealprep", "kochideen", "fotoimport", "aufwaermen"):
+        for k in ("refill", "wochenplan", "linkimport", "mealprep", "kochideen", "fotoimport", "aufwaermen", "bloecke"):
             self.assertEqual(w[k], {"state": "idle"}, k)
         self.assertEqual(w["likes_pending"], 0)
         self.assertEqual(self.ok(self.admin.get("/api/ai/status"))["provider"], "openai")
@@ -244,7 +244,7 @@ class McpTest(ServerTestCase):
         self.assertIn("inputSchema", tools["kombuese_api"])
         self.assertIn("web_fetch", {t["name"] for t in self.result("tools/list", {}, path="/mcp?web=1")["tools"]})
         prompts = {p["name"]: p for p in self.result("prompts/list", {})["prompts"]}
-        self.assertEqual(set(prompts), {"refill", "import", "link", "week", "swap", "prep", "pantry", "photo", "reheat"})
+        self.assertEqual(set(prompts), {"refill", "import", "link", "week", "swap", "prep", "pantry", "photo", "reheat", "blocks"})
         self.assertTrue(any(a["name"] == "url" and a["required"] for a in prompts["link"]["arguments"]))
         self.assertEqual(self.result("ping", {}), {})
 

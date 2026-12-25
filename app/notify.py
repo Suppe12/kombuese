@@ -9,6 +9,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import household
+import i18n
 import integrations
 import netsafe
 import push
@@ -80,7 +82,7 @@ def send(text, title="", only=None, view=""):
 
 
 def test(name):
-    r = send("Testnachricht aus der Kombüse ✓", "Kombüse", only=name)
+    r = send(i18n.tr("Testnachricht aus der Kombüse ✓", household.language()), "Kombüse", only=name)
     if r["errors"]:
         raise Error(f"{name}: {r['errors'][name]}")
     return {"ok": True}

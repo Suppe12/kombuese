@@ -1,8 +1,10 @@
 """Week view for Kombüse: the week plan Monday to Sunday and the nutrients per meal (for Yazio).
 The data comes from store.py (Mealie before)."""
+import json
 import re
 from datetime import date, timedelta
 
+import blocks
 import household
 import store
 from store import Error
@@ -23,7 +25,8 @@ def plan(start=None):
             "id": e["id"], "date": e["date"], "typ": e["typ"], "titel": (r or {}).get("name") or title or "?",
             "rezept": r, "scale": e["scale"], "text": text,
             "rest": bool(LEFTOVER.match(title)),  # "Rest: …" or "Leftovers: …" (English)
-            "gefroren": bool(LEFTOVER.match(title)) and bool(re.search(r"eingefroren|frozen|❄", text + title, re.I)),
+            "bloecke": e["bloecke"],
+            "gefroren": bool(e["bloecke"]) or bool(LEFTOVER.match(title)) and bool(re.search(r"eingefroren|frozen|❄", text + title, re.I)),
         })
     out.sort(key=lambda x: (x["date"], ORDER.get(x["typ"], 9)))
     return {"start": str(monday), "ende": str(sunday), "heute": str(date.today()), "eintraege": out}
@@ -40,6 +43,11 @@ def meal(entry_id):
     """One plan entry with its recipe and nutrients per serving. Leftover entries without a recipe are found
         by the recipe name in the title ("Rest: Chicken Teriyaki")."""
     e, r = _entry(entry_id)
+    if e["bloecke"]:  # a meal of frozen blocks: the entry itself knows the nutrients
+        meal_ = json.loads(e["bloecke"])
+        nw = blocks.nutrients(meal_) or dict.fromkeys(blocks.NW)  # eaten counts without figures too: the blocks are gone
+        return {"id": e["id"], "datum": e["datum"], "typ": e["typ"], "name": e["titel"], "slug": "", "pro_portion": nw,
+                "beilage_reis": False, "kategorie": "haupt", "einfrieren": True, "monate": 3, "bloecke": meal_}
     if not r:
         raise Error("Kein Rezept zu diesem Eintrag, bitte in Yazio selbst eintragen")
     return {"id": e["id"], "datum": e["datum"], "typ": e["typ"], **recipe(r["slug"])}
@@ -51,7 +59,9 @@ def _entry(entry_id):
     e = store.plan_entry(int(entry_id))
     r = store.recipe(e["rezept_id"]) if e["rezept_id"] else None
     entry_title = (e["titel"] or "").strip()
-    if not r and entry_title:
+    if e["bloecke"]:
+        r = blocks.recipe_of(json.loads(e["bloecke"]))
+    elif not r and entry_title:
         name = household.strip_leftover(entry_title)  # "Rest: …" or "Leftovers: …"
         r = store.find_recipe(name)
     return e, r

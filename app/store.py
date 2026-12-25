@@ -22,6 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 
 import config  # noqa: E402
+import blocksplit  # noqa: E402
 import reheat  # noqa: E402
 
 DATA = config.DATA
@@ -302,6 +303,7 @@ def normalize(d):
         "notizen": [{"titel": s(n.get("titel"), 200), "text": s(n.get("text"), 5000)} for n in notes if isinstance(n, dict) and s(n.get("text"))],
         "quelle": s(d.get("quelle"), 1000),
         "aufwaermen": reheat.normalize(d.get("aufwaermen")),  #, reheat.py; {} = not set
+        "bloecke": blocksplit.normalize(d.get("bloecke")),  # frozen blocks, blocksplit.py; {} = not set
         "sprache": d.get("sprache") if d.get("sprache") in ("de", "en") else "",  #, empty = household language
         "ganz": d.get("ganz") is True,  # only whole batches (a loaf, a tray of muffins): plan and list round up, see whole()
     }
@@ -313,6 +315,7 @@ def _row(r):
     d = json.loads(r["daten"])
     d.setdefault("sprache", "de")  # older recipes
     d.setdefault("aufwaermen", {})  # older recipes
+    d.setdefault("bloecke", {})  # older recipes
     d.setdefault("ganz", False)  # older recipes (#92)
     return {"id": r["id"], "slug": r["slug"], "name": r["name"], "bewertung": r["bewertung"], "bild": r["bild"],
             "erstellt": r["erstellt"], "geaendert": r["geaendert"], **d}
@@ -324,6 +327,13 @@ def recipe(slug_or_id):
     if not r:
         raise Error("Rezept nicht gefunden")
     return _row(r)
+
+
+def last_planned():
+    """{recipe id: last day up to today on which it was on the week plan}."""
+    with con() as c:
+        return {r["rezept_id"]: r["d"] for r in c.execute(
+            "SELECT rezept_id, MAX(datum) AS d FROM plan WHERE rezept_id IS NOT NULL AND datum<=? GROUP BY rezept_id", (str(date.today()),))}
 
 
 def find_recipe(name):
@@ -354,6 +364,9 @@ def save(recipe_data, slug=None, name=None, rid=None, rating=None, created=None)
         if slug and not old:
             raise Error("Rezept nicht gefunden")
         base_data = json.loads(old["daten"]) if old else {}
+        hand = blocksplit.normalize(base_data.get("bloecke"))
+        if hand.get("hand") and isinstance(recipe_data.get("bloecke"), dict) and recipe_data["bloecke"].get("hand") is not True:
+            recipe_data = {**recipe_data, "bloecke": hand}  # checked by the household: an AI run does not change it
         d = normalize({**base_data, **{k: v for k, v in recipe_data.items() if k not in ("id", "slug", "name", "bewertung", "bild")}})
         if not d["sprache"]:  # new recipes in the household language, old recipes were German
             import household
@@ -506,6 +519,7 @@ def plan_week(monday, sunday):
     out = []
     for e in rows:
         out.append({"id": e["id"], "date": e["datum"], "typ": e["typ"], "titel_roh": e["titel"], "text": e["text"], "scale": e["scale"],
+                    "bloecke": json.loads(e["bloecke"]) if e["bloecke"] else None,  # a meal of frozen blocks (blocks.py)
                     "rezept": {"id": e["rezept_id"], "slug": e["slug"], "name": e["rname"],
                                "portionen": json.loads(e["daten"])["portionen"]} if e["slug"] else None})
     return out
@@ -719,11 +733,12 @@ def remove_items(ids):
 
 
 # ---------- calendar (iCal for Home Assistant) ----------
-TYPE_NAMES = {"breakfast": "Frühstück", "lunch": "Mittagessen", "dinner": "Abendessen", "side": "Beilage", "snack": "Snack"}
+TYPE_NAMES = {"de": {"breakfast": "Frühstück", "lunch": "Mittagessen", "dinner": "Abendessen", "side": "Beilage", "snack": "Snack"},
+              "en": {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "side": "Side", "snack": "Snack"}}
 TYPE_TIMES = {"breakfast": ("0730", "0800"), "lunch": ("1230", "1300"), "dinner": ("1830", "1930"), "side": ("1000", "1100"), "snack": ("1600", "1615")}
 
 
-def ical(meal_types=None, days_back=14, days_ahead=42):
+def ical(meal_types=None, days_back=14, days_ahead=42, lang="de"):
     """Week plan as iCal, optionally only some meals (meal_types, e.g. ["lunch", "dinner"] for the HA overview)."""
     today = date.today()
     with con() as c:
@@ -740,7 +755,7 @@ def ical(meal_types=None, days_back=14, days_ahead=42):
         title = e["rname"] or e["titel"] or "?"
         out += ["BEGIN:VEVENT", f"UID:kombuese-plan-{e['id']}@kombuese", f"DTSTAMP:{stamp}",
                 f"DTSTART:{d}T{start}00", f"DTEND:{d}T{until}00",  # local time without time zone
-                f"SUMMARY:{esc(TYPE_NAMES.get(e['typ'], '') + ': ' + title)}", f"DESCRIPTION:{esc(e['text'])}",
+                f"SUMMARY:{esc(TYPE_NAMES[lang].get(e['typ'], '') + ': ' + title)}", f"DESCRIPTION:{esc(e['text'])}",
                 f"CATEGORIES:{e['typ']}", "END:VEVENT"]
     out.append("END:VCALENDAR")
     return "\r\n".join(_fold(z) for z in out) + "\r\n"

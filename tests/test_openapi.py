@@ -229,7 +229,7 @@ class SpecProbeTest(ServerTestCase):
             return True
         if r.status == 404 and "json" in (r.header("content-type") or ""):
             try:
-                return r.json().get("error") == "unbekannt"
+                return r.json().get("error") in ("unbekannt", "unknown")  # in the household language
             except ValueError:
                 return False
         return False

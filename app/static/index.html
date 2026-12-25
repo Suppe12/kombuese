@@ -157,10 +157,55 @@ textarea, input { width: 100%; max-width: 360px; font: inherit; font-size: 16px;
 @keyframes s { to { transform: rotate(360deg); } }
 
 /* Bottom navigation */
-.bnav { display: flex; border-top: 1px solid var(--line); background: var(--card); padding: 4px 4px 2px; }
+.bnav { display: flex; align-items: flex-start; border-top: 1px solid var(--line); background: var(--card); padding: 4px 4px 2px; position: relative; z-index: 8; }
+.bnav > div { flex: 1 1 0; min-width: 0; display: flex; }
+.bnav [hidden] { display: none; }
+/* Frozen blocks */
+.vrow .th { width: 40px; height: 40px; border-radius: 10px; background: var(--chip) center/cover; flex: none; display: grid; place-items: center; font-size: 18px; }
+.fbpart { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-top: 10px; }
+.fbline { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 15px; }
+.fbline > span:first-child { flex: 1; min-width: 0; }
+.fbline > .tag, .fbline .step { flex: none; }
+.fbline > input:not([type=checkbox]) { width: 90px; text-align: right; }
+.moulds { display: flex; gap: 10px; margin: 8px 0 4px; flex-wrap: wrap; }
+.mould { flex: 1 1 110px; max-width: 180px; display: grid; gap: 5px; padding: 6px; border-radius: 12px; background: #24699f; }
+.mould i { aspect-ratio: 3/2; border-radius: 6px; background: rgba(0,0,0,.28); background-image: linear-gradient(to top, var(--c, transparent) var(--f, 0%), transparent 0); }
+.qn { color: var(--accent); font-weight: 700; }
+/* The + in the middle: always centred, whatever the number of areas left and right of it */
+.bnav button.plus { flex: none; width: 54px; height: 54px; margin: -14px 3px 0; padding: 0; border-radius: 50%; background: var(--accent); color: #fff;
+  box-shadow: 0 0 0 5px var(--card), 0 3px 10px rgba(0,0,0,.3); display: grid; place-items: center; }
+.bnav .plus svg { width: 26px; height: 26px; transition: transform .18s; }
+.bnav .plus[aria-expanded=true] svg { transform: rotate(45deg); }
+.bnav.tight button { font-size: 10px; letter-spacing: -.3px; }
+.bnav.full { padding-left: 0; padding-right: 0; }
+.bnav.full button.plus { width: 48px; height: 48px; margin: -10px 1px 0; }
+.bnav.full .badge { left: auto; right: 0; padding: 0 4px; }
+.plusbg { position: fixed; inset: 0; z-index: 7; background: rgba(0,0,0,.35); display: none; align-items: flex-end; justify-content: center;
+  padding: 16px 14px calc(96px + env(safe-area-inset-bottom)); }
+.plusbg.on { display: flex; }
+.plusmenu { width: 100%; max-width: 360px; max-height: 100%; overflow-y: auto; background: var(--card); border-radius: 20px; padding: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.35); animation: plusup .16s ease-out; }
+@keyframes plusup { from { transform: translateY(14px); } }
+body:has(.tour.on) .plusmenu { animation: none; }  /* the tour measures it right away */
+@media (prefers-reduced-motion: reduce) { .plusmenu { animation: none; } .bnav .plus svg { transition: none; } }
+.plusmenu button, .mrow { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; border-radius: 14px; padding: 5px 10px; min-height: 50px; }
+.plusmenu button:active, .mrow:active { background: var(--chip); }
+.plusmenu i, .mrow i { font-style: normal; font-size: 23px; width: 32px; text-align: center; flex: none; }
+.plusmenu b, .mrow b { display: block; font-size: 16px; font-weight: 600; line-height: 1.25; }
+.plusmenu small, .mrow small { color: var(--muted); font-size: 13px; }
+.mrow .th { width: 40px; height: 40px; border-radius: 10px; background: var(--chip) center/cover; flex: none; display: grid; place-items: center; font-size: 18px; }
+.srow { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--line); }
+.srow:last-child { border-bottom: 0; }
+.srow > i { font-style: normal; font-size: 21px; width: 28px; text-align: center; flex: none; }
+.srow > b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 12px; padding: 3px; flex: none; }
+.seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 8px 10px; border-radius: 9px; }
+.seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.motd { display: flex; align-items: flex-start; gap: 10px; background: var(--card); border-left: 4px solid var(--accent); border-radius: 14px; padding: 10px 6px 10px 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.motd p { flex: 1; min-width: 0; margin: 0; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+.motd button { flex: none; width: 40px; height: 40px; margin: -4px 0; border: 0; background: none; color: var(--muted); font-size: 16px; }
 /* The tab bar reaches down to the screen edge: the home indicator area of phones without a home button
    (iPhone X and later, any aspect ratio) is part of the bar instead of an empty band below it. */
-.version { background: var(--card); color: var(--muted); color: color-mix(in srgb, var(--muted) 75%, transparent); font-size: 9.5px; text-align: center; letter-spacing: .2px;
+.version { position: relative; z-index: 8; background: var(--card); color: var(--muted); color: color-mix(in srgb, var(--muted) 75%, transparent); font-size: 9.5px; text-align: center; letter-spacing: .2px;
   padding: 0 0 max(3px, calc(env(safe-area-inset-bottom) - 16px)); }
 .changelog h4 { margin: 14px 0 4px; font-size: 15px; }
 .changelog ul { margin: 0; padding-left: 18px; }
@@ -273,11 +318,11 @@ textarea, input { width: 100%; max-width: 360px; font: inherit; font-size: 16px;
   box-shadow: 0 2px 8px rgba(0,0,0,.06); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .recipe .acts button i { font-style: normal; font-size: 20px; }
 .recipe .portbar { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
-.recipe ul.ing { list-style: none; padding: 0; margin: 4px 0 0; }
-.recipe ul.ing li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-.recipe ul.ing li .q { min-width: 76px; color: var(--accent); font-weight: 600; text-align: right; flex: none; }
-.recipe ul.ing li small { color: var(--muted); }
-.recipe ul.ing li.sub { border: 0; padding-top: 12px; font-weight: 700; font-size: 13px; color: var(--muted); }
+ul.ing { list-style: none; padding: 0; margin: 4px 0 0; }
+ul.ing li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+ul.ing li .q { min-width: 76px; color: var(--accent); font-weight: 600; text-align: right; flex: none; }
+ul.ing li small { color: var(--muted); }
+ul.ing li.sub { border: 0; padding-top: 12px; font-weight: 700; font-size: 13px; color: var(--muted); }
 .recipe ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 4px 0 0; }
 .recipe ol.steps li { counter-increment: s; position: relative; padding: 10px 0 10px 40px; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.45; }
 .recipe ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 9px; width: 28px; height: 28px; border-radius: 50%;
@@ -454,7 +499,9 @@ header h1 { cursor: pointer; }
 .hai.full .bar i { background: var(--nope); }
 .hai small { display: block; color: var(--muted); margin-top: 4px; }
 .hai small.hwait { color: var(--plan); }
-.htiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.htiles { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.hset { text-align: center; margin: 12px 0 18px; font-size: 13px; }
+.hset a { color: var(--muted); display: inline-block; padding: 8px; }
 .htile { background: var(--card); border-radius: 16px; padding: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .htile i { font-style: normal; font-size: 20px; }
 .htile b { font-size: 24px; line-height: 1.1; }
@@ -473,7 +520,8 @@ header h1 { cursor: pointer; }
   .btn.ghost:hover:not(:disabled), .hbtn:hover, .weekbar button:hover, .step button:hover, .wline button:hover, .cook .top button:hover,
     .cook .nav button:hover:not(:disabled), .recipe .acts button:hover, .row .acts button:hover, .stars button:hover { filter: brightness(.94); }
   .rfilter button:hover:not(.on), .pick button:hover:not(.on), .meals button:hover:not(.on), .wopts button:hover:not(.on) { border-color: var(--muted); }
-  .bnav button:hover:not(.on) { color: var(--ink); }
+  .bnav button:hover:not(.on):not(.plus) { color: var(--ink); }
+  .plusmenu button:hover, .mrow:hover { background: var(--chip); }
   .ctl:hover:not(:disabled) { transform: scale(1.07); }
   .recipe ol.steps li:hover::before { filter: brightness(1.1); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -494,7 +542,14 @@ header h1 { cursor: pointer; }
   header > .hbtn:last-child { grid-column: 6; }
   .hbtn { font-size: 14px; padding: 8px 14px; }
   .bnav { grid-row: 1; grid-column: 3; align-self: center; border: 0; background: none; padding: 0; gap: 2px; }
-  .bnav button { flex: none; flex-direction: row; gap: 7px; font-size: 14px; padding: 8px 13px; border-radius: 10px; }
+  .bnav > div { flex: none; gap: 2px; }
+  .bnav button, .bnav.tight button { flex: none; flex-direction: row; gap: 7px; font-size: 14px; letter-spacing: 0; padding: 8px 13px; border-radius: 10px; }
+  .bnav { align-items: center; }
+  .bnav.full button { padding: 8px 9px; gap: 5px; }
+  @media (max-width: 1239px) { .bnav.full button:not(.plus) i { display: none; } }
+  .bnav button.plus, .bnav.full button.plus { width: 38px; height: 38px; margin: 0 8px; padding: 0; box-shadow: none; }
+  .bnav .plus svg { width: 20px; height: 20px; }
+  .plusbg { align-items: flex-start; padding: calc(var(--bar) + 8px) 14px 16px; }
   .bnav button i { font-size: 17px; }
   .bnav button.on { background: var(--chip); }
   .bnav .badge { position: static; margin-left: 0; }
@@ -654,6 +709,8 @@ header h1 { cursor: pointer; }
 .tour.on { display: block; }
 .tspot { position: fixed; border-radius: 14px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(15, 10, 6, .68); pointer-events: none;
   transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; }
+.tspot.tap::after { content: ''; position: absolute; inset: -4px; border-radius: 18px; border: 3px solid var(--accent); animation: ttap 1.3s ease-out infinite; }
+@keyframes ttap { from { transform: none; opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
 .tspot.none { left: 50%; top: 40%; width: 0; height: 0; border: 0; }
 .tspot.jump { transition: none; }  /* from a step without an element: appear in place instead of flying in from the middle */
 .tbox { position: fixed; left: 16px; right: 16px; max-width: 380px; margin: 0 auto; background: var(--card); color: var(--ink);
@@ -673,7 +730,7 @@ header h1 { cursor: pointer; }
 .tbox.down .tarr { top: -6px; }
 .tbox.mid .tarr { display: none; }
 @media (min-width: 600px) { .tbox:not(.mid) { right: auto; width: 360px; margin: 0; } }
-@media (prefers-reduced-motion: reduce) { .tspot { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tspot { transition: none; } .tspot.tap::after { animation: none; } }
 </style>
 </head>
 <body>
@@ -703,6 +760,7 @@ header h1 { cursor: pointer; }
   </section>
   <section class="view" id="v-week"><div class="weekbar"><button onclick="weekNav(-7)">‹</button><b id="weekTitle" data-t="week.week">Week</b><button onclick="weekNav(7)">›</button></div><div id="week" class="scroll"></div></section>
   <section class="view" id="v-pantry"><div id="pantry" class="scroll"></div></section>
+  <section class="view" id="v-blocks"><div id="blocks" class="scroll"></div></section>
   <section class="view" id="v-shop"><div id="shop"></div><div class="shopbar" id="shopBar"></div></section>
   <section class="view" id="v-likes"><div id="likes"></div></section>
   <section class="view" id="v-settings">
@@ -716,13 +774,18 @@ header h1 { cursor: pointer; }
     <div id="recipes" class="scroll"></div>
   </section>
 </main>
-<nav class="bnav">
+<div class="plusbg" id="plus" onclick="if (event.target === this) plusMenu(false)"></div>
+<nav class="bnav" id="bnav"><div id="navL">
   <button id="t-home" class="on" onclick="show('home')" data-t="nav.home"><i>🏠</i>Home</button>
   <button id="t-deck" onclick="show('deck')" data-t="nav.discover"><i>🃏</i>Discover</button>
   <button id="t-recipes" onclick="show('recipes')" data-t="nav.recipes"><i>📖</i>Recipes</button>
   <button id="t-week" onclick="show('week')" data-t="nav.week"><i>📅</i>Week</button>
   <button id="t-pantry" onclick="show('pantry')" data-t="nav.pantry"><i>🧊</i>Pantry<span id="npantry"></span></button>
-  <button id="t-shop" onclick="show('shop')" data-t="nav.shop"><i>🛒</i>Shopping<span id="nshop"></span></button>
+  <button id="t-blocks" onclick="show('blocks')" data-t="nav.blocks" hidden><i>🧱</i>Blocks</button>
+  <button id="t-shop" onclick="show('shop')" data-t="nav.shop"><i>🛒</i>Shopping<span id="nshop"></span></button></div>
+  <button class="plus" id="plusBtn" onclick="plusMenu(!$('#plus').classList.contains('on'))" aria-expanded="false" aria-haspopup="menu" aria-label="Add" data-t-aria-label="plus.title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <div id="navR"></div>
 </nav>
 <div class="version" id="version" onclick="openSettings('versionSheet')"></div>
 <div class="recipe" id="recipe"></div>
@@ -731,7 +794,7 @@ header h1 { cursor: pointer; }
 <div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div class="in" id="sheetIn"></div></div>
 <div class="toast" id="toast"></div>
 <div class="utoast" id="utoast"><span></span><button data-t="common.undo">↶ Undo</button></div>
-<div class="tour" id="tour"><div class="tspot none" id="tourSpot"></div><div class="tbox mid" id="tourBox" role="dialog" aria-modal="true" aria-labelledby="tourH"></div></div>
+<div class="tour" id="tour" onclick="tourTap(event)"><div class="tspot none" id="tourSpot"></div><div class="tbox mid" id="tourBox" role="dialog" aria-modal="true" aria-labelledby="tourH"></div></div>
 
 <script src="i18n.js"></script>
 <script>
@@ -755,6 +818,7 @@ let stack = [], done = [], status = {};
 let CONFIG = { urls: [], https_url: '', author: '' };
 fetch('api/config').then(x => x.json()).then(c => { CONFIG = c; }).catch(() => {});
 const httpsHint = () => CONFIG.https_url ? ` (${CONFIG.https_url.replace(/^https:\/\//, '')})` : '';
+const noteTitle = x => /^mealprep \/ reste$/i.test(String(x).trim()) ? t('recipe.mealprepNote') : x;  // fixed title of the AI's note, the app reads it by this name
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Security review: text as a JS string inside an onclick="…" attribute. esc() alone is not enough there, the browser
 // turns &#39; back into ' before the script runs; JSON.stringify quotes and escapes, esc() keeps the attribute intact
@@ -880,6 +944,7 @@ async function setList() {
         .map(([k, i, l, d]) => `<button class="${themeMode() === k ? 'on' : ''}" title="${theme}: ${l}" onclick="setTheme('${k}')"><i>${i} ${l}</i><em>${d}</em></button>`).join('')}</div></div></div>`;
   // Two columns on the desktop, one after the other on the phone: device, account, household | services, admins, about
   $('#setList').innerHTML = '<div class="scol">' + grp(t('settings.gDevice'), `${dev}
+      ${ME && ME.via === 'session' ? `<div class="mpl">${item('🧩', 'navSheet', t('bar.title'), t('bar.settingsInfo'))}</div>` : ''}
       ${ME ? `<div class="mpl">${item('🔔', 'notifSheet', t('settings.notif'), t('settings.notifInfo'))}</div>` : ''}`)
     + grp(t('settings.account'), ME ? `<div class="mpl">${item('👤', 'accountSheet', t('settings.account'), esc(ME.display_name || ME.username) + (admin ? ' · Admin' : ''), 1)}
       ${act('🚪', 'signOut()', t('account.signOut'), t('settings.signOutInfo'))}</div>` : '')
@@ -891,7 +956,7 @@ async function setList() {
         ${act('📖', "window.open('api/docs', '_blank', 'noopener')", t('tokens.docs'), t('settings.docsInfo'))}
         ${item('💾', 'backupSheet', t('settings.backup'), t('settings.backupInfo'))}</div>`) : '')
     + grp(t('settings.gAbout'), `<div class="mpl">${item('ℹ️', 'versionSheet', t('settings.whatsNew'), V ? 'v' + esc(V.version) + ' by ' + esc(V.autor) : '', 1)}
-      ${ME && ME.via === 'session' ? act('🧭', 'tourStart()', t('tour.again'), t('tour.againInfo')) : ''}
+      ${ME && ME.via === 'session' ? act('🧭', 'tourStart()', t('tour.again'), t('tour.againInfo')) + act('✨', `tourStart('news')`, t('news.again'), t('news.againInfo')) : ''}
       ${V ? link('📜', V.source_url, t('version.source'), t('settings.sourceInfo')) : ''}</div>`) + '</div>';
 }
 // ----- Connections: Bring, Yazio, Telegram, ntfy; passwords never come back into the app -----
@@ -994,7 +1059,7 @@ async function householdSave() {
 // ----- AI inside the app: provider, model, key, cost limits, runs -----
 const AI_PROVIDERS = { extern: ['ai.external', 'ai.externalInfo'], anthropic: ['ai.anthropic', 'ai.anthropicInfo'],
   openai: ['ai.openai', 'ai.openaiInfo'], off: ['ai.off', 'ai.offInfo'] };
-const aiJob = job => ['refill', 'import', 'link', 'week', 'swap', 'prep', 'test', 'reheat'].includes(job) ? t('ai.job.' + job) : esc(job);
+const aiJob = job => ['refill', 'import', 'link', 'week', 'swap', 'prep', 'test', 'reheat', 'blocks'].includes(job) ? t('ai.job.' + job) : esc(job);
 let AIDATA = null;
 let AI_HH = null;  // {id, name}: the operator sets the AI of another household (⚙️ → Households → 🤖), else null = own household
 function aiOwn() { return aiSheet(null); }  // from ⚙️: always the own household (setOpen calls window[fn])
@@ -1094,7 +1159,7 @@ async function videoSheet() {
     </div>
     ${chk('vdUp', s.autoupdate, t('video.autoupdate'))}
     <div class="note" style="font-size:13px">yt-dlp: <b>${esc(st.ytdlp || t('video.missing'))}</b>${st.ytdlp_own ? ' ' + t('video.updated') : ''} · ffmpeg: <b>${esc(st.ffmpeg || t('video.missing'))}</b>${st.whisper_api ? ' · Whisper: ' + esc(t('video.api.' + st.whisper_api)) : ''}
-      ${st.last_update && !st.last_update.ok ? `<br>✗ ${esc(st.last_update.note || '')}` : ''}</div>
+      ${st.last_update && !st.last_update.ok ? `<br>✗ ${esc(srv(st.last_update.note || ''))}` : ''}</div>
     <p class="muted" style="font-size:13px">${t('video.privacy')}</p>
     <div class="row2"><button class="btn" onclick="videoSave()">${t('common.save')}</button>
       <button class="btn ghost" onclick="videoTest()">${t('common.test')}</button>
@@ -1121,7 +1186,7 @@ async function videoTest() {
 async function videoUpdate() {
   $('#vdR').innerHTML = `<div class="note">${t('video.updating')}</div>`;
   const r = await api('video/update', { confirm: true }).catch(offline);
-  $('#vdR').innerHTML = `<div class="note">${r.ok ? '✓ ' + esc(r.note || '') : '✗ ' + esc(r.error || r.note || '')}</div>`;
+  $('#vdR').innerHTML = `<div class="note">${r.ok ? '✓ ' + esc(srv(r.note || '')) : '✗ ' + esc(srv(r.error || r.note || ''))}</div>`;
   if (r.ok) setTimeout(videoSheet, 1500);
 }
 // ----- Backup and moving house: download everything as one .tar.gz and restore it on an installation -----
@@ -1242,7 +1307,7 @@ async function prefsSave(id) {
   const r = await api('members/' + id, { display_name: $('#pfN').value.trim(), diet: on ? on.dataset.k : '', no_spicy: $('#pfS').checked,
     dislikes: $('#pfX').value, notes: $('#pfT').value }).catch(offline);
   if (r.error) return toast(r.error);
-  if (id === ME.id) ME = await fetch('api/me').then(x => x.json()).catch(() => ME);
+  if (id === ME.id) { ME = await fetch('api/me').then(x => x.json()).catch(() => ME); navSet(ME.nav); }
   toast(t('common.saved')); HH = null;
   if (ME.role === 'admin') householdSheet(); else accountSheet();
 }
@@ -1285,7 +1350,12 @@ async function inviteRevoke(id) {
 const hhAi = a => [t((AI_PROVIDERS[a.provider] || [a.provider])[0]), a.model, ['anthropic', 'openai'].includes(a.provider) && a.day_budget ? t('ai.perDay', { usd: usd(a.day_budget) }) : '', a.managed ? '🔒' : '']
   .filter(Boolean).join(' · ');
 const HH_NAMES = {};
-let POOL_ON = false;
+let POOL_ON = false, MOTD = {};
+async function motdSave() {  // message of the operator to all households
+  const r = await api('households/motd', { text: $('#hhMotd').value }).catch(offline);
+  if (r.error) return toast(r.error);
+  toast(t(r.text ? 'motd.saved' : 'motd.removed')); refreshStatus(); householdsSheet();
+}
 async function householdPool(on) {  // recipe pool between the households (#71), instance admins
   const r = await api('households/pool', { on }).catch(offline);
   if (!r || r.error) return toast((r && r.error) || t('common.unreachable'));
@@ -1295,6 +1365,7 @@ async function householdPool(on) {  // recipe pool between the households (#71),
 async function householdsSheet(fresh) {  // instance admins: further households of this installation
   AI_HH = null;
   POOL_ON = !!((await fetch('api/households/pool').then(json).catch(() => null)) || {}).on;
+  MOTD = (await fetch('api/households/motd').then(json).catch(() => null)) || {};
   const l = await fetch('api/households').then(json).catch(() => null);
   if (!Array.isArray(l)) return toast((l && l.error) || t('common.unreachable'));
   const name = h => esc(h.name || t('hh.unnamed', { n: h.id }));
@@ -1304,6 +1375,9 @@ async function householdsSheet(fresh) {  // instance admins: further households 
     ${l.map(h => `<div class="vrow"><div class="n"><b>${name(h)}</b><small>${t('hh.members', { n: h.members })}${h.open_invites ? ' · ' + t('hh.openInvites', { n: h.open_invites }) : ''}${h.id === ME.household.id ? ' · ' + t('hh.yours') : ''}${h.ai ? '<br>🤖 ' + esc(hhAi(h.ai)) : ''}</small></div>
       ${h.id === ME.household.id ? '' : `<button class="hbtn" title="${t('ai.heading')}" onclick="aiSheet({ id: ${h.id}, name: HH_NAMES[${h.id}] })">🤖</button><button class="hbtn" title="${t('invite.create')}" onclick="householdInvite(${h.id})">✉️</button><button class="hbtn" onclick="householdRename(${h.id})">✎</button>
         ${h.members ? '' : `<button class="hbtn" onclick="householdDelete(${h.id})">🗑</button>`}`}</div>`).join('')}
+ <div class="sec">${t('motd.title')}</div><p class="muted">${t('motd.info')}</p>
+    <div class="form"><textarea id="hhMotd" rows="3" maxlength="500" placeholder="${t('motd.ph')}" aria-label="${t('motd.title')}">${esc(MOTD.text || '')}</textarea></div>
+    <div class="row2"><button class="btn" onclick="motdSave()">${t('motd.save')}</button>${MOTD.text ? `<button class="btn ghost" onclick="$('#hhMotd').value='';motdSave()">${t('motd.remove')}</button>` : ''}</div>
     <div class="sec">${t('hh.pool')}</div>
     <label class="vrow" style="gap:10px;align-items:flex-start"><input type="checkbox" id="hhPool" ${POOL_ON ? 'checked' : ''} onchange="householdPool(this.checked)" style="margin-top:3px">
       <span class="muted" style="font-size:13px">${t('hh.poolInfo')}</span></label>
@@ -1398,13 +1472,126 @@ if (location.protocol === 'http:' && !privateHost(location.hostname)) {
     $('header').after(n);
   }, 800);
 }
+// ----- The bar: which areas are in it, on the start page as a tile or switched off, per account (on all its devices).
+// All buttons stay in the page (their badges are filled whether they show or not), navRender() only sorts them -----
+const AREAS = [['home', '🏠'], ['deck', '🃏'], ['recipes', '📖'], ['week', '📅'], ['pantry', '🧊'], ['blocks', '🧱'], ['shop', '🛒']];
+const AREA_OFF = ['deck', 'pantry', 'blocks'];  // can be switched off
+const areaName = a => t({ home: 'nav.home', deck: 'nav.discover', recipes: 'nav.recipes', week: 'nav.week', pantry: 'nav.pantry', blocks: 'nav.blocks', shop: 'nav.shop' }[a]);
+let NAV = (() => { try { const v = JSON.parse(localStorage.getItem('ft-nav')); if (v && Array.isArray(v.bar) && Array.isArray(v.off)) return v; } catch (e) {}
+  return { bar: ['home', 'recipes', 'week', 'shop'], off: ['blocks'] }; })();  // the server's list follows with api/me
+const areaOn = a => !NAV.off.includes(a), inBar = a => a === 'home' || (areaOn(a) && NAV.bar.includes(a));
+function navRender() {
+  const list = AREAS.map(a => a[0]).filter(inBar), half = Math.floor(list.length / 2), bar = $('#bnav');
+  for (const [a] of AREAS) { const b = $('#t-' + a), i = list.indexOf(a); b.hidden = i < 0; $(i >= 0 && i < half ? '#navL' : '#navR').append(b); }
+  bar.classList.toggle('tight', list.length > 5); bar.classList.toggle('full', list.length > 6);
+  const cur = document.querySelector('main .view.on'); if (cur) navMark(cur.id.slice(2));
+}
+function navMark(v) {  // an area that is not in the bar belongs to the start page, where its tile is
+  const a = v === 'likes' ? 'deck' : v, on = v === 'settings' || inBar(a) ? a : 'home';
+  for (const [x] of AREAS) $('#t-' + x).classList.toggle('on', x === on);
+}
+function navSet(v) {
+  if (!v || !Array.isArray(v.bar)) return;
+  const old = JSON.stringify(NAV); NAV = { bar: v.bar, off: v.off || [] };
+  try { localStorage.setItem('ft-nav', JSON.stringify(NAV)); } catch (e) {}
+  navRender();
+  if (old !== JSON.stringify(NAV) && HOME && $('#v-home').classList.contains('on')) renderHome();
+}
+function navSheet() {  // ⚙️ → bar and start page
+  const row = ([a, icon]) => {
+    if (a === 'home') return `<div class="srow"><i>${icon}</i><b>${areaName(a)}</b><span class="muted">${t('bar.always')}</span></div>`;
+    const now = !areaOn(a) ? 'off' : inBar(a) ? 'bar' : 'home', o = ['bar', 'home', ...(AREA_OFF.includes(a) ? ['off'] : [])];
+    return `<div class="srow"><i>${icon}</i><b>${areaName(a)}</b><span class="seg" role="radiogroup" aria-label="${areaName(a)}">${o.map(k =>
+      `<button role="radio" aria-checked="${k === now}" class="${k === now ? 'on' : ''}" onclick="navPlace('${a}','${k}')">${t('bar.' + k)}</button>`).join('')}</span></div>`;
+  };
+  $('#sheetIn').innerHTML = `<h3>${t('bar.title')}</h3><p class="muted">${t('bar.info')}</p>${AREAS.map(row).join('')}
+    <p class="muted" style="margin-top:12px">${t('bar.hint')}</p>
+    <div class="row2"><button class="btn" onclick="closeSheet()">${t('common.done')}</button></div>`;
+  $('#sheet').classList.add('on');
+}
+async function navPlace(a, where, quiet) {  // quiet: from the tour, without the settings page
+  const before = { bar: [...NAV.bar], off: [...NAV.off] }, was = areaOn(a);
+  navSet({ bar: NAV.bar.filter(x => x !== a).concat(where === 'bar' ? [a] : []), off: NAV.off.filter(x => x !== a).concat(where === 'off' ? [a] : []) });
+  if (!quiet) navSheet();
+  const r = await api('me/nav', NAV).catch(offline);
+  if (r.error) { navSet(before); if (!quiet) navSheet(); return toast(r.error); }
+  if (ME) ME.nav = r;
+  if (a === 'blocks' && !was && where !== 'off' && !quiet) fbSwitchedOn();
+}
+// ----- The + in the middle: everything that can be added. The app stays visible behind the menu, a tap beside it closes it.
+// Each entry goes to its area and opens the form that is there anyway -----
+const PLUS = () => [['recipe', '📖'], ['shop', '🛒'], ['meal', '📅'], ...(AI_PROVIDER === 'off' ? [] : [['prep', '🔪']]),
+  ...(areaOn('pantry') ? [['freeze', '🧊'], ['cup', '🥫']] : []), ...(areaOn('blocks') ? [['blocks', '🧱']] : []), ['book', '📚']];
+function plusMenu(on) {
+  const el = $('#plus'); if (!on && !el.classList.contains('on')) return;
+  el.classList.toggle('on', on); $('#plusBtn').setAttribute('aria-expanded', String(!!on));
+  if (on) { $('#toast').classList.remove('on'); hideWhy(); el.innerHTML = `<div class="plusmenu" role="menu" aria-label="${t('plus.title')}">${PLUS().map(([k, i]) =>
+    `<button role="menuitem" onclick="plusMenu(false);PLUS_DO.${k}()"><i>${i}</i><span><b>${t('plus.' + k)}</b><small>${t('plus.' + k + 'Info')}</small></span></button>`).join('')}</div>`; }
+  else el.innerHTML = '';
+}
+const PLUS_DO = {
+  recipe: () => { show('recipes'); newSheet(); },
+  shop: () => { show('shop'); const f = () => { const n = $('#shopNew'); if (n) n.focus(); return !!n; }; if (!f()) setTimeout(f, 700); },
+  meal: () => { show('week'); pickSheet('plan'); },
+  prep: () => { show('week'); wpSheet(); },
+  freeze: () => { show('pantry'); setPtab('freezer'); pickSheet('freeze'); },
+  cup: () => { show('pantry'); setPtab('cupboard');
+    $('#sheetIn').innerHTML = `<h3>${t('plus.cup')}</h3>${mrow('scanStart()', '📷', t('plus.scan'), t('plus.scanInfo'))}${mrow('cupboardEdit(0)', '✏️', t('plus.type'), t('plus.typeInfo'))}
+      <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
+    $('#sheet').classList.add('on'); },
+  blocks: () => show('blocks'),
+  book: () => { show('recipes'); bookEdit(0); },
+};
+const mrow = (js, icon, title, info) => `<button class="mrow" onclick="${js}">${icon.startsWith('<') ? icon : `<i>${icon}</i>`}<span><b>${title}</b><small>${info}</small></span></button>`;
+// ----- Pick one of the recipes: a search over all of them and, before anything is typed, at most five that fit now -----
+let PICK = null;
+const plain = x => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/([aou])e/g, '$1');  // "kurbis", "kuerbis" and "Kürbis" are the same
+const daysAgo = d => Math.round((dObj(isoD(new Date())) - dObj(d)) / 864e5);
+async function pickSheet(kind) {  // plan: into the week | freeze: into the freezer
+  PICK = { kind, planned: [] };
+  $('#sheetIn').innerHTML = `<h3>${t('pick.' + kind)}</h3><div class="form"><input id="pkQ" type="search" placeholder="" aria-label="${t('pick.search')}" autocomplete="off" enterkeyhint="search" oninput="pickList()"></div>
+    <div id="pkL" style="min-height:300px"><div class="foot">${t('recipes.loading')}</div></div>
+    ${kind === 'freeze' ? `<p style="margin:8px 2px"><a href="#" onclick="editFreezer();return false">${t('pick.noRecipe')}</a></p>` : ''}
+    <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
+  $('#sheet').classList.add('on');
+  const p = PICK;
+  if (!RECIPES) { const r = await fetch('api/rezepte').then(json).catch(offline); if (r.error) { if (PICK === p && $('#pkL')) $('#pkL').innerHTML = `<div class="foot">${esc(r.error)}</div>`; return; } RECIPES = r; }
+  if (PICK === p && $('#pkL')) { $('#pkQ').placeholder = t('pick.searchPh', { n: RECIPES.length }); pickList(); }
+}
+function pickSuggest(kind) {  // [[recipe, why]]
+  const stars = r => r.bewertung || 0, ago = r => r.zuletzt ? daysAgo(r.zuletzt) : null;
+  if (kind === 'freeze') {  // what was on the plan in the last days, then the best rated
+    const recent = RECIPES.filter(r => ago(r) != null && ago(r) <= 3).sort((a, b) => ago(a) - ago(b)).map(r => [r, ago(r) === 0 ? t('pick.today') : ago(r) === 1 ? t('pick.yesterday') : t('pick.daysAgo', { n: ago(r) })]);
+    return recent.concat(RECIPES.filter(r => stars(r) >= 4 && !(ago(r) != null && ago(r) <= 3)).sort((a, b) => stars(b) - stars(a)).map(r => [r, t('pick.fav')])).slice(0, 5);
+  }
+  const fav = RECIPES.filter(r => stars(r) >= 4 && (ago(r) == null || ago(r) > 13)).sort((a, b) => (ago(b) ?? 1e4) - (ago(a) ?? 1e4))
+    .map(r => [r, ago(r) == null ? t('pick.fav') : t('pick.favAgo', { n: Math.round(ago(r) / 7) })]);
+  const fresh = RECIPES.filter(r => ago(r) == null && stars(r) < 4).sort((a, b) => String(b.erstellt || '').localeCompare(String(a.erstellt || ''))).map(r => [r, t('pick.never')]);
+  const out = []; while (out.length < 5 && (fav.length || fresh.length)) { if (fav.length) out.push(fav.shift()); if (out.length < 5 && fresh.length) out.push(fresh.shift()); }
+  return out.length ? out : RECIPES.slice(0, 5).map(r => [r, pickInfo(r)]);
+}
+const pickInfo = r => [timeText(r.zeit), r.kcal ? Math.round(r.kcal) + ' kcal' : ''].filter(Boolean).join(' · ');
+function pickList() {
+  const w = plain($('#pkQ').value).split(/\s+/).filter(Boolean), text = r => plain([r.name, ...r.tags, ...r.kategorien.map(rcat)].join(' '));
+  const row = (r, info) => mrow(`pickDo(${jsq(r.slug)})`, `<span class="th" style="${r.bild ? `background-image:url('${recipeImg(r.id)}')` : ''}">${r.bild ? '' : '🍽️'}</span>`, esc(r.name), info);
+  if (!w.length) { const l = pickSuggest(PICK.kind); $('#pkL').innerHTML = l.length ? `<div class="sec">${t('pick.suggest')}</div>${l.map(([r, i]) => row(r, i)).join('')}` : `<div class="foot">${t('recipes.none')}</div>`; return; }
+  const hit = RECIPES.filter(r => w.every(x => text(r).includes(x))).sort((a, b) => plain(b.name).includes(w[0]) - plain(a.name).includes(w[0]));
+  $('#pkL').innerHTML = `<div class="sec">${t('pick.hits', { n: hit.length })}</div>${hit.slice(0, 8).map(r => row(r, pickInfo(r))).join('')}${hit.length > 8 ? `<p class="muted">${t('pick.more', { n: hit.length - 8 })}</p>` : ''}`;
+}
+async function pickDo(slug) {
+  if (PICK.kind === 'freeze') return recipeAction(slug, 'freeze');
+  const r = await fetch('api/rezepte/' + encodeURIComponent(slug)).then(json).catch(offline);
+  if (r.error) return toast(r.error);
+  planSheet(r);
+}
 const VIEW_OLD = { rezepte: 'recipes', woche: 'week', vorrat: 'pantry' };  // older tab names
 function show(v) {
   v = VIEW_OLD[v] || v;
   if (v === 'settings' && !SET.on) return openSettings();  // ?view=settings or a notification
   if (v !== 'settings') setLeave();
-  for (const n of ['home', 'deck', 'recipes', 'week', 'pantry', 'shop', 'likes', 'settings']) { $('#v-' + n).classList.toggle('on', n === v); const tab = $('#t-' + n); if (tab) tab.classList.toggle('on', n === v); }
-  $('#t-deck').classList.toggle('on', v === 'deck' || v === 'likes');
+  plusMenu(false);
+  for (const n of ['home', 'deck', 'recipes', 'week', 'pantry', 'blocks', 'shop', 'likes', 'settings']) $('#v-' + n).classList.toggle('on', n === v);
+  navMark(v);
   closeRecipe();
   if (v === 'home') loadHome();
   if (v === 'likes') loadLikes();
@@ -1412,6 +1599,7 @@ function show(v) {
   if (v === 'shop') loadShop();
   if (v === 'week') loadWeek();
   if (v === 'pantry') loadFreezer();
+  if (v === 'blocks') loadBlocks();
   if (v !== 'settings') try { localStorage.setItem('ft-tab', v); } catch (e) {}
 }
 function mins(m) { m = Math.round(+m) || 0; if (!m) return '';  // a number even if a card carries text (security review)
@@ -1627,12 +1815,17 @@ async function refill(wish, m) { await api('nachschub', { wunsch: wish, meal: m 
 
 async function refreshStatus() {
   const prevMp = status.mealprep?.state, prev = status.refill?.state, prevWp = status.wochenplan?.state, prevLi = status.linkimport?.state;
-  const prevKi = status.kochideen?.state, prevFi = status.fotoimport?.state, prevRh = status.aufwaermen?.state;
+  const prevKi = status.kochideen?.state, prevFi = status.fotoimport?.state, prevRh = status.aufwaermen?.state, prevBl = status.bloecke?.state;
   status = await api('status');
+  const bl = status.bloecke || {};  // which recipes suit frozen blocks, from the AI
+  if (prevBl && prevBl !== bl.state && ['done', 'failed'].includes(bl.state)) {
+    if (bl.state === 'done') toast(t('fb.aiDone')); RECIPES = null;
+    if ($('#v-blocks').classList.contains('on')) loadBlocks(); else if ($('#v-recipes').classList.contains('on')) loadRecipes();
+  }
   const rh = status.aufwaermen || {};  // reheating tips from the AI
   if (prevRh && rh.state !== prevRh && !['requested', 'running'].includes(rh.state)) {
     if (rh.state === 'done') toast(t('rh.aiDone'));
-    if (rh.state === 'failed') toast(t('rh.aiFailed', { note: srv(rh.note || '') }));
+    if (rh.state === 'failed') toast(t('rh.aiFailed', { note: jobNote(rh.note) }));
     RECIPES = null; if ($('#v-recipes').classList.contains('on')) loadRecipes();
   }
   const ki = status.kochideen || {}, fi = status.fotoimport || {};  // pantry ideas and recipe from a photo
@@ -1650,7 +1843,7 @@ async function refreshStatus() {
   if (prevWp && wp !== prevWp) { if ($('#v-week').classList.contains('on')) loadWp(); if (wp === 'done') toast(t('status.wpReady')); }
   if (prevLi && li.state !== prevLi) {
     if (li.state === 'done') { toast(t('status.linkDone', { name: li.name || t('status.recipe') })); RECIPES = null; if ($('#v-recipes').classList.contains('on')) loadRecipes(); }
-    if (li.state === 'failed') toast(t('status.linkFailed', { note: li.note || '' }));
+    if (li.state === 'failed') toast(t('status.linkFailed', { note: jobNote(li.note) }));
   }
   renderLinkBar();
   for (const m of ['haupt', 'fruehstueck']) { const c = (status.stack || {})[m] || 0; $('#n-' + m).textContent = c ? c : ''; }
@@ -1671,7 +1864,7 @@ async function loadLikes() {
       <div class="th" style="${r.image ? `background-image:url('${r.image}')` : ''}"></div>
       <div class="tx"><b>${esc(r.title)}</b>${r.meal === 'fruehstueck' ? `<span class="mtag">${mealName('fruehstueck')}</span>` : ''}${r.kcal ? `<small>${kcalText(r)} · </small>` : ''}${
         r.status === 'mealie' ? `<small class="ok">${t('likes.inRecipes')}</small>` :
-        r.status === 'fehler' ? `<small class="err">${t('likes.importFailed')}${r.note ? ': ' + esc(r.note) : ''}</small>` :
+        r.status === 'fehler' ? `<small class="err">${t('likes.importFailed')}${r.note ? ': ' + esc(jobNote(r.note)) : ''}</small>` :
         `<small>${t('likes.coming')}</small>`}</div>
       <div class="acts">
         <button class="star ${r.plan ? 'on' : ''}" title="${t('likes.thisWeek')}" onclick="togglePlan(${r.id}, ${r.plan ? 0 : 1})">★</button>
@@ -1791,8 +1984,8 @@ async function photoStart() {
   PHOTOS = []; closeSheet(); toast(t(PHOTO_ART === 'teller' ? 'dish.started' : 'photo.started')); status.fotoimport = r; renderLinkBar();
 }
 function photoFailText(fi) {
-  return fi.grund === 'vision' ? t('photo.noVision') : fi.grund === 'kein_rezept' ? t('photo.noRecipe') + (fi.note ? ' ' + srv(fi.note) : '')
-    : fi.grund === 'kein_gericht' ? t('dish.noDish') + (fi.note ? ' ' + srv(fi.note) : '') : t('photo.failed', { note: srv(fi.note || '') });
+  return fi.grund === 'vision' ? t('photo.noVision') : fi.grund === 'kein_rezept' ? t('photo.noRecipe') + (fi.note ? ' ' + jobNote(fi.note) : '')
+    : fi.grund === 'kein_gericht' ? t('dish.noDish') + (fi.note ? ' ' + jobNote(fi.note) : '') : t('photo.failed', { note: jobNote(fi.note) });
 }
 function photoFailSheet(fi) {
   if ($('#sheet').classList.contains('on')) return toast(photoFailText(fi));
@@ -1838,7 +2031,7 @@ function fmtQ(q) {
   const w = Math.floor(q), f = q - w, F = [[0, ''], [.25, '¼'], [1 / 3, '⅓'], [.5, '½'], [2 / 3, '⅔'], [.75, '¾'], [1, '']];
   const [v, s] = F.reduce((a, b) => Math.abs(b[0] - f) < Math.abs(a[0] - f) ? b : a);
   const ww = v === 1 ? w + 1 : w;
-  return ((ww ? ww : '') + s) || String(Math.round(q * 10) / 10).replace('.', ',');
+  return ((ww ? ww : '') + s) || fbNum(Math.round(q * 10) / 10);
 }
 async function openRecipe(slug, servings) {
   const el = $('#recipe');
@@ -1848,7 +2041,7 @@ async function openRecipe(slug, servings) {
   REC = r; SERVINGS = servings || 2; renderRecipe();
   try { history.pushState({ recipe: slug }, ''); } catch (e) {}
 }
-function closeRecipe() { $('#recipe').classList.remove('on'); REC = null; }
+function closeRecipe() { $('#recipe').classList.remove('on'); REC = null; if (BLOCKS && RECIPES && $('#v-blocks').classList.contains('on')) renderBlocks(); }
 window.addEventListener('popstate', () => { if ($('#recipe').classList.contains('on')) closeRecipe(); });
 function recServings(d) { SERVINGS = Math.max(1, Math.min(20, SERVINGS + d)); renderRecipe(true); }
 const amount = (q, u) => [fmtQ(q), unit(u)].filter(Boolean).join(' ');
@@ -1868,6 +2061,7 @@ function renderRecipe(keepScroll) {
       <div class="acts">
         <button onclick="recipeAction('${r.slug}','eaten')"><i>✅</i>${t('recipe.eaten')}</button>
         <button onclick="closeRecipe();recipeAction('${r.slug}','freeze')"><i>🧊</i>${t('recipe.freeze')}</button>
+        ${areaOn('blocks') && (r.bloecke_info || {}).eignung !== 'nein' ? `<button onclick="closeRecipe();fbRecipe('${r.slug}')"><i>🧱</i>${t('nav.blocks')}</button>` : ''}
         <button onclick="planSheet()"><i>📅</i>${t('recipe.plan')}</button>
         <button onclick="toList()"><i>🛒</i>${t('recipe.toList')}</button>
         <button onclick="recipePdf()"><i>📄</i>PDF</button>
@@ -1879,13 +2073,13 @@ function renderRecipe(keepScroll) {
       <ul class="ing">${z}</ul></div>
       <div class="rc-steps"><div class="sec">${t('recipe.method')}</div>
       <button class="btn" style="width:100%;margin:4px 0 6px" onclick="cookStart()">${t('recipe.startCook')}</button>
-      <ol class="steps">${r.schritte.map(s => `<li onclick="this.classList.toggle('done')">${s.titel ? `<b>${esc(s.titel)}</b>` : ''}${esc(s.text)}</li>`).join('')}</ol></div>
+      <ol class="steps">${r.schritte.map(s => `<li onclick="this.classList.toggle('done')">${s.titel ? `<b>${esc(s.titel)}</b>` : ''}${stepText(s, r, f)}</li>`).join('')}</ol></div>
       <div class="rc-more">${n.kcal ? `<div class="sec">${t('recipe.nutrition')}${sw.length ? ' · ' + t('swap.withSwap') : ''}</div>${sw.length ? `<div class="note">⇄ ${esc(swapLine(sw))}: ${t('swap.perServing', { kcal: swapSign(swapTotal(sw).kcal) })}
         <a href="#" onclick="swapUndo('${r.slug}');return false">${t('swap.undo')}</a></div>` : ''}<div class="nutr">${[['kcal', swapped(n, sw, 'kcal'), ''], [t('nut.protein'), swapped(n, sw, 'protein'), ' g'], [t('nut.carbs'), swapped(n, sw, 'kh'), ' g'],
         [t('nut.fat'), swapped(n, sw, 'fett'), ' g'], [t('nut.sugar'), n.zucker, ' g'], [t('nut.fiber'), n.ballaststoffe, ' g']].filter(x => x[1] != null)
         .map(x => `<div><b>${Math.round(x[1])}${x[2]}</b><small>${x[0]}</small></div>`).join('')}</div>` : ''}
       ${rhHtml(r.aufwaermen_info)}
-      ${r.notizen.length ? `<div class="sec">${t('recipe.notes')}</div>${r.notizen.map(x => `<div class="note">${x.titel ? `<b>${esc(x.titel)}</b>` : ''}${esc(x.text)}</div>`).join('')}` : ''}</div></div>
+      ${r.notizen.length ? `<div class="sec">${t('recipe.notes')}</div>${r.notizen.map(x => `<div class="note">${x.titel ? `<b>${esc(noteTitle(x.titel))}</b>` : ''}${esc(x.text)}</div>`).join('')}` : ''}</div></div>
       <div class="row2" style="margin-top:14px">${r.quelle ? `<a class="btn ghost" href="${safeUrl(r.quelle)}" target="_blank" rel="noopener">${t('recipe.source')}</a>` : ''}
         <button class="btn ghost" onclick="editRecipe()">${t('recipe.edit')}</button></div>
     </div>`;
@@ -1894,7 +2088,7 @@ function renderRecipe(keepScroll) {
 // ----- Reheating in the microwave (app/reheat.py): times come from the server, already converted to the
 // household's microwave (Settings → Household) and scaled for the portions asked for (+70 % per extra portion) -----
 const rhClock = m => { const s = Math.round((+m || 0) * 60); return s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''; };
-const rhLine = (m, rest) => [`${m.watt} W`, `${m.zeit} min`, m.hinweis, rest ? t('rh.rest', { n: String(rest).replace('.', ',') }) : ''].filter(Boolean).join(' · ');
+const rhLine = (m, rest) => [`${m.watt} W`, `${m.zeit} min`, m.hinweis, rest ? t('rh.rest', { n: fbNum(rest) }) : ''].filter(Boolean).join(' · ');
 function rhRows(i, frozenFirst) {
   if (!i) return '';
   if (i.kalt) return `<div class="l">${esc(i.hinweis || t('rh.cold'))}</div>`;
@@ -2246,24 +2440,24 @@ async function keepAwake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#cook').classList.contains('on')) keepAwake(true); });
 async function cookStart() {
-  COOK = { i: 0, r: REC, f: SERVINGS / (REC.portionen || 1) }; STEPSCROLL = {};
+  COOK = { i: REC.block ? D.i || 0 : 0, r: REC, f: SERVINGS / (REC.portionen || 1) }; STEPSCROLL = {};
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
   COOK.awake = await keepAwake(true);
   $('#cook').classList.add('on'); renderCook();
 }
 function cookEnd() { $('#cook').classList.remove('on'); keepAwake(false); }
-function cookGo(d) { const n = COOK.r.schritte.length; COOK.i = Math.max(0, Math.min(n - 1, COOK.i + d)); renderCook(); }
+function cookGo(d) { const n = COOK.r.schritte.length; COOK.i = Math.max(0, Math.min(n - 1, COOK.i + d)); if (COOK.r.block) { D.i = COOK.i; fbKeep(); } renderCook(); }
 function renderCook() {
   const r = COOK.r, s = r.schritte[COOK.i] || { text: '' }, n = r.schritte.length, last = COOK.i === n - 1;
   const tm = timersIn(s.text);
   $('#cook').innerHTML = `<div class="top"><b>${esc(r.name)}</b><button onclick="cookIngredients()">${t('cook.ingredients')}</button><button onclick="cookEnd()">✕</button></div>
     <div class="prog"><i style="width:${Math.round(100 * (COOK.i + 1) / n)}%"></i></div>
-    <div class="cstep" id="cookStep"><div class="n">${t('cook.step', { i: COOK.i + 1, n })}</div>${s.titel ? `<h3>${esc(s.titel)}</h3>` : ''}${esc(s.text)}
+    <div class="cstep" id="cookStep"><div class="n">${t('cook.step', { i: COOK.i + 1, n })}</div>${s.titel ? `<h3>${esc(s.titel)}</h3>` : ''}${stepText(s, r, COOK.f)}${s.moulds ? fbMoulds() : ''}
       ${tm.length ? `<div class="tchips">${tm.map(x => `<button onclick="timerStart(${x.sec},${jsq(x.label)})">${t('cook.startTimer', { label: esc(x.label) })}</button>`).join('')}</div>` : ''}</div>
     <div class="timers" id="cookTimers"></div>
     ${COOK.awake ? '' : `<div class="hint2">${t('cook.noWake')}</div>`}
     <div class="nav"><button onclick="cookGo(-1)" ${COOK.i ? '' : 'disabled'}>${t('cook.back')}</button>
-      <button class="go" onclick="${last ? 'cookEnd();cupboardCook(COOK.r.slug, COOK.f * (COOK.r.portionen || 1));recipeAction(COOK.r.slug,\'eaten\')' : 'cookGo(1)'}">${last ? t('cook.done') : t('cook.next')}</button></div>`;
+      <button class="go" onclick="${last ? r.block ? 'cookEnd();fbEnter()' : 'cookEnd();cupboardCook(COOK.r.slug, COOK.f * (COOK.r.portionen || 1));recipeAction(COOK.r.slug,\'eaten\')' : 'cookGo(1)'}">${last ? t(r.block ? 'fb.enter' : 'cook.done') : t('cook.next')}</button></div>`;
   stepView('c' + COOK.i, cookGo);
   renderTimers();
 }
@@ -2284,7 +2478,7 @@ function stepView(key, go) {
 function cookIngredients() {
   const f = COOK.f;
   const nw = (COOK.r.naehrwerte || {}).kcal, sw = nw ? swapsFor(COOK.r.slug) : [];
-  $('#sheetIn').innerHTML = `<h3>${t('cook.ingHeading', { n: SERVINGS })}</h3><ul class="ing" style="list-style:none;padding:0">${COOK.r.zutaten.map((i, idx) => i.name ?
+  $('#sheetIn').innerHTML = `<h3>${COOK.r.block ? t('recipe.ingredients') : t('cook.ingHeading', { n: SERVINGS })}</h3><ul class="ing" style="list-style:none;padding:0">${COOK.r.zutaten.map((i, idx) => i.name ?
     `<li style="padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center"><span style="flex:1"><b style="color:var(--accent)">${esc(amount(i.menge * f, i.einheit))}</b> ${sw.find(x => x.idx === idx) ? `<s class="muted">${esc(i.name)}</s> → ${esc(sw.find(x => x.idx === idx).nach)}` : esc(i.name)}${i.notiz ? ` <small class="muted">${esc(i.notiz)}</small>` : ''}</span>${nw ? `<button class="hbtn" onclick="swapSheet(${idx})">⇄</button>` : ''}</li>` :
     `<li style="padding:5px 0">${esc(i.text || i.notiz)}</li>`).join('')}</ul><div class="row2"><button class="btn" onclick="closeSheet()">${t('cook.backToStep')}</button></div>`;
   $('#sheet').classList.add('on');
@@ -2318,19 +2512,24 @@ function renderTimers() {
     return `<span class="${tm.done ? 'alarm' : ''}" onclick="timerDrop(${tm.id})">${tm.done ? t('cook.timerDone') : `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`} · ${esc(tm.label)} ✕</span>`; }).join('');
 }
 timersLoad();
-function planSheet() {
+let PLANREC = null;
+function planSheet(rec) {  // rec: picked in the + menu, otherwise the open recipe
+  PLANREC = rec ? { slug: rec.slug, n: (HH && HH.people_count) || Math.min(20, rec.portionen || 2) } : { slug: REC.slug, n: SERVINGS };
   const d = new Date(); d.setDate(d.getDate() + 1);
-  $('#sheetIn').innerHTML = `<h3>${t('plan.heading', { name: esc(REC.name) })}</h3><div class="form"><div class="two">
+  $('#sheetIn').innerHTML = `<h3>${t('plan.heading', { name: esc((rec || REC).name) })}</h3><div class="form"><div class="two">
       <label>${t('plan.day')}<input id="pDate" type="date" value="${isoD(d)}"></label>
       <label>${t('plan.meal')}<select id="pType">${['breakfast', 'lunch', 'dinner'].map(k => `<option value="${k}" ${k === 'dinner' ? 'selected' : ''}>${mealType(k)}</option>`).join('')}</select></label></div>
-    <p class="muted">${t('plan.cookedFor', { n: SERVINGS })}</p></div>
+    ${rec ? `<label>${t('plan.servings')}<input id="pN" type="number" inputmode="numeric" min="1" max="20" value="${PLANREC.n}"></label>` : `<p class="muted">${t('plan.cookedFor', { n: SERVINGS })}</p>`}</div>
     <div class="row2"><button class="btn" onclick="doPlan()">${t('recipe.plan')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
   $('#sheet').classList.add('on');
 }
 async function doPlan() {
-  const r = await api(`rezepte/${REC.slug}/plan`, { datum: $('#pDate').value, typ: $('#pType').value, portionen: SERVINGS });
+  const n = $('#pN') ? Math.max(1, Math.min(20, Math.round(+$('#pN').value) || 1)) : PLANREC.n;
+  const r = await api(`rezepte/${PLANREC.slug}/plan`, { datum: $('#pDate').value, typ: $('#pType').value, portionen: n }).catch(offline);
   closeSheet(); if (r.error) return toast(r.error);
   toast(t('plan.planned', { date: dd(r.datum) })); WEEK = null;
+  const inList = (RECIPES || []).find(x => x.slug === PLANREC.slug); if (inList && r.datum <= isoD(new Date()) && r.datum > (inList.zuletzt || '')) inList.zuletzt = r.datum;
+  if ($('#v-week').classList.contains('on')) { weekStart = r.datum; loadWeek(); }
 }
 async function toList() {
   const r = await api(`rezepte/${REC.slug}/einkauf`, { portionen: SERVINGS });
@@ -2393,7 +2592,7 @@ function mpButtons() {
   const st = MP.status || {}, a = MP.ablauf, busy = (st.state === 'requested' || st.state === 'running') && st.datum === MP.tag;
   if (busy) return `<div class="refill-bar on" style="margin:0"><div class="spin"></div><span>${t('mp.building')}</span></div>`;
   if (a) return `<button class="btn" onclick="prepStart()">${t('mp.start')}</button>`;
-  return `${st.state === 'failed' && st.datum === MP.tag ? `<p class="muted">${t('mp.failed', { note: esc(st.note || '') })}</p>` : ''}
+  return `${st.state === 'failed' && st.datum === MP.tag ? `<p class="muted">${t('mp.failed', { note: esc(jobNote(st.note)) })}</p>` : ''}
     <button class="btn" onclick="mpRequest()">${t('mp.create')}</button>`;
 }
 function renderMpBox() {
@@ -2501,7 +2700,7 @@ function renderWp() {
     const days = [...new Set(v.eintraege.map(e => e.datum))].sort();
     const dishes = [...new Set(v.eintraege.filter(e => e.slug).map(e => e.slug))];
     const swapBar = busy ? `<div class="refill-bar on" style="margin:0 0 8px"><div class="spin"></div><span>${t('wp.swapping', { name: esc(st.name || '') })}</span></div>`
-      : st.state === 'failed' && st.modus === 'tauschen' ? `<p class="muted">${t('wp.swapFailed', { note: esc(st.note || '') })}</p>` : '';
+      : st.state === 'failed' && st.modus === 'tauschen' ? `<p class="muted">${t('wp.swapFailed', { note: esc(jobNote(st.note)) })}</p>` : '';
     box.innerHTML = `<div class="wp"><h4>${t('wp.proposal', { range: `${dd(v.start)}–${dd(v.ende)}` })}</h4>${swapBar}
       ${v.personen ? `<div class="wpgr"><span>👥 ${t('wp.forPeople', { n: v.personen })}</span><span><button ${busy || v.personen <= 1 ? 'disabled' : ''} onclick="wpPeople(${v.personen - 1})">−</button>
         <button ${busy || v.personen >= 30 ? 'disabled' : ''} onclick="wpPeople(${v.personen + 1})">＋</button></span></div>` : ''}
@@ -2519,7 +2718,7 @@ function renderWp() {
         <button class="btn ghost" onclick="wpSheet(true)">${t('wp.again')}</button><button class="btn ghost" onclick="wpDiscard()">${t('wp.discard')}</button></div></div>`;
     return;
   }
-  box.innerHTML = `<div class="wp">${st.state === 'failed' ? `<p class="muted">${t('wp.failed', { note: esc(st.note || '') })}</p>` : ''}
+  box.innerHTML = `<div class="wp">${st.state === 'failed' ? `<p class="muted">${t('wp.failed', { note: esc(jobNote(st.note)) })}</p>` : ''}
     ${st.state === 'angenommen' && st.start ? `<p class="muted">${t('wp.accepted', { date: dd(st.start) })}</p>` : ''}
     <button class="btn" onclick="wpSheet()">${t('wp.planBtn')}</button></div>`;
 }
@@ -2609,6 +2808,7 @@ async function yazioEat(id) {
   closeSheet();
   if (r.error) return toast(r.error);
   if (fz) await stepFreezer(fz, -Math.max(1, Math.round(n * (people ? people.length : 1))));
+  BLOCKS = null;
   eatToast(r, fz ? t('yazio.fromFreezer') : '');
   loadWeek();
   if (r.schrank) setTimeout(() => undoToast(srv(r.schrank.text), r.schrank.buchung), 1700);
@@ -2627,30 +2827,30 @@ async function giveStars(slug, n) {
   closeSheet(); toast(r.error ? r.error : t('yazio.starsSaved', { stars: '★'.repeat(n) }));
 }
 async function yazioUndo(id, all) {  // my entry; all = everybody's (an entry made from the recipe menu just now)
-  const r = await api(`gegessen/${id}/weg`, all ? { alle: true } : {}).catch(offline);
+  const r = await api(`gegessen/${id}/weg`, all ? { alle: true } : {}).catch(offline); BLOCKS = null;
   closeSheet();
   if (r.error) return toast(r.error);
   toast(t(EATCTX && EATCTX.yazio || WEEK && WEEK.yazio ? 'yazio.removed' : 'eat.removed'));
   if ($('#v-week').classList.contains('on')) loadWeek(); else if (HOME && $('#v-home').classList.contains('on')) loadHome();
 }
-function yzStep(d) { const el = $('#yzServings'); const v = Math.max(0.5, Math.min(6, +el.textContent.replace(',', '.') + d)); el.textContent = String(v).replace('.', ','); yzPreview(); }
+function yzStep(d) { const el = $('#yzServings'); const v = Math.max(0.5, Math.min(6, +el.textContent.replace(',', '.') + d)); el.textContent = fbNum(v); yzPreview(); }
 function freezerFor(name) {  // freezer item of a plan entry ("Rest: …", "… (eingefroren)" as written by the week plan)
   const n = name.toLowerCase().replace(/^rest:\s*/, '').replace(/\s*\(eingefroren\)/, '');
   return (FREEZER || []).find(v => n.includes(v.name.toLowerCase()) || v.name.toLowerCase().includes(n));
 }
 function openMeal(id) {
   const e = WEEK.eintraege.find(x => String(x.id) === String(id)); if (!e) return;
-  const v = e.gefroren || e.rest ? freezerFor(e.titel) : null;
+  const v = !e.bloecke && (e.gefroren || e.rest) ? freezerFor(e.titel) : null;
   const r = e.rezept;
   $('#sheetIn').innerHTML = `<h3>${mealIcon(e.typ)} ${esc(e.titel.replace(/^(?:Rest|Reste|Leftovers?):\s*/i, ''))}</h3>
     <p class="muted">${weekday(e.date)} ${dd(e.date)} · ${mealType(e.typ)}${r && e.scale ? t('wp.servings', { n: Math.round(e.scale * (r.portionen || 1) * 10) / 10 }) : ''}</p>
     ${e.text ? `<p>${esc(e.text)}</p>` : ''}
     ${e.rest || e.gefroren ? '<div id="rhBox"></div>' : ''}
     ${v ? `<p class="muted">${t('yazio.inFreezer', { what: `${v.anzahl} ${esc(unit(v.einheit))} ${esc(v.name)}` })}</p>` : ''}
-    ${e.gegessen ? `<p class="muted">${t(e.gegessen.yazio_id ? 'yazio.inYazio' : 'eat.done', { kcal: r0(e.gegessen.kcal), n: String(e.gegessen.portionen).replace('.', ',') })}
+    ${e.gegessen ? `<p class="muted">${t(e.gegessen.yazio_id ? 'yazio.inYazio' : 'eat.done', { kcal: r0(e.gegessen.kcal), n: fbNum(e.gegessen.portionen) })}
         · <a href="#" onclick="yazioUndo(${e.id});return false">${t('yazio.undo')}</a></p>` : ''}
     ${(e.gegessen_von || []).length && (e.gegessen_von.length > 1 || !e.gegessen) ? `<p class="muted">${t('eat.by', { names: e.gegessen_von.map(x => esc(x.name)).join(', ') })}</p>` : ''}
-    ${r || e.rest ? `<div id="yzBox">${e.gegessen ? '' : `<p class="muted">${t('yazio.loadingNut')}</p>`}</div>` :
+    ${r || e.rest || e.bloecke ? `<div id="yzBox">${e.gegessen ? '' : `<p class="muted">${t('yazio.loadingNut')}</p>`}</div>` :
       `<p class="muted">${t(WEEK.yazio ? 'yazio.noRecipe' : 'eat.noRecipe')}</p>`}
     ${e.typ === 'side' && /mealprep/i.test(e.titel) && MP && MP.tag === e.date ? `<div style="margin:8px 0">${mpButtons()}</div>` : ''}
     <div class="row2">${v ? `<button class="btn" onclick="takeFreezer(${v.id})">${t('yazio.takeOne')}</button>` : ''}
@@ -2674,7 +2874,7 @@ async function loadYzBox(e) {
   if (e.gegessen && (c.personen || []).every(p => already.includes(p.id))) { box.remove(); return; }  // everybody ate it already
   if (m.error) { box.innerHTML = e.gegessen ? '' : `<p class="muted">${esc(m.error)}</p>`; return; }
   YZ = m;
-  const v = e.gefroren ? freezerFor(e.titel) : null;
+  const v = e.gefroren && !e.bloecke ? freezerFor(e.titel) : null;
   // planned for another day but eaten now: book it for today unless the day is changed
   const today = isoD(new Date()), other = e.date !== today;
   box.innerHTML = `${other ? `<div class="form"><label>${t('eat.whenEaten', { day: `${weekday(e.date)} ${dd(e.date)}` })}<input id="yzDay" type="date" value="${today}"></label></div>` : ''}
@@ -2870,6 +3070,406 @@ async function goalSave() {
   if (HOME && $('#v-home').classList.contains('on')) loadHome();
 }
 
+// ----- Frozen blocks (#103, app/blocks.py): dishes and side dishes from silicone moulds, put together to a meal later.
+// Planning runs backwards: moulds and size of a meal → number of blocks → amounts of the recipe, tuned to whole packs -----
+let BLOCKS = null, FBQ = '', FBALL = {};
+const blockCount = () => fbNum((BLOCKS ? BLOCKS.bloecke : []).reduce((a, b) => a + b.n, 0));
+const fbNum = x => { const s = String(Math.round(x * 100) / 100); return LANG === 'de' ? s.replace('.', ',') : s; };
+const fbBlk = n => t('fb.blocks', { n: fbNum(n) });
+const fbSides = () => BLOCKS.beilagen, fbLeft = f => BLOCKS.bloecke.filter(f).reduce((a, b) => a + b.n, 0);
+const FB_COLOR = { reis: '#efe6d0', nudeln: '#eac766', pueree: '#f0d68a' }, FB_ICON = { reis: '🍚', nudeln: '🍝', pueree: '🥔' };
+const fbColor = k => FB_COLOR[k] || 'var(--accent)';
+const fbForm = id => BLOCKS.formen.find(f => f.id === id) || BLOCKS.formen[0], fbCap = f => f.faecher * f.anzahl;
+const fbFormsText = () => BLOCKS.formen.map(f => t('fb.formText', { n: f.anzahl, w: f.faecher, ml: f.ml })).join(', ');
+const fbStep = (js, val, small) => `<div class="step"><button aria-label="−" onclick="${js}(-1)">−</button><span>${val}${small ? `<small>${small}</small>` : ''}</span><button aria-label="+" onclick="${js}(1)">+</button></div>`;
+const fbSheet = (html, keep) => { const el = $('#sheetIn'), y = keep ? el.scrollTop : 0; el.innerHTML = html; $('#sheet').classList.add('on'); el.scrollTop = y; };
+async function fbGet(quiet) {
+  const r = await fetch('api/bloecke').then(json).catch(offline);
+  if (r.error) { if (!quiet) toast(r.error); return false; }
+  BLOCKS = r; return true;
+}
+async function fbReady() {  // moulds, stock and the recipe list
+  if (!BLOCKS && !await fbGet()) return false;
+  if (!RECIPES) { const r = await fetch('api/rezepte').then(json).catch(offline); if (r.error) { toast(r.error); return false; } RECIPES = r; }
+  return true;
+}
+async function loadBlocks() {
+  if (!BLOCKS) $('#blocks').innerHTML = `<div class="foot">${t('recipes.loading')}</div>`;
+  BLOCKS = null; if (await fbReady()) {
+    renderBlocks();
+    if (!BLOCKS.formen.length && !FBASKED && !TOUR && !$('#sheet').classList.contains('on')) { FBASKED = true; fbForms(); }  // first visit: which moulds
+  } else $('#blocks').innerHTML = `<div class="foot">${t('fb.unavailable')}</div>`;
+}
+function fbSaved(r) {  // every change answers with the whole stock
+  BLOCKS = r; if ($('#v-blocks').classList.contains('on')) renderBlocks(); if ($('#v-pantry').classList.contains('on') && PTAB === 'blocks') renderStock();
+}
+function renderBlocks() {
+  const keep = $('#fbQ') && document.activeElement === $('#fbQ'), work = fbWork(), st = status.bloecke || {};
+  const w = plain(FBQ).split(/\s+/).filter(Boolean), hit = r => w.every(x => plain(r.name + ' ' + ((r.bloecke || {}).name || '')).includes(x));
+  const row = r => { const b = r.bloecke || {}, n = fbLeft(x => x.slug === r.slug), side = b.beilage && fbSides()[b.beilage];
+    return `<div class="vrow" onclick="fbRecipe(${jsq(r.slug)})" style="cursor:pointer"><span class="th" style="${r.bild ? `background-image:url('${recipeImg(r.id)}')` : ''}">${r.bild ? '' : '🍽️'}</span>
+      <div class="n"><b>${esc(r.name)}</b><small>${r.bloecke ? esc(b.name || t('fb.wholeDish')) + (side ? t('fb.withSide', { side: esc(side.name) }) : '') : t('fb.notLooked')}</small></div>${n ? `<span class="tag ice">${t('fb.left', { n: fbNum(n) })}</span>` : ''}</div>`; };
+  const group = (k, list, cap = 12) => { if (!list.length) return ''; const all = FBALL[k] || w.length, l = all ? list : list.slice(0, cap);
+    return `<div class="sec">${t('fb.group.' + k)}</div>${l.map(row).join('')}${l.length < list.length ? `<button class="btn ghost" style="width:100%;margin:2px 0 8px" onclick="FBALL.${k}=true;renderBlocks()">${t('fb.showAll', { n: list.length })}</button>` : ''}`; };
+  const rs = RECIPES.filter(hit), of = k => rs.filter(r => r.bloecke && r.bloecke.eignung === k), open = rs.filter(r => !r.bloecke), openAll = RECIPES.filter(r => !r.bloecke).length;
+  const ai = AI_PROVIDER && AI_PROVIDER !== 'off', running = st.state === 'requested' || st.state === 'running';
+  $('#blocks').innerHTML = `${BLOCKS.formen.length ? `<p class="hintp" style="margin-top:4px">${t('fb.intro', { forms: esc(fbFormsText()) })} <a href="#" onclick="fbForms();return false">${t('fb.change')}</a></p>`
+      : `<div class="wp"><h4>🧱 ${t('fb.startTitle')}</h4><p>${t('fb.startInfo')}</p><button class="btn" onclick="fbForms()">${t('fb.enterForms')}</button></div>`}
+    ${work ? `<div class="wp"><h4>👨‍🍳 ${esc(work.r.name)}</h4><p>${t('fb.resumeInfo')}</p><div class="row2"><button class="btn" onclick="fbResume()">${t('fb.resume')}</button><button class="btn ghost" onclick="fbDrop()">${t('fb.drop')}</button></div></div>` : ''}
+    ${RECIPES.length > 8 ? `<div class="form"><input id="fbQ" type="search" value="${esc(FBQ)}" placeholder="${t('pick.search')}" aria-label="${t('pick.search')}" oninput="FBQ=this.value;renderBlocks()"></div>` : ''}
+    ${group('gut', of('gut'))}${group('mittel', of('mittel'))}
+    ${w.length ? '' : `<div class="sec">${t('fb.group.sides')}</div>${Object.entries(fbSides()).map(([k, s]) => { const n = fbLeft(x => x.beilage === k);
+      return `<div class="vrow" onclick="fbSide('${k}')" style="cursor:pointer"><span class="th">${FB_ICON[k]}</span><div class="n"><b>${esc(s.name)}</b><small>${t('fb.sideInfo')}</small></div>${n ? `<span class="tag ice">${t('fb.left', { n: fbNum(n) })}</span>` : ''}</div>`; }).join('')}`}
+    ${openAll && !w.length ? `<div class="wp" style="margin-top:16px"><h4>${t('fb.openTitle', { n: openAll })}</h4>${running ? `<p class="muted">${t('fb.aiRunning')}</p>`
+      : `${st.state === 'failed' ? `<p class="muted">${t('fb.aiFailed', { note: esc(jobNote(st.note)) })}</p>` : ''}<p>${t(ai ? 'fb.openAi' : 'fb.openHand')}</p>${ai ? `<button class="btn" onclick="fbAsk()">✨ ${t('fb.aiBtn')}</button>` : ''}`}</div>` : ''}
+    ${group('open', open, 5)}${w.length ? group('nein', of('nein')) : ''}`;
+  if (keep) { const q = $('#fbQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+async function fbAsk() {
+  const r = await api('bloecke/job', {}).catch(offline); if (r.error) return toast(r.error);
+  status.bloecke = r; toast(t('rh.aiStarted')); renderBlocks();
+}
+// ----- moulds -----
+let FBF = [], FBNEXT = null, FBASKED = false;
+const FB_WELLS = [60, 125, 250, 500], fbFormNew = () => ({ ml: 0, faecher: 0, anzahl: 1 });  // nothing assumed: size and wells come from the household
+function fbForms(keep) {
+  const first = !BLOCKS.formen.length;
+  if (!keep) FBF = first ? [fbFormNew()] : BLOCKS.formen.map(f => ({ ...f }));
+  const own = f => f.ml && !FB_WELLS.includes(f.ml);
+  fbSheet(`<h3>${t(first ? 'fb.startTitle' : 'fb.formsTitle')}</h3><p class="muted">${t(first ? 'fb.firstInfo' : 'fb.formsInfo')}</p>
+    ${FBF.map((f, i) => `<div class="fbpart"><b>${t('fb.well')}</b><div class="pick" style="margin:8px 0">${FB_WELLS.map(m => `<button class="${f.ml === m ? 'on' : ''}" onclick="FBF[${i}].ml=${m};fbForms(true)">${m} ml</button>`).join('')}</div>
+      <div class="fbline"><span>${t('fb.wellOwn')}</span><input inputmode="numeric" value="${own(f) ? f.ml : ''}" placeholder="ml" aria-label="${t('fb.wellOwn')}" onchange="FBF[${i}].ml=fbMl(this.value,FBF[${i}].ml);fbForms(true)"></div>
+      <div class="fbline"><span>${t('fb.wells')}</span>${fbStep(`fbFormStep.bind(0,${i},'faecher')`, f.faecher || '–')}</div><div class="fbline"><span>${t('fb.count')}</span>${fbStep(`fbFormStep.bind(0,${i},'anzahl')`, f.anzahl)}</div>
+      ${FBF.length > 1 ? `<a href="#" class="muted" onclick="FBF.splice(${i},1);fbForms(true);return false">${t('fb.formRemove')}</a>` : ''}</div>`).join('')}
+    ${FBF.length < 12 ? `<p style="margin:12px 0"><a href="#" onclick="FBF.push(fbFormNew());fbForms(true);return false">＋ ${t('fb.formAdd')}</a></p>` : ''}
+    <div class="row2"><button class="btn" ${FBF.every(f => f.ml && f.faecher) ? '' : 'disabled'} onclick="fbFormsSave()">${t('common.save')}</button><button class="btn ghost" onclick="fbFormsLater()">${t(first ? 'fb.later' : 'common.cancel')}</button></div>`, keep);
+}
+const fbMl = (v, old) => { const n = Math.round(+v.replace(',', '.')); return n >= 5 && n <= 2000 ? n : old; };
+function fbFormStep(i, k, d) { FBF[i][k] = Math.max(1, Math.min(k === 'faecher' ? 60 : 20, FBF[i][k] + d)); fbForms(true); }
+async function fbFormsSave() {
+  const r = await api('bloecke/formen', { formen: FBF }).catch(offline); if (r.error) return toast(r.error);
+  fbSaved(r); toast(t('common.saved'));
+  const next = FBNEXT; FBNEXT = null; if (next) next(); else closeSheet();
+}
+function fbFormsLater() { const next = FBNEXT; FBNEXT = null; if (next === navSheet) navSheet(); else closeSheet(); }
+function fbNeedForms(next) { if (BLOCKS.formen.length) return false; FBNEXT = next; fbForms(); return true; }
+async function fbSwitchedOn() {  // just switched on in the settings: ask for the moulds first, nothing works without them
+  if (await fbGet(true) && !BLOCKS.formen.length) { FBASKED = true; fbNeedForms(navSheet); }
+}
+// ----- one recipe: what goes into the mould -----
+async function fbDetail(slug) {
+  if (!await fbReady()) return null;
+  const r = await fetch('api/rezepte/' + encodeURIComponent(slug)).then(json).catch(offline);
+  if (r.error) { toast(r.error); return null; }
+  return r;
+}
+let FBR = null;
+const fbDish = r => r.bloecke_info.name || r.name;
+async function fbRecipe(slug) {
+  const r = FBR = await fbDetail(slug); if (!r) return;
+  const b = r.bloecke_info, mine = BLOCKS.bloecke.filter(x => x.slug === slug), por = r.portionen || 1;
+  if (b.geschaetzt) return fbSplit();
+  fbSheet(`<h3>${esc(r.name)}</h3><p><span class="tag ${{ gut: 'ok', mittel: 'warn', nein: 'bad' }[b.eignung]}">${t('fb.fit.' + b.eignung)}</span> ${esc(b.grund)}</p>
+    ${b.eignung === 'nein' ? '' : `<p class="muted">${t('fb.into', { name: esc(fbDish(r)), ml: b.ml, n: por })}${b.beilage ? ' ' + t('fb.sideExtra', { side: esc(fbSides()[b.beilage].name) }) : ''}</p>
+    ${mine.length ? `<p>🧊 ${t('fb.inFreezer', { what: fbBlk(mine.reduce((a, x) => a + x.n, 0)) })} <a href="#" onclick="fbEat(${mine[0].id});return false">${t('fb.toEat')}</a></p>` : ''}
+    ${mrow('fbPlan()', '👨‍🍳', t('fb.planCook'), t('fb.planCookInfo'))}${mrow('fbCooked()', '🧊', t('fb.already'), t('fb.alreadyInfo'))}`}
+    ${mrow(`closeSheet();openRecipe('${r.slug}')`, '📖', t('fb.viewRecipe'), t('fb.viewRecipeInfo'))}${mrow('fbSplit()', '✏️', t('fb.editSplit'), t('fb.editSplitInfo'))}
+    <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>`);
+}
+let FBS = null;
+function fbSplit() {  // by hand, prefilled with the AI's answer or a guess from the ingredients
+  const r = FBR, b = r.bloecke_info; FBS = { fit: b.eignung, side: b.beilage };
+  fbSheet(`<h3>${esc(r.name)}</h3><p class="muted">${t(b.geschaetzt ? 'fb.splitGuess' : 'fb.splitInfo')}</p><div class="form">
+    <label>${t('fb.fitQ')}</label><div class="pick" id="fsFit" style="margin:0">${['gut', 'mittel', 'nein'].map(k => `<button data-k="${k}" class="${k === FBS.fit ? 'on' : ''}" onclick="fbSplitSet('fit',this)">${t('fb.fit.' + k)}</button>`).join('')}</div>
+    <div id="fsMore" class="form" style="margin:0" ${FBS.fit === 'nein' ? 'hidden' : ''}><label>${t('fb.dishName')}<input id="fsName" maxlength="80" value="${esc(b.name)}" placeholder="${esc(r.name)}"></label>
+      <label>${t('fb.dishMl', { n: r.portionen || 1 })}<input id="fsMl" inputmode="numeric" value="${b.ml}"></label>
+      <label>${t('fb.sideQ')}</label><div class="pick" id="fsSide" style="margin:0">${['', ...Object.keys(fbSides())].map(k => `<button data-k="${k}" class="${k === FBS.side ? 'on' : ''}" onclick="fbSplitSet('side',this)">${k ? esc(fbSides()[k].name) : t('fb.none')}</button>`).join('')}</div>
+      <div id="fsIng" ${FBS.side ? '' : 'hidden'}><label>${t('fb.sideIng')}</label>${[...new Set(r.zutaten.map(z => z.name).filter(Boolean))].map(n => `<label class="yzrow" style="display:flex;margin-top:6px"><input type="checkbox" style="width:auto" value="${esc(n)}" ${b.beilage_zutaten.includes(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div></div>
+    <label>${t('fb.why')}<input id="fsWhy" maxlength="240" value="${esc(b.grund)}"></label></div>
+    <div class="row2"><button class="btn" onclick="fbSplitSave()">${t('common.save')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`);
+}
+function fbSplitSet(what, el) {
+  FBS[what] = el.dataset.k; el.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === el));
+  $('#fsMore').hidden = FBS.fit === 'nein'; $('#fsIng').hidden = !FBS.side;
+}
+async function fbSplitSave() {
+  const slug = FBR.slug, ml = Math.round(+$('#fsMl').value.replace(',', '.')) || 0;
+  if (FBS.fit !== 'nein' && ml < 50) return toast(t('fb.mlMissing'));
+  const b = { eignung: FBS.fit, grund: $('#fsWhy').value, name: $('#fsName').value, ml, beilage: FBS.side, hand: true,
+    beilage_zutaten: [...document.querySelectorAll('#fsIng input:checked')].map(x => x.value) };
+  const r = await api('rezepte/' + slug, { bloecke: b }).catch(offline); if (r.error) return toast(r.error);
+  const l = (RECIPES || []).find(x => x.slug === slug); if (l) l.bloecke = b;
+  toast(t('common.saved')); if ($('#v-blocks').classList.contains('on')) renderBlocks();
+  if (FBS.fit === 'nein') closeSheet(); else fbRecipe(slug);
+}
+// ----- what is only sold in packs: usual sizes (g or ml), how far the recipe may drift to use one up. Everything else
+// (onions, pasta, rice, stock …) keeps or is sold loose and may be an odd amount -----
+const FB_PACKS = [
+  [/hackfleisch|hack\b|minced?\b|ground (?:beef|pork|meat|turkey|lamb)/i, [400, 500, 800, 1000], 'pack', .12],
+  [/geschnetzelt|gulasch|(?:hähnchen|hühner|puten)(?:brust|filet|schenkel|innenfilet)|chicken (?:breast|thigh)|turkey breast|stewing|goulash/i, [400, 500, 600, 1000], 'pack', .12],
+  [/lachs|kabeljau|garnele|salmon|\bcod\b|prawn|shrimp/i, [250], 'pack', .15],
+  [/passiert|passata/i, [500, 700], 'pack', .15],
+  [/(?:stückig|gehackt|geschält|gewürfelt)\S* tomaten|dosentomaten|(?:chopped|diced|crushed|peeled|canned|tinned) tomato/i, [400], 'can', .15],
+  [/kidney|kichererbsen|chickpea|bohnen\b|\bbeans\b/i, [240, 400], 'can', .15], [/\bmais\b|sweetcorn/i, [140, 285], 'can', .35],
+  [/kokosmilch|coconut milk/i, [400], 'can', .15], [/schmand|cr[èe]me fra[iî]che|saure sahne|sour cream|frischkäse|cream cheese/i, [150, 200], 'cup', .3],
+  [/sahne|cooking cream|heavy cream|double cream|single cream/i, [200], 'cup', .25], [/champignon|\bpilze|mushroom/i, [250, 400, 500], 'tray', .25]];
+const FB_WHOLE = /^(dosen?|packungen|packung|pck\.?|becher|gl[aä]s(?:er)?|flaschen?|cans?|tins?|packs?|packets?|jars?|stangen?)$/i;
+function fbPackOf(z) {  // → { sizes in the ingredient's own unit, word, tol } or null
+  const u = (z.einheit || '').trim(), kg = /^(kg|l)$/i.test(u) ? 1000 : 1;
+  if (!z.menge || /getrocknet|dried|grüne bohnen|green beans/i.test(z.name)) return null;
+  if (FB_WHOLE.test(u)) return { sizes: [1], word: '', tol: z.menge < 1.5 ? .35 : .15 };
+  if (/^(g|ml|kg|l)$/i.test(u)) { const p = FB_PACKS.find(x => x[0].test(z.name)); return p && { sizes: p[1].map(s => s / kg), word: p[2], tol: p[3] }; }
+  if (/^(stück|)$/i.test(u) && /brokkoli|blumenkohl|lauch|porree|broccoli|cauliflower|leek/i.test(z.name)) return { sizes: [1], word: '', tol: .35 };
+  return null;
+}
+function fbPack(p, q) {  // whole packs closest to the amount
+  let b;
+  for (const z of p.sizes) for (let k = 1; k <= 8; k++) { const off = Math.abs(k * z / q - 1); if (!b || off < b.off - .001 || (off < b.off + .001 && k < b.k)) b = { z, k, off, q: k * z }; }
+  return { ...b, ok: b.off <= p.tol };
+}
+const fbDishIng = r => { const s = r.bloecke_info.beilage_zutaten.map(x => x.toLowerCase()); return r.zutaten.filter(z => z.name && !s.includes(z.name.toLowerCase())); };
+function fbFit(r, want, hi) {  // share of the recipe near `want` at which the packs come out even
+  const ps = fbDishIng(r).map(z => [fbPackOf(z), z.menge]).filter(x => x[0]); let best;
+  if (!ps.length) return { f: 1, cost: 0 };
+  for (let i = 80; i <= Math.round(hi * 100); i++) {
+    const f = want * i / 100, cost = ps.reduce((a, [p, q]) => { const x = fbPack(p, q * f); return a + (p.tol < .2 ? 1 : .4) * (x.ok ? x.off : .5); }, 0) + .6 * Math.abs(i / 100 - 1);
+    if (!best || cost < best.cost) best = { cost, f: i / 100 };
+  }
+  return best;
+}
+// ----- planning -----
+const FB_SIZES = { klein: 450, normal: 600, gross: 800 };
+let D = null;  // the plan: r recipe, size, parts [{ k: '' = dish or side dish, f: mould, per: blocks for one meal, n, each: ml }], today: meals eaten at once
+const fbKc = p => p.k ? fbSides()[p.k].kcal / fbSides()[p.k].ml : D.r.bloecke_info.nw ? D.r.bloecke_info.nw.kcal / D.r.bloecke_info.ml : null;  // kcal per ml
+const fbKcal = p => fbKc(p) ?? 1.2, fbFull = p => fbForm(p.f).ml * .9 * fbKcal(p), fbName = p => p.k ? fbSides()[p.k].name : fbDish(D.r);  // a well filled to 90 %
+function fbFitSize() {  // fewest blocks that reach the size, rather more of the dish than of the side; less in the wells if that is too much
+  const want = FB_SIZES[D.size], [m, b] = D.parts; let best;
+  for (let x = 1; x <= 16; x++) for (let y = b ? 1 : 0; y <= (b ? 10 : 0); y++) {
+    const kc = x * fbFull(m) + (b ? y * fbFull(b) : 0);
+    if (kc >= want * .88 && (!best || x + y < best[0] || (x + y === best[0] && x > best[1]))) best = [x + y, x, y];
+  }
+  m.per = best ? best[1] : 1; if (b) b.per = best ? best[2] : 1; D.extra = 0;
+}
+function fbCalc() {
+  const info = D.r.bloecke_info, on = D.parts.filter(p => p.per > 0), need = f => on.filter(p => fbForm(p.f).id === f.id).reduce((a, p) => a + p.per, 0);
+  D.meals = on.length ? Math.min(...BLOCKS.formen.filter(need).map(f => Math.floor(fbCap(f) / need(f)))) : 0;
+  const sum = on.reduce((a, p) => a + p.per * fbFull(p), 0), fill = D.size && sum ? Math.min(1, FB_SIZES[D.size] / sum) : 1;
+  D.parts.forEach((p, i) => { p.on = p.per > 0 && D.meals > 0; p.n = p.on ? p.per * D.meals + (i ? 0 : D.extra) : 0; p.each = p.per ? fbForm(p.f).ml * .9 * fill : 0; });
+  const [m, b] = D.parts;
+  if (D.packs && m.on) {
+    const goal = D.parts.reduce((a, p) => a + (p.on ? p.per * p.each * fbKcal(p) : 0), 0), hi = Math.max(1, Math.min(1.15, fbForm(m.f).ml * .96 / m.each));
+    const at = n => fbFit(D.r, m.each * (m.n + n * m.per) / info.ml, hi);
+    if (D.auto) D.today = [1, 0, 2].map(n => ({ n, c: at(n).cost + [.03, 0, .06][n] })).sort((x, y) => x.c - y.c)[0].n;
+    m.each *= at(D.today).f;
+    if (b && b.on) b.each = Math.max(fbForm(b.f).ml * .5, Math.min(fbForm(b.f).ml * .96, (goal - m.per * m.each * fbKcal(m)) / b.per / fbKcal(b)));
+  }
+  D.share = m.each * (m.n + D.today * m.per) / info.ml;  // of the recipe's dish part
+  if (b) { const s = fbSides()[b.k]; b.g = b.each * b.n / s.ml + D.today * (b.on ? b.each * b.per / s.ml : s.g); }
+}
+const fbRound = (q, u) => /^(kg|l)$/i.test(u) ? Math.round(q * 20) / 20 : /^(g|ml)$/i.test(u) ? (q < 10 ? Math.max(1, Math.round(q)) : q < 50 ? Math.round(q / 5) * 5 : Math.round(q / 10) * 10) : Math.max(.5, Math.round(q * 2) / 2);
+const fbAmount = (q, u) => q ? [/^(kg|l)$/i.test(u) ? fbNum(q) : fmtQ(q), unit(u)].filter(Boolean).join(' ') : '';
+function fbList() {  // everything to cook: { name, menge, einheit, notiz, pack: note on packs, buy: amount to buy, old: amount in the recipe }
+  const out = fbDishIng(D.r).map(z => {
+    const q = z.menge * D.share, p = D.packs && z.menge ? fbPackOf(z) : null, x = p && fbPack(p, q), word = k => t('fb.pack.' + p.word, { n: k }), base = { ...z, old: z.menge, abschnitt: '' };
+    if (!x) { const n = q ? fbRound(q, z.einheit) : 0; return { ...base, menge: n, buy: n, pack: '' }; }
+    if (x.ok) return { ...base, menge: x.q, buy: x.q, pack: p.word ? word(x.k) : '' };
+    const s = p.sizes.find(s => s >= q) || p.sizes[p.sizes.length - 1], k = Math.ceil(q / s - .02), n = fbRound(q, z.einheit);
+    return { ...base, menge: n, buy: k * s, pack: t('fb.packRest', { buy: p.word ? word(k) : fbAmount(k * s, z.einheit), rest: fbAmount(Math.max(0, fbRound(k * s - n, z.einheit)), z.einheit) }) };
+  });
+  const b = D.parts[1];
+  if (b && b.g > 0) {
+    const own = D.r.zutaten.find(z => D.r.bloecke_info.beilage === b.k && D.r.bloecke_info.beilage_zutaten.includes(z.name)), n = Math.max(10, Math.round(b.g / 10) * 10);
+    out.push({ name: own ? own.name : t('fb.raw.' + b.k), menge: n, einheit: 'g', notiz: t('fb.rawNote'), pack: '', buy: n, old: own ? D.r.bloecke_info.beilage_g : n, side: true });
+  }
+  return out;
+}
+const fbIngHtml = l => `<ul class="ing">${l.map(z => `<li><span class="q">${esc(fbAmount(z.menge, z.einheit))}</span><span style="flex:1">${esc(z.name)}${z.notiz ? ` <small>${esc(z.notiz)}</small>` : ''}${z.pack ? `<small style="display:block">${esc(z.pack)}</small>` : ''}</span></li>`).join('')}</ul>`;
+function fbMoulds(parts = D.parts) {
+  return BLOCKS.formen.filter(f => parts.some(p => p.on && fbForm(p.f).id === f.id)).map(f => {
+    const cells = parts.filter(p => p.on && fbForm(p.f).id === f.id).flatMap(p => Array(Math.ceil(p.n)).fill([fbColor(p.k), Math.min(1, p.each / f.ml)])), free = fbCap(f) - cells.length; let k = 0;
+    return `<div class="fbline"><b>${t('fb.formMl', { ml: f.ml })}</b><span class="tag ${free < 0 ? 'warn' : ''}">${free < 0 ? t('fb.tooMany', { n: -free }) : free ? t('fb.free', { n: free }) : t('fb.allFull')}</span></div>
+      <div class="moulds" aria-hidden="true">${Array.from({ length: f.anzahl }, () => `<div class="mould" style="grid-template-columns:repeat(${f.faecher > 4 ? Math.ceil(f.faecher / 2) : Math.min(2, f.faecher)},1fr)">${Array.from({ length: f.faecher }, () => { const c = cells[k++]; return `<i style="${c ? `--c:${c[0]};--f:${Math.round(c[1] * 100)}%` : ''}"></i>`; }).join('')}</div>`).join('')}</div>
+      ${free < 0 ? `<p class="muted">${t('fb.tooManyInfo')}</p>` : ''}`; }).join('');
+}
+function fbPlan(side) {  // from the recipe sheet; side: chosen instead of the recipe's own
+  if (fbNeedForms(() => fbPlan(side))) return;
+  const r = FBR, k = side ?? r.bloecke_info.beilage, f = BLOCKS.formen[0].id;
+  D = { r, size: 'normal', today: 1, auto: true, packs: true, extra: 0, parts: [{ k: '', f, per: 1 }, ...(k ? [{ k, f, per: 1 }] : [])] };
+  fbFitSize(); fbPlanSheet();
+}
+function fbPlanSheet(keep) {
+  fbCalc(); const m = D.parts[0], known = D.parts.every(p => fbKc(p) != null), b = D.parts[1];
+  const used = f => D.parts.filter(p => p.on && fbForm(p.f).id === f.id).reduce((a, p) => a + p.n, 0), free = m.on ? fbCap(fbForm(m.f)) - used(fbForm(m.f)) : 0;
+  const one = D.parts.filter(p => p.on).reduce((a, p) => { const x = p.each * p.per, i = D.r.bloecke_info, s = fbSides()[p.k]; return a + x * (p.k ? s.protein / s.ml : i.nw ? i.nw.protein / i.ml : 0); }, 0);
+  const kcal = D.parts.filter(p => p.on).reduce((a, p) => a + p.each * p.per * fbKcal(p), 0);
+  fbSheet(`<h3>${t('fb.planTitle', { name: esc(D.r.name) })}</h3>
+    ${known ? `<b>${t('fb.sizeQ')}</b><div class="pick">${Object.entries(FB_SIZES).map(([k, x]) => `<button class="${D.size === k ? 'on' : ''}" onclick="D.size='${k}';fbFitSize();fbPlanSheet(true)">${t('fb.size.' + k)}, ${x} kcal</button>`).join('')}</div>` : ''}
+    <b>${t('fb.sideQ2')}</b><div class="pick">${['', ...Object.keys(fbSides())].map(k => `<button class="${(b ? b.k : '') === k ? 'on' : ''}" onclick="fbSetSide('${k}')">${k ? esc(fbSides()[k].name) : t('fb.none')}</button>`).join('')}</div>
+    <div class="fbpart"><b>${t('fb.perMeal')}</b>${D.parts.map((p, i) => `<div class="fbline"><span>${esc(fbName(p))}<small class="muted" style="display:block">${p.per ? t('fb.each', { ml: Math.round(p.each / 5) * 5 }) + (fbKc(p) != null ? `, ${Math.round(p.each * fbKc(p))} kcal` : '') : t('fb.notBlock')}</small></span>${fbStep(`fbPer.bind(0,${i})`, p.per)}</div>
+      ${BLOCKS.formen.length > 1 && p.per ? `<div class="pick">${BLOCKS.formen.map(x => `<button class="${fbForm(p.f).id === x.id ? 'on' : ''}" onclick="D.parts[${i}].f=${x.id};D.size=D.size||'normal';fbFitSize();fbPlanSheet(true)">${x.ml} ml</button>`).join('')}</div>` : ''}`).join('')}</div>
+    ${D.meals ? `<div class="nutr" style="margin-top:12px"><div><b>${D.meals}</b><small>${t('fb.meals', { n: D.meals })}</small></div>${known ? `<div><b>${Math.round(kcal)}</b><small>${t('fb.kcalMeal')}</small></div><div><b>${Math.round(one)} g</b><small>${t('nut.protein')}</small></div>` : ''}</div>
+      ${fbMoulds()}${free > 0 ? `<button class="btn ghost" style="width:100%;margin-top:8px" onclick="D.extra+=${free};fbPlanSheet(true)">${t('fb.fill', { n: free, name: esc(fbName(m)) })}</button>` : ''}
+      <div class="fbline"><span>${t('fb.today')}<small class="muted" style="display:block">${t(D.packs && D.auto ? 'fb.todayAuto' : 'fb.todayInfo')}</small></span>${fbStep('fbToday', D.today)}</div>
+      <label class="fbline"><span>${t('fb.packs')}<small class="muted" style="display:block">${t('fb.packsInfo')}</small></span><input type="checkbox" style="width:auto" ${D.packs ? 'checked' : ''} onchange="D.packs=this.checked;fbPlanSheet(true)"></label>
+      <div class="sec">${t('fb.ingFor', { n: D.meals })}${D.today ? t('fb.ingToday', { n: D.today }) : ''}</div>${fbIngHtml(fbList())}
+      <div class="row2"><button class="btn" onclick="fbCook()">${t('fb.toRecipe')}</button><button class="btn ghost" onclick="fbShop()">${t('recipe.toList')}</button></div>`
+      : `<p class="note">${t(D.parts.some(p => p.per) ? 'fb.noFit' : 'fb.pickOne')}</p>`}
+    <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>`, keep);
+}
+function fbPer(i, d) { const p = D.parts[i]; p.per = Math.max(i ? 0 : 1, Math.min(16, p.per + d)); D.size = null; D.extra = 0; fbPlanSheet(true); }
+function fbToday(d) { D.today = Math.max(0, Math.min(8, D.today + d)); D.auto = false; fbPlanSheet(true); }
+function fbSetSide(k) { const f = (D.parts[1] || D.parts[0]).f; D.parts = [D.parts[0], ...(k ? [{ k, f, per: 1 }] : [])]; D.size = D.size || 'normal'; fbFitSize(); fbPlanSheet(true); }
+async function fbShop() {
+  const home = ((SHOP && SHOP.immer && SHOP.immer.namen) || []).map(x => x.toLowerCase()), l = fbList().filter(z => z.menge && !home.includes(z.name.toLowerCase()));
+  for (const z of l) enqueue({ op: 'add', cid: newCid(), text: `${/^(kg|l)$/i.test(z.einheit) ? fbNum(z.buy) : String(z.buy).replace('.', LANG === 'de' ? ',' : '.')} ${z.einheit ? z.einheit + ' ' : ''}${z.name}` });
+  toast(t('fb.onList', { n: l.length })); await loadShop();
+}
+// ----- the recipe with these amounts: own view, same cooking mode; kept on the device until the blocks are entered -----
+function fbSteps(l) {
+  const on = D.parts.filter(p => p.on), b = D.parts[1], own = b && D.r.bloecke_info.beilage === b.k && D.r.bloecke_info.beilage_zutaten.length, r5 = x => Math.round(x / 5) * 5;
+  const out = D.r.schritte.map(s => ({ titel: s.titel, text: s.text, own: true }));
+  if (own) out.unshift({ titel: t('fb.stepApart'), text: t('fb.apart.' + b.k) });
+  else if (D.r.bloecke_info.beilage_zutaten.length) out.unshift({ titel: t('fb.stepApart'), text: t(b ? 'fb.swapSide' : 'fb.leaveOut', { what: D.r.bloecke_info.beilage_zutaten.join(', '), side: b ? fbName(b) : '' }) });
+  if (!own && b && b.g > 0) out.splice(Math.max(0, out.length - 1), 0, { titel: fbName(b), text: t('fb.cookSide.' + b.k, { g: l[l.length - 1].menge }) });
+  if (D.today) out.push({ titel: t('fb.stepToday'), text: t('fb.takeToday', { what: on.map(p => `${Math.round(p.each * p.per * D.today / 10) * 10} ml ${fbName(p)}`).join(t('fb.and')) }) });
+  out.push({ titel: t('fb.stepCool'), text: t(D.today ? 'fb.coolRest' : 'fb.coolAll') });
+  out.push({ titel: t('fb.stepFill'), text: t('fb.fillText', { what: on.map(p => `${p.n} × ${r5(p.each)} ml ${fbName(p)}`).join(t('fb.and')) }), moulds: true });
+  out.push({ titel: t('fb.stepFreeze'), text: t('fb.freezeText') });
+  return out.map(({ own, ...s }) => ({ ...s, raw: !own }));  // raw: the amounts in the text are final
+}
+function fbCook() {
+  const l = fbList(); D.at = Date.now(); D.i = 0;
+  D.view = { slug: D.r.slug, id: D.r.id, name: D.r.name, bild: D.r.bild, portionen: 1, naehrwerte: {}, zutaten: l, schritte: fbSteps(l), block: true, f: D.share };
+  fbKeep(); closeSheet(); fbOpen();
+}
+function fbKeep() { try { localStorage.setItem('ft-blocks', JSON.stringify(D)); } catch (e) {} }
+function fbWork() { try { const d = JSON.parse(localStorage.getItem('ft-blocks')); return d && d.view && Date.now() - d.at < 2 * 864e5 ? d : null; } catch (e) { return null; } }
+function fbDrop() { try { localStorage.removeItem('ft-blocks'); } catch (e) {} if ($('#v-blocks').classList.contains('on')) renderBlocks(); }
+function fbResume() { D = fbWork(); if (D) fbOpen(); }
+function fbOpen() {
+  REC = D.view; SERVINGS = 1; const el = $('#recipe'), r = REC;
+  el.innerHTML = `<div class="hero" style="${r.bild ? `background-image:url('${recipeImg(r.id, 'original')}')` : ''}"><button class="back" onclick="history.back()">‹</button></div>
+    <div class="body"><h2>${esc(r.name)}</h2><p class="muted">${t('fb.cookFor', { n: D.meals })}${D.today ? t('fb.ingToday', { n: D.today }) : ''}. <a href="#" onclick="FBR=D.r;fbPlanSheet();return false">${t('fb.changePlan')}</a></p>
+      <div class="rcols"><div class="rc-ing"><div class="sec">${t('recipe.ingredients')}</div>${fbIngHtml(r.zutaten)}</div>
+      <div class="rc-steps"><div class="sec">${t('recipe.method')}</div><button class="btn" style="width:100%;margin:4px 0 6px" onclick="cookStart()">${t('recipe.startCook')}</button>
+      <ol class="steps">${r.schritte.map(s => `<li onclick="this.classList.toggle('done')">${s.titel ? `<b>${esc(s.titel)}</b>` : ''}${stepText(s, r, 1)}${s.moulds ? fbMoulds() : ''}</li>`).join('')}</ol>
+      <button class="btn" style="width:100%;margin-top:12px" onclick="fbEnter()">🧊 ${t('fb.enter')}</button></div></div></div>`;
+  el.classList.add('on'); el.scrollTop = 0;
+  if (!(history.state || {}).recipe) try { history.pushState({ recipe: 'blocks' }, ''); } catch (e) {}
+}
+// ----- entering what went into the freezer: after cooking by plan, by hand, or a side dish on its own -----
+let FBE = null;
+const fbMonths = m => { const d = new Date(); d.setMonth(d.getMonth() + m); return isoD(d); };
+function fbEnter() { FBE = { slug: D.r.slug, title: D.r.name, planned: true, parts: D.parts.filter(p => p.on).map(p => ({ k: p.k, name: fbName(p), f: p.f, n: p.n, total: p.n * p.each, per: p.per, on: true })) }; fbEnterSheet(); }
+function fbCooked() {  // cooked without a plan: the usual recipe is in the pot
+  if (fbNeedForms(fbCooked)) return;
+  const r = FBR, b = r.bloecke_info, f = BLOCKS.formen[0], part = (k, name, total) => { const n = Math.max(1, Math.ceil(total / (f.ml * .96))); return { k, name, f: f.id, n, total, per: Math.max(1, Math.round(n / (r.portionen || 1))), on: true }; };
+  FBE = { slug: r.slug, title: r.name, por: r.portionen || 1, base: r.portionen || 1, parts: [part('', fbDish(r), b.ml), ...(b.beilage ? [{ ...part(b.beilage, fbSides()[b.beilage].name, (b.beilage_g || fbSides()[b.beilage].g * r.portionen) * fbSides()[b.beilage].ml), on: false }] : [])] };
+  fbEnterSheet();
+}
+function fbSide(k) {
+  if (fbNeedForms(() => fbSide(k))) return;
+  const f = BLOCKS.formen[0], n = fbCap(f);
+  FBE = { title: fbSides()[k].name, side: true, parts: [{ k, name: fbSides()[k].name, f: f.id, n, total: n * f.ml * .9, per: 1, on: true }] }; fbEnterSheet();
+}
+function fbEnterSheet(keep) {
+  const E = FBE, ps = E.parts; ps.forEach(p => { p.each = p.total / p.n; });
+  const over = ps.some(p => p.on && p.each > fbForm(p.f).ml * 1.02);
+  fbSheet(`<h3>🧊 ${esc(E.title)}</h3><p class="muted">${t(E.side ? 'fb.sideHint.' + ps[0].k : 'fb.enterInfo')}</p>
+    ${E.por ? `<div class="fbline"><span>${t('fb.cooked')}</span>${fbStep('fbPor', E.por, t('recipe.servings'))}</div>` : ''}
+    ${ps.map((p, i) => `<div class="fbpart">${ps.length > 1 ? `<label class="yzrow" style="margin:0"><input type="checkbox" style="width:auto" ${p.on ? 'checked' : ''} onchange="FBE.parts[${i}].on=this.checked;fbEnterSheet(true)"> <b>${esc(p.name)}</b></label>` : `<b>${esc(p.name)}</b>`}
+      ${p.on ? `<div class="fbline"><span>${t('fb.count2')}<small class="muted" style="display:block">${t('fb.each', { ml: Math.round(p.each / 5) * 5 })}${E.side ? t('fb.rawFor', { g: Math.round(p.total / fbSides()[p.k].ml / 10) * 10 }) : ''}</small></span>${fbStep(`fbN.bind(0,${i})`, fbNum(p.n))}</div>
+      <div class="fbline"><span>${t('fb.perMeal2')}</span>${fbStep(`fbP.bind(0,${i})`, fbNum(p.per))}</div>
+      ${BLOCKS.formen.length > 1 ? `<div class="pick">${BLOCKS.formen.map(x => `<button class="${fbForm(p.f).id === x.id ? 'on' : ''}" onclick="fbF(${i},${x.id})">${x.ml} ml</button>`).join('')}</div>` : ''}` : ''}</div>`).join('')}
+    ${fbMoulds(ps)}${over ? `<p class="note">${t('fb.over')}</p>` : ''}
+    <div class="form"><label>${t('freezer.keeps')}<input id="fbUntil" type="date" value="${($('#fbUntil') && keep && $('#fbUntil').value) || fbMonths(3)}"></label></div>
+    <div class="row2"><button class="btn" id="fbSave" ${ps.some(p => p.on) ? '' : 'disabled'} onclick="fbFreeze()">${t('fb.frozen')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`, keep);
+}
+function fbN(i, d) { const p = FBE.parts[i], e = p.each; p.n = Math.max(1, Math.min(60, p.n + d)); if (FBE.side) p.total = p.n * e; fbEnterSheet(true); }
+function fbP(i, d) { const p = FBE.parts[i]; p.per = Math.max(.5, Math.min(16, p.per + d * (p.per + d * .5 <= 1 ? .5 : 1))); fbEnterSheet(true); }
+function fbPor(d) { const o = FBE.por; FBE.por = Math.max(1, Math.min(30, o + d)); FBE.parts.forEach(p => { p.total *= FBE.por / o; p.n = Math.max(1, Math.ceil(p.total / (fbForm(p.f).ml * .96))); }); fbEnterSheet(true); }
+function fbF(i, id) { const p = FBE.parts[i]; p.f = id; const f = fbForm(id); if (FBE.side) { p.n = fbCap(f); p.total = p.n * f.ml * .9; } else p.n = Math.max(1, Math.ceil(p.total / (f.ml * .96))); fbEnterSheet(true); }
+async function fbFreeze() {
+  $('#fbSave').disabled = true; const E = FBE, on = E.parts.filter(p => p.on);
+  const r = await api('bloecke', { eintraege: on.map(p => ({ ...(p.k ? { beilage: p.k } : { slug: E.slug }), n: p.n, ml: Math.round(p.each), je_essen: p.per, haltbar_bis: $('#fbUntil').value })) }).catch(offline);
+  if (r.error) { $('#fbSave').disabled = false; return toast(r.error); }
+  closeSheet(); if (E.planned) { try { localStorage.removeItem('ft-blocks'); } catch (e) {} if ($('#recipe').classList.contains('on')) history.back(); }
+  BLOCKS = r; PTAB = 'blocks'; show('pantry'); toast(t('fb.frozenToast', { what: on.map(p => `${fbNum(p.n)} × ${p.name}`).join(t('fb.and')) }));
+  if (!E.side) setTimeout(() => cupboardCook(E.slug, E.por, E.planned && { slug: E.slug, nr: String(D.at), zutaten: D.view.zutaten.map(z => ({ name: z.name, menge: z.menge, einheit: z.einheit })) }), 1700);
+}
+// ----- pantry tab: what is there, and a meal of it -----
+function renderStock() {
+  const head = ptabsHtml() + `<div class="row2" style="margin:0 0 8px"><button class="btn" onclick="show('blocks')">${t('fb.cookNew')}</button></div>`;
+  if (!BLOCKS) { $('#pantry').innerHTML = head + `<div class="foot">${t('recipes.loading')}</div>`; fbGet().then(ok => { if (PTAB === 'blocks' && ok) renderStock(); }); return; }
+  if (!BLOCKS.bloecke.length) { $('#pantry').innerHTML = head + `<div class="empty" style="position:static;padding-top:40px"><div class="big">🧱</div><h3>${t('fb.empty')}</h3><p>${t('fb.emptyInfo')}</p></div>`; return; }
+  const row = b => { const [cls, txt] = shelfLife(b);
+    return `<div class="vrow"><div class="n" onclick="fbEat(${b.id})" style="cursor:pointer"><b>${esc(b.name)}</b><small>${b.ml} ml${b.kcal != null ? `, ${Math.round(b.kcal)} kcal` : ''}${b.geplant ? ' · ' + t('fb.planned', { n: fbNum(b.geplant) }) : ''}${txt ? ' · ' : ''}</small>${txt ? `<span class="tag ${cls}">${txt}</span>` : ''}</div>
+      ${fbStep(`fbChange.bind(0,${b.id})`, fbNum(b.n), t('fb.unit', { n: fbNum(b.n) }))}</div>`; };
+  const dish = BLOCKS.bloecke.filter(b => !b.beilage), side = BLOCKS.bloecke.filter(b => b.beilage);
+  $('#pantry').innerHTML = head + `<p class="hintp">${t('fb.stockHint')}</p>${dish.length ? `<div class="sec">${t('fb.dishes')}</div>${dish.map(row).join('')}` : ''}${side.length ? `<div class="sec">${t('fb.group.sides')}</div>${side.map(row).join('')}` : ''}`;
+}
+async function fbChange(id, d) { const r = await api('bloecke/' + id, { delta: d }).catch(offline); if (r.error) return toast(r.error); fbSaved(r); }
+let FBM = null;  // the meal: id, n blocks, w '' | 'b:<id>' block | 'f:<side>' cooked fresh, m blocks or g of it
+async function fbEat(id) {
+  if (!await fbReady()) return;
+  const b = BLOCKS.bloecke.find(x => x.id === id); if (!b) return;
+  const h = new Date().getHours(), l = RECIPES.find(r => r.slug === b.slug), want = l && l.bloecke && l.bloecke.beilage, own = want && BLOCKS.bloecke.find(x => x.beilage === want);
+  FBM = { id, n: Math.min(b.je_essen, b.n), w: '', m: 0, day: isoD(new Date()), typ: h < 10 ? 'breakfast' : h < 15 ? 'lunch' : 'dinner' };
+  if (want) fbWith(own ? 'b:' + own.id : 'f:' + want); else fbEatSheet();
+}
+function fbWith(w) { FBM.w = w; if (w) { if (w[0] === 'b') { const x = BLOCKS.bloecke.find(y => y.id === +w.slice(2)); FBM.m = Math.min(x.je_essen, x.n); } else FBM.m = fbSides()[w.slice(2)].g; } fbEatSheet(true); }
+function fbEatSheet(keep) {
+  const M = FBM, b = BLOCKS.bloecke.find(x => x.id === M.id), x = M.w[0] === 'b' ? BLOCKS.bloecke.find(y => y.id === +M.w.slice(2)) : null, s = M.w[0] === 'f' ? fbSides()[M.w.slice(2)] : null;
+  const sum = k => (b[k] ?? NaN) * M.n + (x ? (x[k] ?? NaN) * M.m : s ? s[k] * M.m : 0), others = BLOCKS.bloecke.filter(y => y.beilage && y.id !== b.id), kc = sum('kcal');
+  fbSheet(`<h3>${esc(b.name)}</h3><div class="fbline"><span>${t('fb.eatN')}<small class="muted" style="display:block">${t('fb.there', { what: fbBlk(b.n) })}</small></span>${fbStep('fbEatN', fbNum(M.n))}</div>
+    ${b.beilage ? '' : `<div class="sec">${t('fb.with')}</div><div class="pick"><button class="${M.w ? '' : 'on'}" onclick="fbWith('')">${t('fb.nothing')}</button>${others.map(y => `<button class="${M.w === 'b:' + y.id ? 'on' : ''}" onclick="fbWith('b:${y.id}')">🧱 ${esc(y.name)}</button>`).join('')}${Object.entries(fbSides()).map(([k, y]) => `<button class="${M.w === 'f:' + k ? 'on' : ''}" onclick="fbWith('f:${k}')">${t('fb.fresh', { side: esc(y.name) })}</button>`).join('')}</div>
+    ${x || s ? `<div class="fbline"><span>${esc((x || s).name)}<small class="muted" style="display:block">${x ? t('fb.there', { what: fbBlk(x.n) }) : t('fb.rawNote')}</small></span>${fbStep('fbEatM', fbNum(M.m), s ? 'g' : '')}</div>` : ''}`}
+    ${kc === kc ? `<div class="nutr" style="margin-top:12px;grid-template-columns:repeat(4,1fr)"><div><b>${Math.round(kc)}</b><small>kcal</small></div><div><b>${Math.round(sum('protein'))} g</b><small>${t('nut.protein')}</small></div><div><b>${Math.round(sum('kh'))} g</b><small>${t('nut.carbs')}</small></div><div><b>${Math.round(sum('fett'))} g</b><small>${t('nut.fat')}</small></div></div>` : ''}
+    <div class="form"><div class="two"><label>${t('plan.day')}<input type="date" value="${M.day}" onchange="FBM.day=this.value"></label><label>${t('plan.meal')}<select onchange="FBM.typ=this.value">${['breakfast', 'lunch', 'dinner', 'snack'].map(k => `<option value="${k}" ${k === M.typ ? 'selected' : ''}>${mealType(k)}</option>`).join('')}</select></label></div></div>
+    <div class="row2"><button class="btn" onclick="fbMeal(true)">${t('fb.eatNow')}</button><button class="btn ghost" onclick="fbMeal(false)">${t('recipe.plan')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`, keep);
+}
+function fbEatN(d) { const b = BLOCKS.bloecke.find(x => x.id === FBM.id); FBM.n = Math.max(.5, Math.min(b.n, FBM.n + d * .5)); fbEatSheet(true); }
+function fbEatM(d) { const M = FBM; if (M.w[0] === 'b') M.m = Math.max(.5, Math.min(BLOCKS.bloecke.find(x => x.id === +M.w.slice(2)).n, M.m + d * .5)); else { const s = fbSides()[M.w.slice(2)].schritt; M.m = Math.max(s, Math.min(600, M.m + d * s)); } fbEatSheet(true); }
+async function fbMeal(now) {  // eaten now = a plan entry for that day that is ticked off at once, so it can be undone in the week
+  const M = FBM, teile = [{ id: M.id, n: M.n }, ...(M.w[0] === 'b' ? [{ id: +M.w.slice(2), n: M.m }] : [])];
+  const p = await api('bloecke/plan', { datum: M.day, typ: M.typ, teile, frisch: M.w[0] === 'f' ? { beilage: M.w.slice(2), g: M.m } : null }).catch(offline);
+  if (p.error) return toast(p.error);
+  WEEK = null; closeSheet();
+  const r = now ? await api('gegessen', { mealplan_id: p.id }).catch(offline) : null;
+  await fbGet(true); fbSaved(BLOCKS);
+  if (r && r.error) return toast(r.error);
+  toast(now ? t('fb.eaten', { name: p.titel }) : t('plan.planned', { date: dd(p.datum) }));
+}
+// ----- Amounts in the text of the steps follow the servings. Careful on purpose: a number changes only when its unit and the
+// name behind it belong to an ingredient of the recipe; times, temperatures and sizes never match -----
+const QTY = '\\d+\\s?[¼½¾⅓⅔]|[¼½¾⅓⅔]|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?', FRAC = { '¼': .25, '½': .5, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3 };
+const QTY_RE = new RegExp(`(?<![\\d.,/])(${QTY})(\\s*(?:–|-|bis|to)\\s*(${QTY}))?(\\s*)([a-zäöüß]+\\.?)?`, 'gi');
+const qtyNum = s => { s = s.replace(/\s/g, ''); if (s.includes('/')) { const [a, b] = s.split('/'); return a / b; } const f = FRAC[s.slice(-1)]; return f ? (+s.slice(0, -1) || 0) + f : +s.replace(',', '.'); };
+const QTY_UNIT = { gramm: 'g', gram: 'g', grams: 'g', kilo: 'kg', milliliter: 'ml', liter: 'l', litre: 'l', esslöffel: 'el', teelöffel: 'tl', dosen: 'dose', stangen: 'stange', zehen: 'zehe', packungen: 'packung', tbsp: 'el', tsp: 'tl', cans: 'can', cloves: 'clove', cups: 'cup' };
+const qtyUnit = u => { u = (u || '').toLowerCase().replace(/\.$/, ''); return QTY_UNIT[u] || u; }, UNIT_KIND = { g: 'w', kg: 'w', ml: 'v', l: 'v' };
+const nameWords = s => s.toLowerCase().split(/[^a-zäöüßèéêî]+/).filter(x => x.length > 2);
+const sameWord = (a, b) => { const k = Math.max(3, Math.min(a.length, b.length) - 2); return a.slice(0, k) === b.slice(0, k) || (Math.min(a.length, b.length) >= 4 && (a.endsWith(b) || b.endsWith(a) || a.endsWith(b.slice(0, -1)) || b.endsWith(a.slice(0, -1)))); };
+const stepText = (s, r, f) => s.raw ? esc(s.text) : stepHtml(s.text, r, f);
+function stepHtml(text, r, f) {  // r.zutaten with menge; `old` = amount of the recipe where the list was already converted (blocks)
+  const ing = r.zutaten.filter(z => z.name && z.menge).map(z => ({ w: nameWords(z.name), u: qtyUnit(z.einheit === 'Stück' ? '' : z.einheit), k: z.old ? z.menge / z.old : f }));
+  for (const w of ['wasser', 'water']) ing.push({ w: [w], u: 'ml', k: r.f || f });  // never on the list, but it goes with the rest
+  if (!ing.some(z => Math.abs(z.k - 1) > .01)) return esc(text);
+  let out = '', at = 0;
+  for (const m of text.matchAll(QTY_RE)) {
+    const [all, q1, range, q2, , word] = m, start = m.index, before = text.slice(Math.max(0, start - 14), start).toLowerCase(), u = qtyUnit(word), known = ing.some(z => z.u && (z.u === u || (UNIT_KIND[z.u] && UNIT_KIND[z.u] === UNIT_KIND[u])));
+    if (/(?:\bje|jeweils|\bpro|\bà|\beach|\bper|\bstufe|\bschritt|\bstep|\bmark)\s*$/.test(before)) continue;
+    const rest = text.slice(start + (known ? all.length : all.length - (word || '').length)).split(/[.,;:()\n]|\d|\bund\b|\band\b|\bmit\b|\bwith\b|\bin\b/)[0];
+    if (/\b(?:pro|je|per|each)\b/i.test(text.slice(start + all.length, start + all.length + 30).split(/[.;,\n]/)[0])) continue;
+    const near = nameWords(rest).slice(0, known ? 4 : 2);
+    if (!near.length || (!known && word && /^(min|std|stunde|sek|sec|hour|grad|cm|mm|mal|x|prozent|percent|tag|day|uhr|°)/i.test(word))) continue;
+    const z = ing.find(z => (known ? z.u === u || (UNIT_KIND[z.u] && UNIT_KIND[z.u] === UNIT_KIND[u]) : !z.u) && z.w.some(a => near.some(b => sameWord(a, b))));
+    if (!z || Math.abs(z.k - 1) < .01) continue;
+    const show = q => { const n = qtyNum(q) * z.k; return /^(kg|l)$/.test(u) ? fbNum(n) : /^(g|ml)$/.test(u) ? String(fbRound(n, u)) : fmtQ(Math.max(.25, Math.round(n * 4) / 4)); };
+    out += esc(text.slice(at, start)) + `<span class="qn">${esc(show(q1) + (range ? range.replace(q2, show(q2)) : ''))}</span>`;
+    at = start + q1.length + (range || '').length;
+  }
+  return out + esc(text.slice(at));
+}
 // ----- Pantry: freezer -----
 let FREEZER = null;
 const FREEZER_CATS = ['fruehstueck', 'haupt', 'sonstiges'];  // values of the API
@@ -2889,6 +3489,7 @@ function renderFreezer() {
   if (!$('#v-pantry').classList.contains('on') && $('#pantry').innerHTML) return;
   if (PTAB === 'cupboard') return renderCupboard();
   if (PTAB === 'ideas') return renderIdeas();
+  if (PTAB === 'blocks') { if (areaOn('blocks')) return renderStock(); PTAB = 'freezer'; }
   const head = ptabsHtml() + `<div class="row2" style="margin:0 0 8px"><button class="btn" onclick="editFreezer()">${t('freezer.add')}</button></div>`;
   if (!FREEZER.length) { $('#pantry').innerHTML = head + `<div class="empty" style="position:static;padding-top:40px"><div class="big">🧊</div>
     <h3>${t('freezer.empty')}</h3><p>${t('freezer.emptyInfo')}</p></div>`; return; }
@@ -2900,7 +3501,7 @@ function renderFreezer() {
       return `<div class="vrow"><div class="n" onclick="editFreezer(${v.id})"><b>${esc(v.name)}</b>
         <small>${v.eingefroren ? t('freezer.frozenOn', { date: dd(v.eingefroren) }) : ''}${txt ? ' · ' : ''}</small>${txt ? `<span class="tag ${cls}">${txt}</span>` : ''}
         ${v.notiz ? `<small style="display:block">${esc(v.notiz)}</small>` : ''}</div>
-        <div class="step"><button onclick="stepFreezer(${v.id},-1)">−</button><span>${String(v.anzahl).replace('.', ',')}<small>${esc(unit(v.einheit))}</small></span>
+        <div class="step"><button onclick="stepFreezer(${v.id},-1)">−</button><span>${fbNum(v.anzahl)}<small>${esc(unit(v.einheit))}</small></span>
         <button onclick="stepFreezer(${v.id},1)">+</button></div></div>`;
     }).join('')).join('');
 }
@@ -2910,17 +3511,19 @@ async function stepFreezer(id, delta) {
   FREEZER = r; renderFreezer();
 }
 // ----- Cupboard: shelf-stable stock with amounts, bought via Bring, deducted when cooking, barcode -----
-let PTAB = (() => { try { const v = localStorage.getItem('ft-vtab'); return v === 'ideas' ? 'ideas' : ['schrank', 'cupboard'].includes(v) ? 'cupboard' : 'freezer'; } catch (e) { return 'freezer'; } })();
+let PTAB = (() => { try { const v = localStorage.getItem('ft-vtab'); return ['ideas', 'blocks'].includes(v) ? v : ['schrank', 'cupboard'].includes(v) ? 'cupboard' : 'freezer'; } catch (e) { return 'freezer'; } })();
 let CUPBOARD = null, SCAN = null, SCANNED = null, ING_CATS = null;
 const CUPBOARD_UNITS = ['g', 'ml', 'Stück', 'Packung', 'Dose', 'Glas', 'Flasche', 'Tube', 'Knolle', 'Bund'];  // German unit keys of the API
 const unitOptions = (list, sel) => list.map(e => `<option value="${esc(e)}" ${sel === e ? 'selected' : ''}>${esc(unit(e))}</option>`).join('');
 const catOptions = list => list.map(k => `<option value="${esc(k)}">${esc(cat(k))}</option>`).join('');
 function ptabsHtml() {
-  return `<div class="meals" style="margin:0 0 10px"><button class="${PTAB === 'freezer' ? 'on' : ''}" onclick="setPtab('freezer')">${t('pantry.freezer')}</button>
-    <button class="${PTAB === 'cupboard' ? 'on' : ''}" onclick="setPtab('cupboard')">${t('pantry.cupboard')}</button>
-    <button class="${PTAB === 'ideas' ? 'on' : ''}" onclick="setPtab('ideas')">${t('pantry.ideas')}</button></div>`;
+  return `<div class="meals" style="margin:0 0 10px"><button class="${PTAB === 'freezer' ? 'on' : ''}" onclick="setPtab('freezer')">${fbTab(t('pantry.freezer'))}</button>
+    ${areaOn('blocks') ? `<button class="${PTAB === 'blocks' ? 'on' : ''}" onclick="setPtab('blocks')">${t('nav.blocks')}</button>` : ''}
+    <button class="${PTAB === 'cupboard' ? 'on' : ''}" onclick="setPtab('cupboard')">${fbTab(t('pantry.cupboard'))}</button>
+    <button class="${PTAB === 'ideas' ? 'on' : ''}" onclick="setPtab('ideas')">${areaOn('blocks') ? t('pantry.ideasShort') : t('pantry.ideas')}</button></div>`;
 }
-function setPtab(tab) { PTAB = tab; try { localStorage.setItem('ft-vtab', tab); } catch (e) {} if (tab === 'cupboard') loadCupboard(); else if (tab === 'ideas') loadIdeas(); else renderFreezer(); }
+const fbTab = x => areaOn('blocks') ? x.replace(/^[^\p{L}]+/u, '') : x;  // four tabs: without the icons they fit a phone
+function setPtab(tab) { PTAB = tab; try { localStorage.setItem('ft-vtab', tab); } catch (e) {} if (tab === 'cupboard') loadCupboard(); else if (tab === 'ideas') loadIdeas(); else if (FREEZER) renderFreezer(); else loadFreezer(); }
 async function loadCupboard() {
   if (!CUPBOARD) $('#pantry').innerHTML = ptabsHtml() + `<div class="foot">${t('cupboard.loading')}</div>`;
   const r = await fetch('api/schrank').then(x => x.json()).catch(() => null);
@@ -2940,7 +3543,7 @@ function renderCupboard() {
       <p>${t('cupboard.emptyInfo')}</p></div>`;
   const onTheWay = s.unterwegs.length ? `<div class="sec">${t('cupboard.onTheWay')}</div><p class="hintp">${t('cupboard.onTheWayInfo')}
     <a href="#" onclick="checkPurchases();return false">${t('cupboard.checkNow')}</a></p>` + s.unterwegs.map(u => `<div class="vrow"><div class="n"><b>${esc(u.name)}</b></div>
-      <div class="qty">${esc([u.menge ? String(u.menge).replace('.', ',') : '', unit(u.einheit)].filter(Boolean).join(' '))}</div></div>`).join('') : '';
+      <div class="qty">${esc([u.menge ? fbNum(u.menge) : '', unit(u.einheit)].filter(Boolean).join(' '))}</div></div>`).join('') : '';
   const bookings = s.buchungen.length ? `<div class="sec">${t('cupboard.recent')}</div>` + s.buchungen.map(b => `<div class="vrow"><div class="n"><small style="white-space:normal">${esc(srv(b.text))}</small></div>
       ${b.rueckgaengig ? `<small class="muted">${t('cupboard.undone')}</small>` : `<button class="hbtn" onclick="undoBooking(${b.id})">↶</button>`}</div>`).join('') : '';
   $('#pantry').innerHTML = head + list + onTheWay + bookings +
@@ -2987,7 +3590,7 @@ function ideasAiHtml() {
     v.ideen.map(i => i.slug ? ideaRow(byslug[i.slug] || { slug: i.slug, name: i.rezept.name, id: i.rezept.id, bild: i.rezept.bild, kcal: i.rezept.kcal, zeit: i.rezept.zeit,
       da: [], fehlt: (i.fehlt || []).map(n => ({ name: n })), knapp: [], treffer: 0, gesamt: 0 }, i.grund) : ideaCard(i)).join('') +
     `<div class="row2" style="margin:6px 0 4px"><button class="btn ghost" onclick="ideasDrop()">${t('ideas.aiDrop')}</button></div>` : '';
-  const failed = st.state === 'failed' ? `<p class="hintp">${t('ideas.aiFailed', { note: esc(srv(st.note || '')) })}</p>` : '';
+  const failed = st.state === 'failed' ? `<p class="hintp">${t('ideas.aiFailed', { note: esc(jobNote(st.note)) })}</p>` : '';
   return ideas + failed + (AI_PROVIDER === 'off' ? '' : `<div class="row2" style="margin:0 0 6px;gap:8px"><input id="kiWish" placeholder="${t('ideas.aiWishPh')}" style="flex:1">
     <button class="btn" onclick="ideasAsk()">${t('ideas.ai')}</button></div><p class="hintp">${t('ideas.aiInfo')}</p>`);
 }
@@ -3036,8 +3639,8 @@ function undoToast(text, ids) {  // hint with ↶, stays 8 s; ids: cupboard book
   el.querySelector('button').onclick = () => typeof ids === 'function' ? ids() : undoBooking(ids);
   el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 8000);
 }
-async function cupboardCook(slug, servings) {
-  const r = await api('schrank/kochen', { slug, portionen: servings }).catch(() => ({}));
+async function cupboardCook(slug, servings, used) {
+  const r = await api('schrank/kochen', used || { slug, portionen: servings }).catch(() => ({}));
   if (r.schrank) setTimeout(() => undoToast(srv(r.schrank.text), r.schrank.buchung), 1800);
 }
 async function ingCats() {
@@ -3208,11 +3811,16 @@ async function handleLink() {
   if (q.get('tun') === 'ansehen') return openRecipe(slug);
   recipeAction(slug, q.get('tun') === 'einfrieren' ? 'freeze' : 'eaten');
 }
-async function recipeAction(slug, what) {  // what: eaten (log in Yazio) or freeze
+async function recipeAction(slug, what, plainFreeze) {  // what: eaten (log in Yazio) or freeze
   const m = await fetch('api/rezept?slug=' + encodeURIComponent(slug)).then(json).catch(offline);
   if (m.error) return toast(m.error);
+  if (what === 'freeze' && !plainFreeze && areaOn('blocks') && ((RECIPES || []).find(x => x.slug === slug && x.bloecke && x.bloecke.eignung !== 'nein'))) {
+    fbSheet(`<h3>${esc(m.name)}</h3>${mrow(`fbRecipe('${m.slug}')`, '🧱', t('fb.asBlocks'), t('fb.asBlocksInfo'))}${mrow(`recipeAction('${m.slug}','freeze',true)`, '🧊', t('fb.asPortions'), t('fb.asPortionsInfo'))}
+      <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`);
+    return;
+  }
   if (what === 'freeze') {
-    show('pantry');
+    PTAB = 'freezer'; show('pantry');
     const until = new Date(); until.setMonth(until.getMonth() + (m.monate || 2));
     editFreezer(0, { name: m.name, recipe_slug: m.slug, kategorie: m.kategorie, haltbar_bis: isoD(until), einheit: m.kategorie === 'fruehstueck' ? 'Stück' : 'Portion' });
     if (!m.einfrieren) toast(t('freezer.noFreeze'));
@@ -3438,7 +4046,7 @@ async function checkWho() {
     if ((r.headers.get('content-type') || '').includes('json')) me = await r.json();
   } catch (e) {}
   if (!me || typeof me.id !== 'number') { if (!me) SHOPQ.offline = true; return who(); }
-  ME = ME || me;
+  ME = ME || me; navSet(me.nav);
   const key = me.id + ':' + ((me.household && me.household.id) || 1);
   if (who() !== key) {
     if (who()) await forgetDevice(true);
@@ -3588,7 +4196,7 @@ async function loadHome() {
   if (!HOME) $('#home').innerHTML = `<div class="foot">${t('home.loading')}</div>`;
   const next = new Date(); next.setDate(next.getDate() + 7);
   const get = p => fetch(p).then(json).catch(offline);
-  const [w1, w2, wp, , , , nut, ais] = await Promise.all([get('api/woche'), get('api/woche?start=' + isoD(next)), get('api/wochenplan'), loadShop(), loadFreezer(true),
+  const [w1, w2, wp, , , , nut, ais] = await Promise.all([get('api/woche'), get('api/woche?start=' + isoD(next)), get('api/wochenplan'), loadShop(), Promise.all([loadFreezer(true), areaOn('blocks') ? fbGet(true) : null]),
     RECIPES ? null : fetch('api/rezepte').then(x => x.json()).then(r => { if (Array.isArray(r)) RECIPES = r; }).catch(() => {}), nutGet(),
     fetch('api/ai/status').then(x => x.json()).catch(() => ({}))]);
   const h = { w1, w2, wp, nut, aiDay: ais && ais.day_percent, aiWait: (ais && ais.waiting) || [], entries: [].concat(w1.eintraege || [], w2.eintraege || []), mp: null };
@@ -3605,7 +4213,7 @@ function homeJobs() {  // running AI jobs from /api/status (refreshed every 20 s
   return out;
 }
 const stackCount = () => Object.values((status || {}).stack || {}).reduce((a, b) => a + b, 0);
-const homeKey = () => homeJobs().map(j => j[0]).join() + '|' + stackCount();
+const homeKey = () => homeJobs().map(j => j[0]).join() + '|' + stackCount() + '|' + (((status || {}).motd || {}).id || '');
 function homeMeal(id) {
   const e = HOME.entries.find(x => String(x.id) === String(id)); if (!e) return;
   const r = e.rezept;
@@ -3661,17 +4269,28 @@ function renderHome() {
     <button class="btn" onclick="show('week')">${t('home.review')}</button></div>`);
   else if (!wpBusy && !w2.error && !(w2.eintraege || []).length) cards.push(`<div class="hcard"><h4>${t('home.nextEmpty')}</h4>
     <p class="muted">${t('home.nextEmptyInfo')}</p><button class="btn" onclick="wpSheet()">${t('wp.planBtn')}</button></div>`);
-  // Tiles: shopping list, freezer, swipe stack
+  // Tiles: shopping list, freezer and swipe stack with their numbers, unless switched off, and every other area that is not in the bar
   const items = (SHOP && SHOP.items) || [], open = items.filter(i => !i.checked).length, shopErr = SHOP && SHOP.error && !items.length;
   const fz = FREEZER || [], soon = fz.filter(x => shelfLife(x)[0]), fresh = stackCount();
   const tile = (fn, icon, big, label, extra) => `<div class="htile" onclick="${fn}"><i>${icon}</i><b>${big}</b><span>${label}</span>${extra || ''}</div>`;
-  const tiles = `<div class="htiles">
-    ${tile("show('shop')", '🛒', shopErr ? '–' : open, shopErr ? t('shop.unavailable') : open ? t('home.toBuy', { n: open }) : t('home.shopEmpty'))}
-    ${tile("show('pantry');setPtab('freezer')", '🧊', soon.length || fz.length, soon.length ? t('home.expiring', { n: soon.length }) : fz.length ? t('home.freezerOk', { n: fz.length }) : t('home.freezerEmpty'),
-      soon.length ? `<small>${soon.slice(0, 3).map(x => `${esc(x.name)} <span class="tag ${shelfLife(x)[0]}">${shelfLife(x)[1]}</span>`).join('<br>')}</small>` : '')}
-    ${tile(fresh ? "show('deck')" : 'openRefill()', '🃏', fresh, fresh ? t('home.newCards', { n: fresh }) : t('home.noCards'))}</div>`;
-  el.innerHTML = head + jobs + `<div class="hgrid">${cards.join('')}</div>` + tiles + homeAi();
+  const all = [
+    tile("show('shop')", '🛒', shopErr ? '–' : open, shopErr ? t('shop.unavailable') : open ? t('home.toBuy', { n: open }) : t('home.shopEmpty')),
+    areaOn('pantry') && tile("show('pantry');setPtab('freezer')", '🧊', soon.length || fz.length, soon.length ? t('home.expiring', { n: soon.length }) : fz.length ? t('home.freezerOk', { n: fz.length }) : t('home.freezerEmpty'),
+      soon.length ? `<small>${soon.slice(0, 3).map(x => `${esc(x.name)} <span class="tag ${shelfLife(x)[0]}">${shelfLife(x)[1]}</span>`).join('<br>')}</small>` : ''),
+    areaOn('deck') && tile(fresh || !inBar('deck') ? "show('deck')" : 'openRefill()', '🃏', fresh, fresh ? t('home.newCards', { n: fresh }) : t('home.noCards')),
+    !inBar('recipes') && tile("show('recipes')", '📖', (RECIPES || []).length, t('home.recipes')),
+    !inBar('week') && tile("show('week')", '📅', HOME.entries.filter(e => e.date >= today && !isPrep(e)).length, t('home.planned')),
+    areaOn('blocks') && tile("show('blocks')", '🧱', blockCount(), t('home.blocks')),
+  ].filter(Boolean);
+  const tiles = `<div class="htiles" style="--n:${all.length % 3 ? (all.length < 3 ? all.length : 2) : 3}">${all.join('')}</div>
+    <p class="hset"><a href="#" onclick="openSettings('navSheet');return false">${t('bar.adjust')}</a></p>`;
+  el.innerHTML = head + motdHtml() + jobs + `<div class="hgrid">${cards.join('')}</div>` + tiles + homeAi();
 }
+function motdHtml() {  // message of the operator (⚙️ → households), until this account closes it
+  const m = (status || {}).motd; if (!m || !m.text) return '';
+  return `<div class="motd" role="status"><p>${esc(m.text)}</p><button onclick="motdClose(${jsq(m.id)})" aria-label="${t('common.close')}">✕</button></div>`;
+}
+async function motdClose(id) { status.motd = null; renderHome(); const r = await api('me/motd', { id }).catch(offline); if (r.error) toast(r.error); }
 function homeAi() {  // how much of the household's daily AI cost limit is used today (only with AI in the app and a limit)
   const p = HOME.aiDay; if (p == null) return '';
   return `<div class="hai ${p >= 100 ? 'full' : p >= 80 ? 'high' : ''}"><div class="l"><span>🤖 ${t('home.aiToday')}</span><b>${p} %</b></div>
@@ -3713,6 +4332,7 @@ document.addEventListener('keydown', e => {
     else if (cookOn) cook.classList.contains('prep') ? prepEnd() : cookEnd();
     else if (recOn && !$('#recipe .edit')) REC ? history.back() : closeRecipe();  // the edit form only closes with its buttons
     else if (SET.on && SET.page && !typing) settingsSheet();
+    else if ($('#plus').classList.contains('on')) { plusMenu(false); $('#plusBtn').focus(); }
     else if ($('#why').classList.contains('on')) hideWhy();
     else return;
     e.preventDefault(); return;
@@ -3759,51 +4379,75 @@ let TOUR = null;
 function tourSteps(members) {
   const admin = ME && ME.role === 'admin', ai = AI_PROVIDER === 'anthropic' || AI_PROVIDER === 'openai';
   const hh = ME && ME.household && ME.household.name, name = ME ? ME.display_name || ME.username : '';
-  const both = (a, b) => t(a) + (b ? ' ' + t(b) : '');
+  const both = (a, b) => t(a) + (b ? ' ' + t(b) : ''), via = a => inBar(a) ? '' : ' ' + t('tour.viaTile');  // not in the bar: where to find it
   return [
     { title: t('tour.welcomeTitle', { name: esc(name) }), text: t('tour.welcome') + (hh && !admin ? ' ' + t('tour.household', { name: esc(hh) }) : '') },
     { el: '#t-home', view: 'home', title: t('tour.homeTitle'), text: t('tour.home') },
-    { el: '#v-deck .controls', view: 'deck', title: t('tour.deckTitle'), text: both('tour.deck', ai && 'tour.deckAi') },
+    { el: '#plusBtn', tap: true, view: 'home', title: t('tour.plusTitle'), text: t('tour.plus') },
+    { el: '#plus .plusmenu', alt: '#plusBtn', menu: true, view: 'home', title: t('tour.menuTitle'), text: t('tour.menu') },
+    { el: '#bnav', view: 'home', title: t('news.barTitle'), text: t('tour.bar') },
+    areaOn('deck') && { el: '#v-deck .controls', view: 'deck', title: t('tour.deckTitle'), text: both('tour.deck', ai && 'tour.deckAi') + via('deck') },
     { el: '#t-likes', view: 'likes', title: t('tour.likesTitle'), text: t(members > 1 ? 'tour.likesShared' : 'tour.likes') },
     { el: '#t-recipes', view: 'recipes', title: t('tour.recipesTitle'), text: t(ai ? 'tour.recipesAi' : 'tour.recipes') },
     { el: '#t-week', view: 'week', title: t('tour.weekTitle'), text: both('tour.week', ai && 'tour.weekAi') },
     { el: '#t-shop', view: 'shop', title: t('tour.shopTitle'), text: t('tour.shop') },
-    { el: '#t-pantry', view: 'pantry', title: t('tour.pantryTitle'), text: t('tour.pantry') },
+    areaOn('pantry') && { el: '#t-pantry', alt: '#pantry .meals', view: 'pantry', title: t('tour.pantryTitle'), text: t('tour.pantry') + via('pantry') },
     { el: '#setBtn', view: 'home', title: t('tour.settingsTitle'), text: t(admin ? 'tour.settingsAdmin' : 'tour.settingsMember') },
+    { el: '#setBtn', view: 'home', title: t('news.blocksTitle'), text: t('news.blocks'), blocks: true },
     { title: t('tour.doneTitle'), text: t('tour.done') + (IOS && !STANDALONE() ? `</p><p class="muted">${t('tour.doneIos')}` : '') },
+  ].filter(Boolean);
+}
+// What a big update changed: once for accounts that knew the app before (ME.news_tour), again under ⚙️ → About
+function newsSteps() {
+  return [
+    { title: t('news.title'), text: t('news.intro') },
+    { el: '#plusBtn', tap: true, view: 'home', title: t('tour.plusTitle'), text: t('news.plus') },
+    { el: '#plus .plusmenu', alt: '#plusBtn', menu: true, view: 'home', title: t('tour.menuTitle'), text: t('tour.menu') },
+    { el: '#bnav', view: 'home', title: t('news.barTitle'), text: t('news.bar') },
+    { el: '#t-recipes', view: 'recipes', title: t('news.stepsTitle'), text: t('news.steps') },
+    { el: '#setBtn', view: 'home', title: t('news.blocksTitle'), text: t('news.blocks'), blocks: true },
+    { title: t('tour.doneTitle'), text: t('news.done') },
   ];
 }
-async function tourStart() {
+async function tourStart(kind) {
   ME = ME || await fetch('api/me').then(x => x.json()).catch(() => null);
   if (!ME || typeof ME.id !== 'number') return;
   if (!AI_PROVIDER) AI_PROVIDER = await fetch('api/ai/status').then(x => x.json()).then(s => s.provider || '').catch(() => '');
   const hh = await fetch('api/household').then(x => x.json()).catch(() => null);  // several members: likes become matches
   if ($('#sheet').classList.contains('on')) await closeSheet();
   const from = SET.on ? SET.prev : (['home', 'deck', 'recipes', 'week', 'pantry', 'shop', 'likes'].find(v => $('#v-' + v).classList.contains('on')) || 'home');
-  TOUR = { i: 0, steps: tourSteps(hh && hh.members ? hh.members.length : 1), from, focus: document.activeElement };
+  TOUR = { kind, i: 0, steps: kind === 'news' ? newsSteps() : tourSteps(hh && hh.members ? hh.members.length : 1), from, focus: document.activeElement };
   $('#tour').classList.add('on');
   tourShow();
 }
 function tourShow() {
   const st = TOUR.steps[TOUR.i], n = TOUR.steps.length, last = TOUR.i === n - 1;
   if (st.view && !$('#v-' + st.view).classList.contains('on')) show(st.view);
+  plusMenu(!!st.menu);  // the step about the + shows its menu
   $('#tourBox').innerHTML = `<button class="tx" onclick="tourEnd()" title="${t('tour.close')}" aria-label="${t('tour.close')}">✕</button>
-    <h3 id="tourH">${st.title}</h3><p>${st.text}</p>
+    <h3 id="tourH">${st.title}</h3><p>${st.text}</p>${st.blocks ? `<button class="btn ghost" style="width:100%;margin-bottom:10px" aria-pressed="${areaOn('blocks')}" onclick="tourBlocks()">${t(areaOn('blocks') ? 'news.blocksOn' : 'news.blocksBtn')}</button>` : ''}
     <div class="tdots" aria-label="${t('tour.step', { i: TOUR.i + 1, n })}">${TOUR.steps.map((x, k) => `<i class="${k === TOUR.i ? 'on' : ''}"></i>`).join('')}</div>
     <div class="row2">${TOUR.i ? `<button class="btn ghost" onclick="tourGo(-1)">${t('tour.back')}</button>` : `<button class="btn ghost" onclick="tourEnd()">${t('tour.skip')}</button>`}
       <button class="btn" id="tourNext" onclick="${last ? 'tourEnd()' : 'tourGo(1)'}">${t(last ? 'tour.finish' : TOUR.i ? 'tour.next' : 'tour.start')}</button></div><i class="tarr"></i>`;
   tourPlace();
   requestAnimationFrame(tourPlace);  // once more after the view has laid out
+  if (st.alt) setTimeout(() => { if (TOUR && TOUR.steps[TOUR.i] === st) tourPlace(); }, 500);  // … and has loaded
   if (DESK.matches) $('#tourNext').focus({ preventScroll: true });
 }
+function tourTap(e) {  // a step that says "tap here": tapping the marked button goes on, like in real life
+  if (!TOUR || !TOUR.steps[TOUR.i].tap) return;
+  const r = $('#tourSpot').getBoundingClientRect();
+  if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) tourGo(1);
+}
+async function tourBlocks() { await navPlace('blocks', areaOn('blocks') ? 'off' : 'bar', true); if (TOUR) tourShow(); }
 function tourPlace() {
   if (!TOUR) return;
   const st = TOUR.steps[TOUR.i], spot = $('#tourSpot'), box = $('#tourBox');
-  const el = st.el && document.querySelector(st.el), r = el && el.getBoundingClientRect();
+  const el = [st.el, st.alt].map(x => x && document.querySelector(x)).find(x => x && x.getBoundingClientRect().width), r = el && el.getBoundingClientRect();
   box.style.top = box.style.bottom = box.style.left = '';
   if (!r || !r.width || !r.height) { spot.className = 'tspot none'; spot.style.cssText = ''; box.className = 'tbox mid'; return; }
   const pad = 6, W = window.innerWidth, H = window.innerHeight, gap = 14;
-  spot.className = 'tspot' + (spot.classList.contains('none') ? ' jump' : '');
+  spot.className = 'tspot' + (spot.classList.contains('none') ? ' jump' : '') + (st.tap ? ' tap' : '');
   spot.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px`;
   const below = r.top + r.height / 2 < H / 2;  // the card goes on the side with more room
   box.className = 'tbox ' + (below ? 'down' : 'up');
@@ -3819,22 +4463,27 @@ function tourGo(d) {
 }
 function tourEnd() {  // finished, skipped or closed: seen, on the server and (if that fails) on this device
   if (!TOUR) return;
-  const { from, focus } = TOUR; TOUR = null;
-  $('#tour').classList.remove('on');
+  const { from, focus, kind } = TOUR; TOUR = null;
+  $('#tour').classList.remove('on'); plusMenu(false);
   show(from);
   if (focus && focus.focus && document.contains(focus)) focus.focus({ preventScroll: true });
-  if (ME) {
+  if (ME && kind === 'news') {
+    try { localStorage.setItem('ft-news', ME.id + ':' + (ME.news_tour || '')); } catch (e) {}
+    if (ME.via === 'session' && ME.news_tour) newsSeen();
+  } else if (ME) {
     try { localStorage.setItem('ft-tour', String(ME.id)); } catch (e) {}
     if (ME.via === 'session' && !ME.tour_seen) api('me/tour', { seen: true }).then(r => { if (r && !r.error) ME.tour_seen = true; }).catch(() => {});
   }
 }
-// Automatically once after the first sign-in. Not while a link opened something else (it waits for the next start).
+const newsSeen = () => api('me/tour', { tour: 'news' }).then(r => { if (r && !r.error) ME.news_tour = null; }).catch(() => {});
+// Automatically once after the first sign-in, or once after an update that changed a lot. Not while a link opened something else (it waits for the next start).
 function tourAuto() {
-  if (!ME || ME.via !== 'session' || ME.tour_seen || TOUR) return;
-  let here = false; try { here = localStorage.getItem('ft-tour') === String(ME.id); } catch (e) {}
-  if (here) return api('me/tour', { seen: true }).catch(() => {});  // seen on this device while the server was unreachable
+  if (!ME || ME.via !== 'session' || TOUR || (ME.tour_seen && !ME.news_tour)) return;
+  const news = !!ME.tour_seen; let here = false;
+  try { here = news ? localStorage.getItem('ft-news') === ME.id + ':' + ME.news_tour : localStorage.getItem('ft-tour') === String(ME.id); } catch (e) {}
+  if (here) return news ? newsSeen() : api('me/tour', { seen: true }).catch(() => {});  // seen on this device while the server was unreachable
   if (SET.on || $('#sheet').classList.contains('on') || $('#recipe').classList.contains('on') || $('#cook').classList.contains('on')) return;
-  tourStart();
+  tourStart(news ? 'news' : '');
 }
 window.addEventListener('resize', () => { if (TOUR) tourPlace(); });
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (TOUR) tourPlace(); });
@@ -3849,6 +4498,7 @@ window.addEventListener('keydown', e => {  // while the tour is open, its keys o
   }
 }, true);
 
+navRender();
 markMeal();
 loadStack().then(refreshStatus);
 setInterval(refreshStatus, 20000);

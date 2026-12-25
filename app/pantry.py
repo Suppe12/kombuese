@@ -259,12 +259,13 @@ def check_purchases(fetch_bring, force=False):
 
 
 # ---------- cooking ----------
-def _usage(slug, factor):
-    """Shelf-stable ingredients of a recipe with amount × factor that are in the pantry."""
+def _usage(slug, factor, ingredients=None):
+    """Shelf-stable ingredients of a recipe with amount × factor that are in the pantry. ingredients: what was really used
+    instead, [{name, menge, einheit}] (frozen blocks: tuned to packs, perhaps with another side dish)."""
     r = store.recipe(slug)
     out, texts = [], []
     with store.con() as c:
-        for z in r["zutaten"]:
+        for z in r["zutaten"] if ingredients is None else ingredients:
             if not z["name"] or not z["menge"] or not shelf_stable(z["name"]):
                 continue
             if z["einheit"] in _SPOON_UNITS:
@@ -283,6 +284,23 @@ def cook(slug, factor, once_key):
     if not deltas:
         return None
     bid = book(deltas, "kochen", f"{r['name']}: " + ", ".join(texts), once_key)
+    return {"buchung": bid, "text": "Aus dem Schrank: " + ", ".join(texts)} if bid else None
+
+
+def cook_used(slug, ingredients, nr):
+    """Cooked with other amounts than the recipe's: book exactly these, once per cooking (nr from the app)."""
+    if not isinstance(ingredients, list) or len(ingredients) > 80 or not all(isinstance(z, dict) for z in ingredients):
+        raise Error("Ungültiger Wert: zutaten")
+    used = []
+    for z in ingredients:
+        try:
+            m = float(z.get("menge") or 0)
+        except (TypeError, ValueError):
+            raise Error("Ungültiger Wert: menge") from None
+        if 0 < m < 1e6:
+            used.append({"name": str(z.get("name") or "")[:120], "menge": m, "einheit": str(z.get("einheit") or "")[:20]})
+    r, deltas, texts = _usage(slug, 1, used)
+    bid = book(deltas, "kochen", f"{r['name']}: " + ", ".join(texts), f"bloecke:{r['slug']}:{str(nr or date.today())[:40]}") if deltas else None
     return {"buchung": bid, "text": "Aus dem Schrank: " + ", ".join(texts)} if bid else None
 
 

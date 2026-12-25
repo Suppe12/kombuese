@@ -118,6 +118,7 @@ PDF_JS = """<script>
 EN = {"Vorbereitung": "Prep", "Kochen": "Cook", "Gesamt": "Total", "Portion": "serving", "Portionen": "servings", "Original": "original",
       "Eiweiß": "Protein", "KH": "Carbs", "Fett": "Fat", "Zucker": "Sugar", "Ballaststoffe": "Fiber", "Pro Portion": "Per serving",
       "Zutaten": "Ingredients", "Zubereitung": "Method", "Notizen": "Notes", "Quelle": "Source", "Zurück": "Back",
+      "Mealprep / Reste": "Meal prep / leftovers",  # fixed title of the AI's note, like recipe.mealprepNote in i18n.js
       "Geteilt mit Kombüse": "Shared with Kombüse", "Weniger Portionen": "Fewer servings", "Mehr Portionen": "More servings"}
 
 # Public page of a shared recipe (share.py): no script, the servings change with a plain GET form
@@ -191,7 +192,7 @@ def recipe_sheet(r, portions_arg=None, lang="de", share=None):
     facts = f'<span class="l">{_("Pro Portion")}</span>' + facts if facts else ""
     # notes that matter for cooking as boxes, bookkeeping (nutrients estimated, source/changes, photo) small at the end
     _small = lambda n: re.match(r"(?i)(nährwert|quelle|foto|bild)", n["titel"] or "")  # noqa: E731
-    notes = "".join('<div class="note">' + (f'<b class="t">{_t(n["titel"])}</b>' if n["titel"] else "") + _t(n["text"]) + "</div>"
+    notes = "".join('<div class="note">' + (f'<b class="t">{_t(_(n["titel"]))}</b>' if n["titel"] else "") + _t(n["text"]) + "</div>"
                       for n in r["notizen"] if not _small(n))
     # reheating: one portion, in the household's microwave; the public page keeps the recommended watt
     import reheat

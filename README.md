@@ -21,6 +21,7 @@ The *ü* sounds like the *u* in French *tu*; without umlauts it is written *komb
 
 More: [recipes](docs/screenshots/desktop-recipes.webp), [a recipe](docs/screenshots/phone-recipe.webp),
 [shopping list](docs/screenshots/phone-shopping.webp), [pantry](docs/screenshots/phone-pantry.webp),
+[blocks](docs/screenshots/phone-blocks.webp), [the ＋ menu](docs/screenshots/phone-plus.webp),
 [settings](docs/screenshots/desktop-settings.webp) – all with the demo data below.
 
 Website: [suppe12.github.io/kombuese](https://suppe12.github.io/kombuese/) · Short videos: [TikTok](https://www.tiktok.com/@kombuesegit) · [Instagram](https://www.instagram.com/kombuesegit/)
@@ -43,11 +44,13 @@ The demo only fills an installation without accounts; to start over, stop the co
 
 - **Discover:** a stack of dishes to swipe (no / like / cook this week), filled by an AI run that searches recipe sites
   and learns from your choices and your reasons for “no”
-- **Recipes:** your own collection with photos, scaled ingredients, nutrition per serving, star ratings, editing,
+- **Recipes:** your own collection with photos, ingredients and steps scaled to your servings, nutrition per serving, star ratings, editing,
   import from a link, **recipes from cooking videos** (TikTok, Instagram, YouTube, with Whisper), **PDF export**,
   **cookbooks** you can download as one PDF with a cover, contents and page numbers
 - **Week:** meal plan with leftovers and frozen portions (with microwave reheating times for your microwave's watt), AI week plan proposals, a **meal prep mode** that interleaves
   several recipes step by step, a **cooking mode** with timers and screen wake lock
+- **Blocks** (optional): freeze sauces and side dishes in silicone moulds; recipes are converted to your moulds and to
+  whole packs, and later you combine the blocks to a meal
 - **Pantry:** freezer with expiry dates, **cupboard** with shelf-stable stock, a **barcode scanner** (Open Food Facts)
 - **Shopping:** one list from all planned recipes, merged and rounded to packs, minus what is in the cupboard;
   optionally sent to Bring!, where ticked-off items move into the cupboard
@@ -57,6 +60,8 @@ The demo only fills an installation without accounts; to start over, stop the co
   moving to a new server in one file
 - **Nutrition and sharing:** what everybody ate, per person with daily goals and what the plan still holds;
   share a recipe with a public read-only link (revocable)
+- **Your own bar:** everybody chooses which areas are in the bar and which are tiles on the home page; a **＋** in the
+  middle adds anything from anywhere
 - Optional: log meals to Yazio too, week plan as an iCal feed (e.g. for Home Assistant), notifications via Telegram or ntfy
 
 ## Quick start
