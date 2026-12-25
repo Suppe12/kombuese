@@ -99,6 +99,9 @@ docker compose pull
 docker compose up -d
 ```
 
+The image tag `:2` follows all 2.x releases. If your `docker-compose.yml` still says `kombuese:1`, change it to
+`kombuese:2` first, otherwise you stay on the last 1.x release.
+
 Database changes are applied on start. Make a backup first (⚙️ Settings → Backup, or
 `docker exec kombuese python /app/tools/admin.py export - > backup.tar.gz`). ⚙️ → *What's new* shows the changes of each
 version.
