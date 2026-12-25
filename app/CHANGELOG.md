@@ -2,6 +2,12 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 2.1.0 – 2026-12-25
+- Neu: Beim Entdecken gibt es unter „Nachschub holen“ die Auswahl **🧱 Für Blöcke** (wenn du Blöcke eingeschaltet hast). Passende Karten sind markiert, und nach einem Like steht das Rezept gleich fertig im Bereich Blöcke. Auch Rezepte aus Links und Fotos ordnet die KI jetzt beim Anlegen ein, sobald du Formen eingetragen hast
+- Blöcke: Die KI ist strenger. Es zählen nur noch Gerichte mit Soße und kleinen Stücken, keine Aufläufe, Filets, One-Pots oder zerlegten Gerichte
+- Blöcke mit KI „Extern“: Der Lauf endete als fehlgeschlagen, obwohl alles gespeichert war
+- Blöcke: Nach „KI nachschauen lassen“ meldete die App fälschlich „Aufwärm-Tipps angefragt“
+
 ## 2.0.0 – 2026-12-25
 - Neu: ein **＋** in der Mitte der Leiste. Von dort trägst du alles ein: Rezept, Einkaufsliste, Gericht für die Woche, Mealprep, Gefrierschrank, Schrank oder Kochbuch
 - Neu: Jeder stellt sich seine Leiste selbst zusammen (⚙️ → „Leiste und Startseite“). Was nicht in der Leiste steht, liegt als Kachel auf der Startseite, Entdecken und Vorrat lassen sich auch ganz ausblenden. Bestehende Konten behalten ihre Leiste, neue starten mit Start, Rezepte, Woche und Einkauf

@@ -23,7 +23,7 @@ class PoolTest(ServerTestCase):
         cls.nb = cls.join("Nachbarn", "nachbarin", "de")
         cls.en = cls.join("Neighbours", "neighbour", "en")
         # household 1 swiped three web recipes: two liked (one already a recipe with notes and stars), one rejected
-        added = cls.admin.post("/api/cards", [card(LENTILS, "Linsen-Dal", ["Linsen", "Karotte"]),
+        added = cls.admin.post("/api/cards", [{**card(LENTILS, "Linsen-Dal", ["Linsen", "Karotte"]), "bloecke": True},
                                               card(MUSHROOMS, "Pilzpfanne", ["Pilze", "Sahne"]),
                                               card(NOPED, "Kohlauflauf", ["Kohl", "Käse"])]).json()["added"]
         cls.ids = dict(zip((LENTILS, MUSHROOMS, NOPED), added))
@@ -31,7 +31,8 @@ class PoolTest(ServerTestCase):
             assert cls.admin.post("/api/swipe", {"id": cls.ids[url], "action": action}).status == 200
         slug = cls.admin.post("/api/rezepte", {"name": "Linsen-Dal", "portionen": 4, "zutaten_text": "200 g Linsen\n1 Karotte",
                                                "quelle": LENTILS, "beschreibung": "Für Jans Büro-Mittage, Sam mag es scharf",
-                                               "notizen": [{"titel": "Privat", "text": "nur für uns"}]}).json()["slug"]
+                                               "notizen": [{"titel": "Privat", "text": "nur für uns"}],
+                                               "bloecke": {"eignung": "nein", "grund": "mögen wir nur frisch", "hand": True}}).json()["slug"]
         cls.admin.post(f"/api/rezepte/{slug}/bewertung", {"sterne": 5})
         assert cls.admin.post(f"/api/cards/{cls.ids[LENTILS]}/mealie", {"slug": slug}).status == 200
 
@@ -85,6 +86,10 @@ class PoolTest(ServerTestCase):
         self.assertNotIn(LENTILS, [c["url"] for c in self.pool(self.nb)["cards"]], "known now")
         c = next(x for x in self.ok(self.nb.get("/api/stack")) if x["url"] == LENTILS)
         self.assertEqual((c["pool_likes"], c["reason"], c["source"]), (1, "Linsen mögt ihr, und es hält 4 Tage", "example.org"))
+        self.assertEqual(c["bloecke"], 1, "the mark comes along")
+        tok = self.ok(self.nb.post("/api/tokens", {"name": "mcp", "scope": "api"}))["token"]
+        p = self.ok(self.server.client(token=tok).post("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "prompts/get", "params": {"name": "refill", "arguments": {}}}))
+        self.assertNotIn("rozen blocks", str(p), "a marked pool card does not switch blocks on for this household")
         self.ok(self.nb.post("/api/swipe", {"id": c["id"], "action": "like"}))
         for _ in range(60):  # the scheduler takes it over without an AI run
             got = [x for x in self.ok(self.nb.get("/api/likes")) if x["url"] == LENTILS and x["status"] == "mealie"]
@@ -96,6 +101,8 @@ class PoolTest(ServerTestCase):
         self.assertEqual((rec["name"], rec["quelle"], rec["notizen"], rec["bewertung"]), ("Linsen-Dal", LENTILS, [], None))
         self.assertEqual(rec["beschreibung"], "Linsen-Dal aus dem Netz", "not the other household's own description")
         self.assertEqual(len(rec["zutaten"]), 2)
+        self.assertFalse(rec.get("bloecke"), "what the other household decided by hand stays there")
+        self.assertNotIn("nur frisch", str(rec))
         # household 1 now sees the lentils as liked by the neighbours as well? No: its own card, never offered back
         self.assertEqual(self.pool(self.admin)["cards"], [])
 

@@ -20,7 +20,7 @@ import store
 
 KEY = "recipe_pool"  # meta key in household 1 (the instance database)
 LIMIT = 25
-COLS = "url, title, description, tags, minutes, servings, kcal, kcal_est, ingredients, meal, zutaten, image, status, mealie_slug"
+COLS = "url, title, description, tags, minutes, servings, kcal, kcal_est, ingredients, meal, zutaten, image, status, mealie_slug, bloecke"
 
 
 def enabled():
@@ -111,7 +111,7 @@ def candidates(meal, dislikes, limit=LIMIT):
             continue
         out.append({"url": url, "title": card["title"], "meal": card["meal"], "tags": _jl(card["tags"]),
                     "main_ingredients": _jl(card["zutaten"]), "minutes": card["minutes"], "kcal": card["kcal"],
-                    "liked_by": e["likes"], "rejected_by": e["nopes"]})
+                    "bloecke": bool(card["bloecke"]), "liked_by": e["likes"], "rejected_by": e["nopes"]})
     out.sort(key=lambda x: (-(x["liked_by"] - x["rejected_by"]), -x["liked_by"], x["title"].lower()))
     return out[:limit]
 
@@ -129,7 +129,7 @@ def take(url, reason, dislikes):
     return {"url": url, "title": card["title"], "description": card["description"] or "", "reason": str(reason or "").strip()[:300],
             "tags": _jl(card["tags"]), "minutes": card["minutes"], "servings": card["servings"] or "", "kcal": card["kcal"],
             "kcal_est": bool(card["kcal_est"]), "ingredients": _jl(card["ingredients"]), "meal": card["meal"],
-            "zutaten": _jl(card["zutaten"]), "pool_likes": e["likes"],
+            "zutaten": _jl(card["zutaten"]), "pool_likes": e["likes"], "bloecke": bool(card["bloecke"]),
             "image_from": (e["from"], card["image"]) if card["image"] else None}
 
 
@@ -171,6 +171,8 @@ def adopt_likes():
         if not data:
             continue
         keep = {k: v for k, v in data.items() if k not in ("id", "slug", "bewertung", "bild", "notizen", "erstellt", "geaendert")}
+        if (keep.get("bloecke") or {}).get("hand"):  # checked by the other household: its own words and its own decision
+            keep.pop("bloecke")
         keep["quelle"] = r["url"]
         keep["beschreibung"] = r["description"] or ""  # the other household's text may hold its own card reason
         existing = store.find_recipe(keep.get("name") or r["title"])

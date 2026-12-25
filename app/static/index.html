@@ -1653,7 +1653,7 @@ function render() {
         ${c.kcal ? `<div class="kcal">${kcalText(c)} <small>${t('deck.perServing')}</small></div>` : ''}
         <div class="stamp like">${t('deck.stampLike')}</div><div class="stamp nope">${t('deck.stampNope')}</div><div class="stamp plan">${t('deck.stampPlan')}</div>
       </div>
-      <div class="info">${c.pool_likes ? `<p class="poolby">❤️ ${t('deck.poolLikes', { n: c.pool_likes })}</p>` : ''}${c.reason ? `<p class="reason">${esc(c.reason)}</p>` : ''}<div class="chips">${chips(c)}</div>
+      <div class="info">${c.pool_likes ? `<p class="poolby">❤️ ${t('deck.poolLikes', { n: c.pool_likes })}</p>` : ''}${c.bloecke && areaOn('blocks') ? `<p class="poolby">${t('deck.forBlocks')}</p>` : ''}${c.reason ? `<p class="reason">${esc(c.reason)}</p>` : ''}<div class="chips">${chips(c)}</div>
         ${c.ingredients.length ? `<div class="more">${t('deck.ingredientsTap', { n: c.ingredients.length })}</div>` : ''}</div>`;
     if (depth === 0) attachDrag(el, c);
     deck.appendChild(el);
@@ -1799,19 +1799,23 @@ async function closeSheet() {
   if (W && W.sheet) { const w = W; await flushWhy(); if (W === w) W = null; loadLikes(); }
 }
 
-function openRefill() {
+function openRefill(want = meal) {  // want: what is selected first; "bloecke" = dishes for frozen blocks
   const r = status.refill || {};
   if (r.state === 'requested' || r.state === 'running') return toast(t('refill.busy'));
   $('#sheetIn').innerHTML = `<h3>${t('deck.getMore')}</h3>
     <p style="color:var(--muted)">${t('refill.info')}</p>
-    <div class="pick" id="pickMeal">${['haupt', 'fruehstueck', 'gemischt'].map(m => `<button data-m="${m}" class="${m === meal ? 'on' : ''}"
-      onclick="document.querySelectorAll('#pickMeal button').forEach(b => b.classList.toggle('on', b === this))">${mealName(m)}</button>`).join('')}</div>
+    <div class="pick" id="pickMeal">${['haupt', 'fruehstueck', 'gemischt', ...(areaOn('blocks') ? ['bloecke'] : [])].map(m => `<button data-m="${m}" class="${m === want ? 'on' : ''}"
+      onclick="refillPick(this)">${mealName(m)}</button>`).join('')}</div>
+    <p class="hintp" id="refillBl" ${want === 'bloecke' ? '' : 'hidden'}>${t('refill.blocksInfo')}</p>
     <textarea id="wish2" rows="3" placeholder="${t('refill.wishPh')}"></textarea>
     <div class="row2"><button class="btn" onclick="refill($('#wish2').value, $('#pickMeal .on').dataset.m);closeSheet()">${t('common.go')}</button>
     <button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
   $('#sheet').classList.add('on');
 }
-async function refill(wish, m) { await api('nachschub', { wunsch: wish, meal: m || meal }); toast(t('refill.started')); await refreshStatus(); render(); }
+function refillPick(el) { document.querySelectorAll('#pickMeal button').forEach(b => b.classList.toggle('on', b === el)); $('#refillBl').hidden = el.dataset.m !== 'bloecke'; }
+async function refill(wish, m) {
+  if (m === 'bloecke' && meal === 'fruehstueck') setMeal('haupt');  // the new cards come into this stack
+  await api('nachschub', { wunsch: wish, meal: m || meal }); toast(t('refill.started')); await refreshStatus(); render(); }
 
 async function refreshStatus() {
   const prevMp = status.mealprep?.state, prev = status.refill?.state, prevWp = status.wochenplan?.state, prevLi = status.linkimport?.state;
@@ -3118,6 +3122,7 @@ function renderBlocks() {
     ${work ? `<div class="wp"><h4>👨‍🍳 ${esc(work.r.name)}</h4><p>${t('fb.resumeInfo')}</p><div class="row2"><button class="btn" onclick="fbResume()">${t('fb.resume')}</button><button class="btn ghost" onclick="fbDrop()">${t('fb.drop')}</button></div></div>` : ''}
     ${RECIPES.length > 8 ? `<div class="form"><input id="fbQ" type="search" value="${esc(FBQ)}" placeholder="${t('pick.search')}" aria-label="${t('pick.search')}" oninput="FBQ=this.value;renderBlocks()"></div>` : ''}
     ${group('gut', of('gut'))}${group('mittel', of('mittel'))}
+    ${ai && areaOn('deck') && !w.length && of('gut').length + of('mittel').length < 12 ? `<button class="btn ghost" style="width:100%;margin:6px 0" onclick="openRefill('bloecke')">🃏 ${t('fb.discover')}</button>` : ''}
     ${w.length ? '' : `<div class="sec">${t('fb.group.sides')}</div>${Object.entries(fbSides()).map(([k, s]) => { const n = fbLeft(x => x.beilage === k);
       return `<div class="vrow" onclick="fbSide('${k}')" style="cursor:pointer"><span class="th">${FB_ICON[k]}</span><div class="n"><b>${esc(s.name)}</b><small>${t('fb.sideInfo')}</small></div>${n ? `<span class="tag ice">${t('fb.left', { n: fbNum(n) })}</span>` : ''}</div>`; }).join('')}`}
     ${openAll && !w.length ? `<div class="wp" style="margin-top:16px"><h4>${t('fb.openTitle', { n: openAll })}</h4>${running ? `<p class="muted">${t('fb.aiRunning')}</p>`
@@ -3127,7 +3132,7 @@ function renderBlocks() {
 }
 async function fbAsk() {
   const r = await api('bloecke/job', {}).catch(offline); if (r.error) return toast(r.error);
-  status.bloecke = r; toast(t('rh.aiStarted')); renderBlocks();
+  status.bloecke = r; toast(t('fb.aiStarted')); renderBlocks();
 }
 // ----- moulds -----
 let FBF = [], FBNEXT = null, FBASKED = false;

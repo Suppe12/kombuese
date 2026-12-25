@@ -153,6 +153,7 @@ def init_db():
                          ("why_zutaten", "TEXT DEFAULT '[]'"),         # which ingredient the user does not like
                          ("why_text", "TEXT DEFAULT ''"),              # free-text reason
                          ("why_at", "TEXT"),                           # when the reason was set
+                         ("bloecke", "INTEGER NOT NULL DEFAULT 0"),  # 1: the AI says it suits frozen blocks (#108)
                          ("pool_likes", "INTEGER NOT NULL DEFAULT 0")):  # > 0: card from the recipe pool, liked by this many other households (#71)
             if col not in cols:
                 con.execute(f"ALTER TABLE cards ADD COLUMN {col} {ddl}")
@@ -2268,7 +2269,7 @@ class H(BaseHTTPRequestHandler):
                     cur = meta_get(con, "refill", {"state": "idle"})
                     if cur.get("state") in ("requested", "running"):
                         return self.send(200, cur)
-                    meal = b.get("meal") if b.get("meal") in MEALS else "gemischt"
+                    meal = b.get("meal") if b.get("meal") in (*MEALS, "bloecke") else "gemischt"
                     st = {"state": "requested", "requested": now(), "wunsch": (b.get("wunsch") or "").strip()[:300], "meal": meal}
                     meta_set(con, "refill", st)
                     return self.send(200, st)
@@ -2284,11 +2285,11 @@ class H(BaseHTTPRequestHandler):
                     if con.execute("SELECT 1 FROM cards WHERE url=?", (c["url"],)).fetchone():
                         return self.send(409, {"error": "schon eine Karte"})
                     cid = con.execute(
-                        "INSERT INTO cards(url,title,description,reason,tags,minutes,servings,kcal,kcal_est,ingredients,source,batch,added,meal,zutaten,pool_likes)"
-                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "INSERT INTO cards(url,title,description,reason,tags,minutes,servings,kcal,kcal_est,ingredients,source,batch,added,meal,zutaten,pool_likes,bloecke)"
+                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (c["url"], c["title"], c["description"], c["reason"], json.dumps(c["tags"], ensure_ascii=False), c["minutes"], c["servings"],
                          c["kcal"], 1 if c["kcal_est"] else 0, json.dumps(c["ingredients"], ensure_ascii=False), urlparse(c["url"]).hostname or "", now(), now(), c["meal"],
-                         json.dumps(c["zutaten"], ensure_ascii=False), c["pool_likes"])).lastrowid
+                         json.dumps(c["zutaten"], ensure_ascii=False), c["pool_likes"], 1 if c["bloecke"] or b.get("bloecke") is True else 0)).lastrowid
                     if c["image_from"]:
                         name = pool.copy_image(c["image_from"], cid, img_dir())
                         if name:
@@ -2310,14 +2311,14 @@ class H(BaseHTTPRequestHandler):
                             dup.append(url)
                             continue
                         cur = con.execute(
-                            "INSERT INTO cards(url,title,description,reason,tags,minutes,servings,kcal,kcal_est,ingredients,source,batch,added,meal,zutaten)"
-                            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            "INSERT INTO cards(url,title,description,reason,tags,minutes,servings,kcal,kcal_est,ingredients,source,batch,added,meal,zutaten,bloecke)"
+                            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                             (url, title, txt(c.get("description"), 600), txt(c.get("reason"), 300),
                              json.dumps(strs(c.get("tags"), 60, 20), ensure_ascii=False), int_or_none(c.get("minutes")), txt(c.get("servings"), 60),
                              int_or_none(c.get("kcal")), 1 if c.get("kcal_est") else 0, json.dumps(strs(c.get("ingredients"), 300, 40), ensure_ascii=False),
                              txt(c.get("source"), 200) or urlparse(url).hostname or "", batch, now(),
                              c.get("meal") if c.get("meal") in MEALS else "haupt",
-                             json.dumps(strs(c.get("zutaten"), 60, 12), ensure_ascii=False)))
+                             json.dumps(strs(c.get("zutaten"), 60, 12), ensure_ascii=False), 1 if c.get("bloecke") is True else 0))
                         added.append((cur.lastrowid, c.get("image_url") if isinstance(c.get("image_url"), str) else None))
                     con.commit()
             # fetch images outside the lock

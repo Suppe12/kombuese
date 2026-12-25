@@ -4,7 +4,7 @@ Kombüse's AI jobs are agent runs that use the app's own API as tools:
 
 | Job | Started by | What it does |
 |---|---|---|
-| **refill** | "Get more" on the swipe stack | learns the taste from swipes, reasons and stars, updates the taste profile, finds 15 new dishes on recipe sites and creates cards |
+| **refill** | "Get more" on the swipe stack | learns the taste from swipes, reasons and stars, updates the taste profile, finds 15 new dishes on recipe sites and creates cards. With frozen blocks in use it marks the dishes that suit them, and the choice "For blocks" looks only for those |
 | **import** | right after a refill, otherwise 5 minutes after the last swipe | turns liked cards into full recipes (ingredients, steps, nutrition, meal prep note, photo) |
 | **link** | "+ Link" in the recipes | creates a recipe from a pasted link |
 | **week** | "Plan the week" | proposes a week plan (freezer first, starred dishes, nutrition goal, leftovers, meal prep day); you accept it in the app |
@@ -14,7 +14,7 @@ Kombüse's AI jobs are agent runs that use the app's own API as tools:
 | **photo** | "+ New" → photo or screenshot | creates a recipe from 1–6 images (cookbook page, screenshot, handwritten note), in the household language, tagged "From photo", nutrition estimated |
 | **photo** (dish) | "+ New" → photo of a dish | recognises a served dish on 1–6 photos (restaurant, at friends'), searches the web for the closest recipe, creates it with your photo as the recipe photo and a note on what it recognised, changed and guessed (sauces and spices stay a guess); needs web search like a refill |
 | **reheat** | "Add reheating tips" below the recipe list (shown while recipes lack them) | writes microwave watt and minutes from the fridge and frozen, standing time, a hint and an oven or pan alternative into the field `aufwaermen` of every recipe without it (`POST /api/aufwaermen/job {"alle": true}` also redoes the others); changes nothing else |
-| **blocks** | "Let the AI look" in the area Blocks (only there, never on its own) | decides once per recipe whether it suits frozen blocks, what goes into the mould, its volume and which side dish belongs to it (field `bloecke`, `POST /api/bloecke/job {"alle": true}` looks again at all recipes except those you checked by hand) |
+| **blocks** | "Let the AI look" in the area Blocks (only there, never on its own) | decides once per recipe whether it suits frozen blocks (only saucy dishes with small pieces, nothing baked or taken apart), what goes into the mould, its volume and which side dish belongs to it (field `bloecke`, `POST /api/bloecke/job {"alle": true}` looks again at all recipes except those you checked by hand) |
 
 The AI never writes the plan or the shopping list directly: week plans are proposals you accept.
 

@@ -65,7 +65,6 @@ ALLOW["swap"] = ALLOW["week"]
 ALLOW["reheat"] = {"GET": [rf"/api/rezepte(/{S})?", r"/api/aufwaermen", r"/api/aufwaermen/job"],
                    "POST": [rf"/api/rezepte/{S}", r"/api/aufwaermen/state"]}
 # MCP clients (mcpserver.py) run any of the jobs, so they get the union of all lists
-ALLOW["mcp"] = {m: list(dict.fromkeys(p for a in list(ALLOW.values()) for p in a.get(m, []))) for m in ("GET", "POST")}
 STATE_KEY = {"refill": ("refill", "/api/nachschub/state"), "week": ("wochenplan", "/api/wochenplan/state"),
              "swap": ("wochenplan", "/api/wochenplan/state"), "prep": ("mealprep_job", "/api/mealprep/state"),
              "link": ("linkimport", "/api/linkimport/state"), "pantry": ("kochideen", "/api/kochideen/state"),
@@ -78,6 +77,7 @@ STATE_KEY["reheat"] = ("aufwaermen", "/api/aufwaermen/state")  # reheating tips 
 QUEUE += (("aufwaermen", "reheat"),)
 STATE_KEY["blocks"] = ("bloecke", "/api/bloecke/state")  # which recipes suit frozen blocks, only on request
 QUEUE += (("bloecke", "blocks"),)
+ALLOW["mcp"] = {m: list(dict.fromkeys(p for a in list(ALLOW.values()) for p in a.get(m, []))) for m in ("GET", "POST")}  # last: every job above
 _current = {"job": None, "since": None, "household": None}  # one run at a time for the whole installation
 _wake = threading.Event()  # set when a job is requested, so the scheduler does not wait for its next round
 _last_import = store.PerHousehold()
@@ -282,7 +282,8 @@ def add_card(i):
             "reason": _clean(i.get("reason"), 300), "tags": [_clean(t, 40) for t in (i.get("tags") or []) if _clean(t, 40)][:5],
             "minutes": minutes, "servings": servings, "kcal": kcal, "kcal_est": est,
             "meal": meal, "ingredients": ingredients,
-            "zutaten": [_clean(z, 60) for z in (i.get("main_ingredients") or []) if _clean(z, 60)][:12], "image_url": image}
+            "zutaten": [_clean(z, 60) for z in (i.get("main_ingredients") or []) if _clean(z, 60)][:12], "image_url": image,
+            "bloecke": i.get("blocks") is True}
     res = call_api("POST", "/api/cards", card)
     if not res.get("added"):
         return f"DUPLICATE {url}"
@@ -342,6 +343,7 @@ def tools_for(job, s, web=None, dish=False):
                          "main_ingredients": {"type": "array", "items": {"type": "string"}, "description": "4-8 defining ingredients"},
                          "meal": {"type": "string", "enum": ["haupt", "fruehstueck"]},
                          "kcal": {"type": "integer", "description": "estimated kcal per serving, only if the source has none"},
+                         "blocks": {"type": "boolean", "description": "true: the dish suits frozen blocks (only if the task has rules for them)"},
                          "different": {"type": "boolean", "description": "only after SIMILAR: it really is a different dish"}},
                          "required": ["url", "title", "reason", "tags", "main_ingredients", "meal"]}})
         handlers["add_card"] = add_card
@@ -428,6 +430,34 @@ RECIPES = """RECIPES – how to create one in the app:
 - A photo is required: POST /api/rezepte/<slug>/bild {{"url": "<image url>"}} with the source image (bild); otherwise a freely licensed photo that really shows the dish (e.g. Wikimedia Commons) plus a note "Photo" with author, license and link. Never images without a clear license.
 - Change a recipe: POST /api/rezepte/<slug> with only the changed fields."""
 
+# Frozen blocks (#103, #108): the same rules for the job "blocks", for new recipes and for cards of the swipe stack
+BLOCKS_FIT = """   - A block is spoon food: a sauce in which everything is small. The test: can you ladle the dish as the recipe makes it into a 250 ml mould, and is it still the same dish after thawing? Be strict, most recipes of a household do not suit, and that is fine.
+   - eignung: "gut" (tomato and meat sauces, ragù, chili, dal, saucy curries and stews with small pieces, thick soups), "mittel" (the same kind of dish with a drawback: a cream or cream cheese sauce may split, potatoes in a stew get mealy, thin soup), "nein" (everything else).
+   - Always "nein": anything baked or gratinated (casseroles, pasta bakes, lasagne, gratin, shepherd's pie), large pieces (fillets, meatballs, fish, roasts), pan and one-pot dishes with the pasta or rice already in them, dishes with little sauce, fillings for wraps and quesadillas, dumplings, gnocchi, Spätzle, salads, bowls, crispy food, eggs, breakfast.
+   - Never take a dish apart or change it so that it fits (no topping frozen on its own, no "without the eggs", no "cut the fillets first"). Only a side that the recipe cooks separately anyway stays out of the mould.
+"""
+BLOCKS_FIELD = """   {{"eignung": "gut", "grund": "one short sentence why, and what to watch when thawing", "name": "Bolognese sauce", "ml": 900, "beilage": "nudeln", "beilage_zutaten": ["Spaghetti"]}}
+"""
+BLOCKS_PARTS = """   - name: the dish part that goes into the mould, short, as the household would call it. If the dish has no separate side, the name of the whole dish.
+   - ml: cooked volume of the dish part of the WHOLE recipe (all portionen together, without the side). Count what evaporates: a ragù simmers down, a curry hardly.
+   - beilage: the side dish cooked separately: "reis", "nudeln", "pueree" (mashed potatoes served next to it, never as a topping) or "" if there is none. beilage_zutaten: exactly the names of its ingredients as in zutaten (field name), otherwise [].
+   - "nein" needs only eignung and grund.
+"""
+BLOCKS_RECIPE = """
+- Frozen blocks: this household freezes dishes in silicone moulds (blocks of up to about 250 ml). Send the field bloecke with every new recipe, grund and name in {language}:
+"""
+BLOCKS_CARD = """   - Frozen blocks: this household freezes dishes in silicone moulds (blocks of up to about 250 ml). Pass blocks: true to add_card (for a pool card: "bloecke": true in the body) when a dish is "gut" or "mittel" by these rules, otherwise leave it out:
+"""
+
+
+def blocks_on():
+    """The household uses frozen blocks: it has entered moulds or asked for cards for them
+    (a marked card from the recipe pool says nothing: there the other household uses them)."""
+    with store.con() as c:
+        return bool(c.execute("SELECT 1 FROM block_form LIMIT 1").fetchone()
+                    or c.execute("SELECT 1 FROM cards WHERE bloecke=1 AND pool_likes=0 LIMIT 1").fetchone())
+
+
 TASKS = {
     "refill": ("Refill of the swipe stack", """Task: find {n} new dishes for the swipe stack. The household swipes right (like), left (no) or up (★ this week).
 Meal for this refill: {meal_text}.
@@ -446,7 +476,7 @@ Wish of the household for this refill: {wish}
    - Lunch and dinner (meal haupt), unless the wish says otherwise: at least a quarter good for meal prep (stews, curries, oven dishes), at least a quarter vegetarian, a few quick ones under 30 min, something seasonal (mind today's date), one or two the household probably does not know yet. About two thirds safe bets from the profile, one third to try something new, so learning does not get stuck.
    - Variety, for every meal: at most one card per kind of dish in this refill (one scrambled egg, one burrito, one curry, one stew, one tray bake …), and none that is already open in the stack (GET /api/stack). Vary the main ingredient too. add_card answers SIMILAR when a card of the same kind was just added: then take something else.
    - Recipe pool first: GET /api/pool?meal=haupt and ?meal=fruehstueck list web recipes that other households of this installation liked (on false or no cards: skip this). liked_by and rejected_by count other households, not this one. Choose only those that fit this household's taste and people, by the same rules as any other dish, and add each with POST /api/pool/karte {{"url": "…", "reason": "one personal, concrete sentence for this household"}}: no web search and no add_card needed for them. At most {n} minus 2 from the pool: at least 2 cards of every refill come from the web, so the pool keeps growing.
-   - Real recipe pages with clean recipe markup (schema.org Recipe), in {language}. No videos, no paywalls.
+{blocks_card}   - Real recipe pages with clean recipe markup (schema.org Recipe), in {language}. No videos, no paywalls.
    - No duplicates: GET /api/known-urls and GET /api/rezepte?suche=<name>.
    - add_card: title short and appetizing ("Pumpkin coconut curry", not "The best recipe for …"); reason one personal, concrete sentence ("keeps 4 days, perfect for two lunches"), no advertising; tags 2–4 (vegetarian, meal prep, quick, curry, soup, pasta, oven, high protein, seasonal, something new …, in {language}); main_ingredients 4–8 defining ingredients without salt, oil, water (the household picks from them when swiping no).
    - Calories per serving: if add_card says "kcal missing", estimate from ingredients and servings and POST /api/cards/<id>/kcal {{"kcal": 520}}. Count oil, cream, cheese, pasta and rice; round to 10. Some sources give kcal per piece (muffin, pancake): convert. Better: when you already know the source has none, pass kcal to add_card.
@@ -612,18 +642,12 @@ TASKS["reheat"] = ("Add reheating tips", """Task: give the household's recipes a
 5. notify only if you changed 5 or more recipes: e.g. "Kombüse: reheating tips for 27 recipes added, look at Leftovers in the week plan."
 
 Limits: change nothing but the field aufwaermen, create or delete no recipes, no week plans, nothing to the shopping list, no settings.""")
-TASKS["blocks"] = ("Recipes for frozen blocks", """Task: the household freezes food in silicone moulds (blocks of up to about 250 ml) and puts meals together from them later: a block of sauce, stew or curry plus a block of rice, pasta or mash. Decide for its recipes whether they suit this and what goes into the mould (field bloecke). You change only this one field.
+TASKS["blocks"] = ("Recipes for frozen blocks", """Task: the household freezes food in silicone moulds (blocks of up to about 250 ml) and puts meals together from them later: a block of sauce, stew or curry plus a block of plain rice, pasta or mash. Decide for its recipes whether they suit this and what goes into the mould (field bloecke). You change only this one field.
 
 1. GET /api/bloecke/job: alle true = every recipe, otherwise only the recipes without the field.
 2. GET /api/rezepte: the list; bloecke null = the recipe has no field yet.
 3. For each of these recipes: GET /api/rezepte/<slug> (portionen, zutaten, schritte, notizen, naehrwerte; bloecke_info is only the app's rough guess). If bloecke.hand is true, the household checked it: leave it alone. Otherwise POST /api/rezepte/<slug> {{"bloecke": {{…}}}} with only this field:
-   {{"eignung": "gut", "grund": "one short sentence why, and what to watch when thawing", "name": "Bolognese sauce", "ml": 900, "beilage": "nudeln", "beilage_zutaten": ["Spaghetti"]}}
-   - eignung: "gut" (stews, curries, chili, ragù, sauces, dal, thick soups, braised meat), "mittel" (works with a drawback: cream sauce may split, potatoes get mealy, thin soup), "nein" (salads, bowls with raw vegetables, fried or crispy food, whole pieces of fish or meat, pizza, burgers, eggs, breakfast, anything that does not fit a mould).
-   - name: the dish part that goes into the mould, short, as the household would call it. If the dish has no separate side, the name of the whole dish.
-   - ml: cooked volume of the dish part of the WHOLE recipe (all portionen together, without the side). Count what evaporates: a ragù simmers down, a curry hardly.
-   - beilage: the side dish cooked separately: "reis", "nudeln", "pueree" (mashed potatoes) or "" if there is none or it is cooked in the same pot and cannot be separated (risotto, pasta bake, one-pot). beilage_zutaten: exactly the names of its ingredients as in zutaten (field name), otherwise [].
-   - "nein" needs only eignung and grund.
-   Write grund and name in the language of the recipe (field sprache; otherwise {language}). The answer must be {{"ok": true, …}}; otherwise fix it and send again.
+{blocks_field}   Write grund and name in the language of the recipe (field sprache; otherwise {language}). The answer must be {{"ok": true, …}}; otherwise fix it and send again.
 4. POST /api/bloecke/state {{"state": "done", "note": "<n> recipes"}} (nothing to do: done with note "nothing to do"; if it does not work: "failed" with a short reason).
 5. notify only if you changed 5 or more recipes: e.g. "Kombüse: looked at 27 recipes, 14 of them suit frozen blocks."
 
@@ -640,7 +664,10 @@ VIDEO_OFF = "Video and social media links (TikTok, Instagram, YouTube …) only 
 IMAGES_ATTACHED = "The images are attached to this message."
 IMAGES_TOOL = "Call the tool read_photos to see them."
 MEAL_TEXT = {"fruehstueck": "breakfast only (meal fruehstueck)", "haupt": "lunch and dinner only (meal haupt)",
-             "gemischt": "mixed: about 10 lunch/dinner (meal haupt) and 5 breakfast (meal fruehstueck)"}
+             "gemischt": "mixed: about 10 lunch/dinner (meal haupt) and 5 breakfast (meal fruehstueck)",
+             "bloecke": "dishes for frozen blocks only (meal haupt, blocks: true): every card must be \"gut\" or \"mittel\" by the rules under Frozen blocks, "
+                        "at least two thirds \"gut\". This replaces the usual mix of lunch and dinner. Several curries, stews or sauces are fine if cuisine and main "
+                        "ingredient differ (add_card with different: true). Rather 8 dishes that really suit than 15 with compromises"}
 
 
 def _people_override(params):
@@ -669,10 +696,13 @@ def prompts(job, params, s):
                            web=WEB_NONE if job == "photo" and not dish and params.get("bilder_via") != "tool" else
                            WEB_ANTHROPIC if s["provider"] == "anthropic" else WEB_OWN)
     none = "none"
+    with_blocks = job == "blocks" or params.get("meal") == "bloecke" or blocks_on()
+    blocks_field = (BLOCKS_FIELD + BLOCKS_FIT + BLOCKS_PARTS).format()
     task = task.format(n=15, meal_text=MEAL_TEXT.get(params.get("meal"), MEAL_TEXT["gemischt"]), wish=params.get("wunsch") or none,
                        language=lang, url=params.get("url", ""), hint=params.get("hinweis") or none, start=params.get("start", ""),
                        name=params.get("name", ""), slug=params.get("slug", ""), datum=params.get("datum", ""),
-                       recipes=RECIPES.format(language=lang, lang_code=s["language"]), leftover=household.leftover_prefix(s["language"]),
+                       recipes=RECIPES.format(language=lang, lang_code=s["language"]) + (BLOCKS_RECIPE.format(language=lang) + blocks_field.rstrip() if with_blocks else ""),
+                       blocks_field=blocks_field, blocks_card=BLOCKS_CARD + BLOCKS_FIT if with_blocks else "", leftover=household.leftover_prefix(s["language"]),
                        people_n=people_n, lang_code=s["language"], from_photo=photos.TAG.get(s["language"], photos.TAG["en"]),
                        n_images=len(params.get("bilder") or []) or "some",
                        images_where=IMAGES_TOOL if params.get("bilder_via") == "tool" else IMAGES_ATTACHED,

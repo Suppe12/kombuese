@@ -2,6 +2,12 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 2.1.0 – 2026-12-25
+- New: "Get more dishes" in Discover has the choice **🧱 For blocks** (when blocks are switched on). Cards that suit are marked, and after a like the recipe is ready in the area Blocks. Recipes from links and photos are looked at while they are created, too, once you have entered moulds
+- Blocks: the AI is stricter. Only saucy dishes with small pieces count, no bakes, fillets, one-pot dishes or dishes taken apart
+- Blocks with the AI "External": the run ended as failed although everything was saved
+- Blocks: after "Let the AI look" the app wrongly said "Reheating tips requested"
+
 ## 2.0.0 – 2026-12-25
 - New: a **＋** in the middle of the bar. Everything starts there: a recipe, the shopping list, a dish for the week, meal prep, freezer, cupboard or a cookbook
 - New: everybody puts their own bar together (⚙️ → "Bar and home page"). What is not in the bar is a tile on the home page, and Discover and Pantry can be hidden completely. Existing accounts keep their bar, new ones start with Home, Recipes, Week and Shopping

@@ -126,7 +126,7 @@ def empty():
 
 # frozen blocks (the moulds are left out, the app asks for them): suitability, cooked ml of the dish part, side dish, its ingredient in the recipe (en, de), name of the dish part
 BLOCKS = {"chili": ("gut", 3200, "reis", 1), "dal": ("gut", 1500, "", 0), "goulash": ("gut", 2700, "", 0), "chickpea": ("gut", 1950, "reis", 1),
-          "minestrone": ("mittel", 3300, "", 0), "chickencurry": ("mittel", 1500, "reis", 1), "lasagne": ("mittel", 2500, "", 0),
+          "minestrone": ("mittel", 3300, "", 0), "chickencurry": ("mittel", 1500, "reis", 1), "lasagne": ("nein", 0, "", 0),
           "oats": ("nein", 0, "", 0), "pancakes": ("nein", 0, "", 0), "wrap": ("nein", 0, "", 0), "falafel": ("nein", 0, "", 0)}
 
 
@@ -460,6 +460,8 @@ def add_cards(L, lang, sam, pics):
                 with open(os.path.join(img_dir, f"{cid}.webp"), "wb") as f:
                     f.write(data)
                 c.execute("UPDATE cards SET image=? WHERE id=?", (f"{cid}.webp", cid))
+            if key == "pumpkin":
+                c.execute("UPDATE cards SET bloecke=1 WHERE id=?", (cid,))  # the AI marks what suits frozen blocks
             if key in ("pumpkin", "gnocchi"):  # Sam liked these already: swiping right makes a match
                 c.execute("INSERT INTO card_votes(card_id, user_id, vote, at) VALUES(?,?,?,?)", (cid, sam, "like", store.now()))
             n += 1

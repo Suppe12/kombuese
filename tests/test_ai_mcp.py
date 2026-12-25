@@ -259,6 +259,16 @@ class McpTest(ServerTestCase):
             d = self.ok(self.rpc("prompts/get", params))
             self.assertEqual(d["error"]["code"], -32602, params)
 
+    def test_mcp_covers_every_job(self):
+        """A worker over MCP runs any job, so every path of every job must be allowed there (blocks were missing in 2.0.0)."""
+        import subprocess
+        import sys
+        app = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app")
+        code = ("import sys,tempfile,os; os.environ['KOMBUESE_DATA']=tempfile.mkdtemp(); sys.path.insert(0,sys.argv[1]); import jobs; "
+                "print([(j,p) for j,a in jobs.ALLOW.items() for m in ('GET','POST') for p in a.get(m,[]) if p not in jobs.ALLOW['mcp'][m]])")
+        r = subprocess.run([sys.executable, "-c", code, app], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.strip(), "[]", r.stderr[-500:])
+
     def test_tool_call_allowed_path(self):
         self.recipe("Über MCP gelesen")
         res = self.result("tools/call", {"name": "kombuese_api", "arguments": {"method": "GET", "path": "/api/rezepte?suche=mcp"}})

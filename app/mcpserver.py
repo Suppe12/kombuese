@@ -47,7 +47,7 @@ INSTRUCTIONS = ("Kombüse is a self-hosted kitchen app (recipes, swipe cards, we
 WISH = "wish of the household (optional)"
 PROMPTS = {  # job → (description, [(argument, description, required)])
     "refill": ("Find new dishes for the swipe stack and update the taste profile.",
-               [("wish", WISH, False), ("meal", "fruehstueck, haupt or gemischt (default)", False)]),
+               [("wish", WISH, False), ("meal", "fruehstueck, haupt, bloecke (for frozen blocks) or gemischt (default)", False)]),
     "import": ("Turn the liked swipe cards into full recipes.", []),
     "link": ("Create a recipe from a link.", [("url", "link to the recipe", True), ("hint", "hint from the household (optional)", False)]),
     "week": ("Propose a week plan; the household checks and accepts it in the app.",
@@ -65,7 +65,7 @@ PROMPTS["reheat"] = ("Add reheating tips (microwave watt and minutes) to the rec
 PROMPTS["blocks"] = ("Decide which recipes suit frozen blocks (silicone moulds) and what of them goes into the mould.", [])
 PARAM = {"wish": "wunsch", "hint": "hinweis", "people": "personen"}  # MCP argument → job parameter (as in the app's state)
 CHECK = {"start": r"\d{4}-\d{2}-\d{2}", "datum": r"\d{4}-\d{2}-\d{2}", "slug": jobs.S, "url": r"https?://\S{4,800}",
-         "meal": r"fruehstueck|haupt|gemischt", "people": r"[1-9]|[12]d|30"}
+         "meal": r"fruehstueck|haupt|bloecke|gemischt", "people": r"[1-9]|[12]d|30"}
 
 
 class RpcError(Exception):

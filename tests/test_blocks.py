@@ -38,6 +38,39 @@ class Base(ServerTestCase):
         return next((b["n"] for b in self.ok(self.admin.get("/api/bloecke"))["bloecke"] if b["id"] == bid), 0)
 
 
+class DiscoverTest(Base):
+    """#108: dishes for frozen blocks in the swipe stack."""
+    def prompt(self, name, **args):
+        if not hasattr(self.__class__, "tok"):
+            self.__class__.tok = self.admin.post("/api/tokens", {"name": "mcp", "scope": "api"}).json()["token"]
+        r = self.ok(self.server.client(token=self.tok).post("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "prompts/get", "params": {"name": name, "arguments": args}}))
+        return "\n".join(m["content"]["text"] for m in r["result"]["messages"])
+
+    def test_1_prompts_only_with_blocks(self):
+        for job in ("refill", "import"):
+            self.assertNotIn("rozen blocks", self.prompt(job), job)
+        p = self.prompt("refill", meal="bloecke")
+        for part in ("dishes for frozen blocks only", "blocks: true", "Always \"nein\"", "different: true"):
+            self.assertIn(part, p)
+        self.assertNotIn("{", p.split("Frozen blocks:")[1].split("- Real recipe pages")[0].replace('{"', ""), "no placeholder left")
+        self.ok(self.admin.post("/api/bloecke/formen", {"formen": [{"ml": 250, "faecher": 4, "anzahl": 2}]}))
+        self.assertIn("blocks: true", self.prompt("refill"), "with moulds every refill marks what suits")
+        for job in ("import", "link", "photo"):
+            p = self.prompt(job, **({"url": "https://example.org/x"} if job == "link" else {}))
+            self.assertIn('{"eignung": "gut"', p, job)
+            self.assertIn("beilage_zutaten", p)
+        self.assertNotIn("Always \"nein\"", self.prompt("week", start="2030-01-07"))
+
+    def test_2_refill_and_cards(self):
+        self.assertEqual(self.ok(self.admin.post("/api/nachschub", {"meal": "bloecke"}))["meal"], "bloecke")
+        self.ok(self.admin.post("/api/nachschub/state", {"state": "idle"}))
+        self.assertEqual(self.ok(self.admin.post("/api/nachschub", {"meal": "quatsch"}))["meal"], "gemischt")
+        self.ok(self.admin.post("/api/cards", [{"url": "https://example.org/dal", "title": "Dal", "bloecke": True},
+                                               {"url": "https://example.org/salat", "title": "Salat", "bloecke": "ja"}]))
+        cards = {c["title"]: c["bloecke"] for c in self.ok(self.admin.get("/api/stack?limit=30"))}
+        self.assertEqual(cards, {"Dal": 1, "Salat": 0})
+
+
 class StockTest(Base):
     def test_moulds(self):
         d = self.ok(self.admin.post("/api/bloecke/formen", {"formen": [{"ml": 250, "faecher": 4, "anzahl": 2}, {"ml": 60, "faecher": 8, "anzahl": 1}]}))
@@ -157,6 +190,7 @@ class SplitTest(Base):
         self.assertEqual((a["beilage"], a["beilage_zutaten"], a["eignung"]), ("nudeln", ["Spaghetti"], "gut"))
         self.assertTrue(1000 <= a["ml"] <= 1600, a["ml"])
         self.assertEqual(i(self.recipe("Griechischer Salat", **BOLO))["eignung"], "nein")
+        self.assertEqual(i(self.recipe("Shepherd's Pie", **BOLO))["eignung"], "nein")
 
     def test_job(self):
         self.recipe("Noch nicht angeschaut", **BOLO)

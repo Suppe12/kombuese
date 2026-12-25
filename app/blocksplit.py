@@ -22,7 +22,7 @@ SIDES = {
 SIDE_WORDS = (("nudeln", re.compile(r"nudel|spag(h)?etti|\bpasta\b|penne|fusilli|rigatoni|tagliatelle|linguine|makkaroni|macaroni|noodle|farfalle|orzo|spätzle", re.I)),
               ("reis", re.compile(r"\breis\b|(?:basmati|jasmin|natur|langkorn|vollkorn)\s?-?reis|\brice\b", re.I)))
 NOT_SIDE = re.compile(r"nudelwasser|pasta water|reis(?:essig|wein|papier|mehl|nudel)|rice (?:vinegar|wine|paper|flour)", re.I)
-BAD = re.compile(r"salat|salad|bowl|wrap|burger|pizza|pancake|pfannkuchen|oats|porridge|müsli|muesli|smoothie|sandwich|toast|kuchen|cake|brot\b|bread|muffin|waffel|waffle", re.I)
+BAD = re.compile(r"salat|salad|bowl|wrap|burger|pizza|pancake|pfannkuchen|oats|porridge|müsli|muesli|smoothie|sandwich|toast|kuchen|cake|brot\b|bread|muffin|waffel|waffle|auflauf|gratin|lasagn|überbacken|casserole|\bbaked?\b|\bpie\b|one[- ]pot", re.I)
 # grams (about the same in ml) of one piece, spoon or can
 UNIT_G = {"kg": 1000, "g": 1, "ml": 1, "l": 1000, "el": 13, "tl": 4, "dose": 400, "packung": 250, "becher": 200, "glas": 300, "bund": 40,
           "zehe": 4, "packungen": 250, "gläser": 300, "prise": 0, "stange": 120, "handvoll": 30, "tasse": 200, "tbsp": 13, "tsp": 4, "can": 400, "cup": 200, "clove": 4, "pack": 250}

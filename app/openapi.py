@@ -187,6 +187,7 @@ SCHEMAS = {
         "image": s("img/<file> or empty"), "tags": arr(s()), "minutes": nullable(i()), "servings": s(), "kcal": nullable(i()),
         "kcal_est": i("1 = calories estimated"), "ingredients": arr(s()), "zutaten": arr(s("Main ingredients (German)")),
         "source": s("Host of the page"), "batch": s(), "added": s(), "meal": CARD_MEAL,
+        "bloecke": i("1: suits frozen blocks, as the AI sees it"),
         "pool_likes": i("> 0: from the recipe pool, liked by this many other households"),
         "status": s("neu = in the stack, like, nope, mealie = imported as a recipe, fehler = import failed"),
         "plan": i("1 = cook this week"), "swiped": nullable(s()), "mealie_slug": nullable(s("Slug of the imported recipe")),
@@ -195,7 +196,7 @@ SCHEMAS = {
     "CardInput": obj({
         "url": s("Recipe page (unique)"), "title": s(), "description": s(), "reason": s(), "image_url": s("Image to download once"),
         "tags": arr(s()), "minutes": i(), "servings": s(), "kcal": i(), "kcal_est": b(), "ingredients": arr(s()),
-        "zutaten": arr(s("Main ingredients in German, for the picker on a no")), "source": s(), "meal": CARD_MEAL}, ["url", "title"]),
+        "zutaten": arr(s("Main ingredients in German, for the picker on a no")), "source": s(), "meal": CARD_MEAL, "bloecke": b("true: suits frozen blocks")}, ["url", "title"]),
     "PlanEntry": obj({
         "id": i(), "date": DATE, "typ": MEAL_TYPE, "titel": s(), "rezept": nullable(obj(desc="The recipe (summary) or null")),
         "scale": n("Factor of the recipe's servings"), "text": s(), "rest": b("Leftovers entry"), "gefroren": b("From the freezer"),
@@ -616,11 +617,12 @@ get("/api/pool", "swipe cards", "Recipe pool: web recipes other households of th
     ok=obj({"on": b(), "cards": arr(obj({"url": s(), "title": s(), "meal": CARD_MEAL, "tags": arr(s()), "main_ingredients": arr(s()),
                                          "minutes": nullable(i()), "kcal": nullable(i()), "liked_by": i(), "rejected_by": i()}))}))
 post("/api/pool/karte", "swipe cards", "Add a card from the recipe pool (no need to read the page again); a like on it becomes a "
-     "recipe without an AI run", body=obj({"url": s(), "reason": s("One personal sentence for this household")}, ["url"]),
+     "recipe without an AI run", body=obj({"url": s(), "reason": s("One personal sentence for this household"),
+                                      "bloecke": b("true: suits frozen blocks")}, ["url"]),
      example={"url": "https://example.org/rezept/dal", "reason": "Lentils you like, keeps 4 days"},
      ok=obj({"ok": b(), "id": i(), "title": s(), "liked_by": i()}), errors=(404,))
 post("/api/nachschub", "swipe cards", "Ask for new cards (queues the AI job)",
-     body=obj({"wunsch": s(), "meal": s(enum=["haupt", "fruehstueck", "gemischt"])}), example={"wunsch": "", "meal": "gemischt"}, ok=STATE)
+     body=obj({"wunsch": s(), "meal": s(enum=["haupt", "fruehstueck", "gemischt", "bloecke"])}), example={"wunsch": "", "meal": "gemischt"}, ok=STATE)
 post("/api/nachschub/state", "AI jobs", "State of the refill job (from the run)", body=STATE_BODY, example={"state": "done"}, ok=STATE)
 
 # ================= week =================
