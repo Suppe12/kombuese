@@ -51,6 +51,7 @@ import share
 import cookbooks
 import cookbook_pdf
 import foodfacts
+import freezer
 import updates
 import video
 import week
@@ -247,11 +248,6 @@ def taste(con):
 
 FREEZER_CATEGORIES = ("fruehstueck", "haupt", "sonstiges")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
-def freezer(con):
-    return [dict(r) for r in con.execute(
-        "SELECT * FROM vorrat WHERE anzahl > 0 ORDER BY CASE WHEN haltbar_bis IS NULL OR haltbar_bis='' THEN 1 ELSE 0 END, haltbar_bis, name")]
 
 
 def freezer_fields(b):
@@ -1471,7 +1467,7 @@ class H(BaseHTTPRequestHandler):
                 if p == "/api/gruende":
                     return self.send(200, WHY)
                 if p == "/api/vorrat":
-                    return self.send(200, freezer(con))
+                    return self.send(200, freezer.overview(con))
                 if p == "/api/known-urls":
                     return self.send(200, [r["url"] for r in con.execute("SELECT url FROM cards")])
                 if p == "/api/pool":  # recipe pool (#71): web recipes other households of this installation liked
@@ -1661,6 +1657,15 @@ class H(BaseHTTPRequestHandler):
                                                                          b.get("titel") or "", b.get("text") or "", scale(b.get("scale")))})
                 except store.Error as e:
                     return self.send(400, {"error": str(e)})
+            m = re.fullmatch(r"/api/(?:vorrat/plan|plan/(\d+)/vorrat)", p)
+            if m:  # freezer.py: a meal from the freezer {vorrat_id, n, datum, typ, text, jetzt}; an entry linked {vorrat_id, n} or not {}
+                try:
+                    if not m.group(1):
+                        return self.send(200, freezer.plan(b.get("vorrat_id"), b.get("n", 1), b.get("datum"), b.get("typ"), b.get("text"), b.get("jetzt") is True))
+                    eid = int(m.group(1))
+                    return self.send(200, freezer.link_entry(eid, b["vorrat_id"], b.get("n", 1)) if b.get("vorrat_id") else freezer.unlink_entry(eid))
+                except store.Error as e:
+                    return self.send(404 if str(e).startswith(("Nicht mehr", "Plan-Eintrag")) else 400, {"error": str(e)})
             m = re.fullmatch(r"/api/plan/(\d+)/weg", p)
             if m:
                 return self.send(200, {"ok": True, "geloescht": store.delete_plan_entry(int(m.group(1)))})
@@ -1701,9 +1706,10 @@ class H(BaseHTTPRequestHandler):
                             except shopping.Error as e:
                                 yazio_error = str(e)
                         with lock, db() as con:
-                            for r in rows:  # blocks go back into the freezer
+                            for r in rows:  # blocks and portions go back into the freezer
                                 if con.execute("DELETE FROM gegessen WHERE id=?", (r["id"],)).rowcount:
                                     blocks.put_back(con, json.loads(r["bloecke"] or "[]"))
+                                    freezer.put_back(con, json.loads(r["vorrat"] or "null"))
                         return self.send(200, {"ok": True, "geloescht": len(rows), **({"yazio_fehler": yazio_error} if yazio_error else {})})
                     people = b.get("personen")  # who ate it: ids of members, default the person asking
                     if people:
@@ -1732,6 +1738,11 @@ class H(BaseHTTPRequestHandler):
                     people = [x for x in people if x not in {r["user_id"] for r in before}]
                     if not people:
                         return self.send(409, {"error": "Schon eingetragen"})
+                    # out of the freezer: a linked entry on its own, everything else with vorrat_id. vorrat_n = altogether, default what was eaten
+                    link, out_of = meal_info.get("vorrat"), None
+                    out_n = max(0.0, min(100.0, finite(b["vorrat_n"]))) if b.get("vorrat_n") is not None else portions * len(people)
+                    if out_n and (link or b.get("vorrat_id")):
+                        out_of = link["id"] if link else freezer.exists(b["vorrat_id"])
                     pp = dict(meal_info["pro_portion"])
                     if b.get("reis"):
                         pp = {k: (v or 0) + week.RICE[k] for k, v in pp.items()}
@@ -1751,24 +1762,28 @@ class H(BaseHTTPRequestHandler):
                             yid = yazio.log_meal(name, meal_info["datum"], meal_info["typ"], nw)
                         except shopping.Error as e:
                             yazio_error = str(e)
+                    frozen_n = 0
                     with lock, db() as con:
-                        for who in people:
+                        for i, who in enumerate(people, 1):
                             taken = blocks.take(con, meal_info["bloecke"], portions) if meal_info.get("bloecke") else None
-                            con.execute("INSERT INTO gegessen(mealplan_id,user_id,datum,typ,name,slug,portionen,kcal,protein,fett,kh,yazio_id,am,bloecke)"
-                                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            frozen = freezer.take(con, out_of, out_n - round(out_n / len(people), 2) * (len(people) - 1) if i == len(people)
+                                                  else round(out_n / len(people), 2)) if out_of else None
+                            con.execute("INSERT INTO gegessen(mealplan_id,user_id,datum,typ,name,slug,portionen,kcal,protein,fett,kh,yazio_id,am,bloecke,vorrat)"
+                                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                         (mid, who, meal_info["datum"], meal_info["typ"], meal_info["name"], meal_info["slug"], portions,
                                          nw["kcal"], nw["protein"], nw["fett"], nw["kh"], yid if who == yazio_for else None, now(),
-                                         json.dumps(taken) if taken else None))
+                                         json.dumps(taken) if taken else None, json.dumps(frozen, ensure_ascii=False) if frozen else None))
+                            frozen_n += frozen["n"] if frozen else 0
                     try:
                         stars = recipes.rating(meal_info["slug"])
                     except shopping.Error:
                         stars = None
                     try:  # cooking day in the plan: ingredients out of the pantry (once per entry, not twice after meal prep either)
-                        pantry_result = pantry.cook_plan_entry(mid) if mid > 0 else None
+                        pantry_result = pantry.cook_plan_entry(mid) if mid > 0 and not out_of else None
                     except Exception:  # noqa: BLE001
                         pantry_result = None
                     return self.send(200, {"ok": True, "id": mid, "name": name, "slug": meal_info["slug"], "sterne": stars, "schrank": pantry_result,
-                                           "personen": people, "yazio": bool(yid), **({"yazio_fehler": yazio_error} if yazio_error else {}),
+                                           "personen": people, "yazio": bool(yid), "vorrat": round(frozen_n, 2), **({"yazio_fehler": yazio_error} if yazio_error else {}),
                                            **{k: round(v) if v else v for k, v in nw.items()}})
                 except shopping.Error as e:
                     return self.send(502, {"error": str(e)})
@@ -1927,7 +1942,7 @@ class H(BaseHTTPRequestHandler):
                     f.setdefault("eingefroren", now()[:10])
                     f["geaendert"] = now()
                     con.execute(f"INSERT INTO vorrat({','.join(f)}) VALUES({','.join('?' * len(f))})", tuple(f.values()))
-                    return self.send(200, freezer(con))
+                    return self.send(200, freezer.overview(con))
                 m = re.fullmatch(r"/api/vorrat/(\d+)", p)
                 if m:  # {"delta": -1} or change fields; at 0 the entry is gone
                     vid = int(m.group(1))
@@ -1943,7 +1958,7 @@ class H(BaseHTTPRequestHandler):
                         f["geaendert"] = now()
                         con.execute(f"UPDATE vorrat SET {', '.join(k + '=?' for k in f)} WHERE id=?", (*f.values(), vid))
                     con.execute("DELETE FROM vorrat WHERE id=? AND anzahl <= 0", (vid,))
-                    return self.send(200, freezer(con))
+                    return self.send(200, freezer.overview(con))
                 if p == "/api/abneigungen":  # {"zutat": "Kichererbsen", "aktion": "add"|"remove"}
                     z = re.sub(r"\s+", " ", str(b.get("zutat") or "")).strip()[:60]
                     if not z or b.get("aktion") not in ("add", "remove"):
@@ -2106,6 +2121,7 @@ class H(BaseHTTPRequestHandler):
                     for e in v["eintraege"]:
                         if e.get("slug") and e.get("scale"):
                             e["scale"] = round(e["scale"] * people / old, 3)
+                    freezer.scale_proposal(v["eintraege"], people)
                     v["personen"] = people
                     meta_set(con, "wochenplan_vorschlag", v)
                     return self.send(200, {"ok": True, "vorschlag": v})
@@ -2122,9 +2138,14 @@ class H(BaseHTTPRequestHandler):
                         slug = str(e.get("slug") or "")
                         if slug and not re.fullmatch(r"[a-z0-9-]{1,120}", slug):
                             return self.send(400, {"error": f"slug ungültig: {slug}"})
-                        entries.append({"datum": e["datum"], "typ": e["typ"], "slug": slug or None,
+                        link = None
+                        if isinstance(e.get("vorrat"), dict) and not e.get("vorrat_id"):  # an entry sent back as it was read (a swap run)
+                            e = {**e, "vorrat_id": e["vorrat"].get("id"), "portionen": e["vorrat"].get("n")}
+                        if e.get("vorrat_id"):  # from the freezer: portionen for everybody together
+                            link, slug = {"id": int(finite(e["vorrat_id"])), "n": round(max(0.25, min(100.0, finite(e.get("portionen") or 1))), 2)}, ""
+                        entries.append({"datum": e["datum"], "typ": e["typ"], "slug": slug or None, **({"vorrat": link} if link else {}),
                                           "titel": str(e.get("titel") or "")[:200], "text": str(e.get("text") or "")[:1000],
-                                          "scale": scale(e.get("scale")), "einkaufen": bool(e.get("einkaufen", bool(slug)))})
+                                          "scale": scale(e.get("scale")), "einkaufen": bool(slug) and bool(e.get("einkaufen", True))})
                     if not entries:
                         return self.send(400, {"error": "keine Eintraege"})
                     v = {"start": str(b.get("start") or entries[0]["datum"]), "ende": str(b.get("ende") or entries[-1]["datum"]),
@@ -2132,12 +2153,15 @@ class H(BaseHTTPRequestHandler):
                          "eintraege": entries, "vorrat_neu": [freezer_fields(x) for x in (b.get("vorrat_neu") or []) if isinstance(x, dict)][:30],
                          "erstellt": now()}
                     cur = meta_get(con, "wochenplan", {"state": "idle"})
-                    problem = week_proposal_problem(v, cur, {r["slug"]: r for r in recipes.list_all()})
+                    problem = freezer.check_proposal(entries) or week_proposal_problem(v, cur, {r["slug"]: r for r in recipes.list_all()})
                     if problem:  # the AI run reads the answer and sends a corrected proposal (#92)
                         return self.send(400, {"error": problem})
                     old = meta_get(con, "wochenplan_vorschlag") or {}
                     v["personen"] = (household._people(b.get("personen")) or (old.get("personen") if cur.get("modus") == "tauschen" else None)
                                      or cur.get("personen") or households.people()["people_count"])
+                    for e in entries:
+                        if e.get("vorrat"):
+                            e["vorrat"]["je"] = e["vorrat"]["n"] / v["personen"]
                     meta_set(con, "wochenplan_vorschlag", v)
                     cur.update({"state": "done", "changed": now()})
                     meta_set(con, "wochenplan", cur)
@@ -2184,7 +2208,7 @@ class H(BaseHTTPRequestHandler):
                                                   "haltbar_bis": str(datetime.strptime(e["datum"], "%Y-%m-%d").date() + timedelta(days=30 * info["monate"]))})
                                     hints.append(f"{new_name} is only made whole: {rest:g} servings more than needed, they go into the freezer afterwards" if en else
                                                  f"{new_name} gibt es nur ganz: {rest:g} Portionen mehr als gebraucht, sie kommen danach in den Vorrat")
-                        elif not e["slug"] and old_name in (e["titel"] or ""):
+                        elif not e["slug"] and not e.get("vorrat") and old_name in (e["titel"] or ""):
                             e["titel"] = e["titel"].replace(old_name, new_name)
                             if not info["einfrieren"] and "eingefroren" in (e["text"] or "").lower():
                                 hints.append(f"{new_name} lässt sich laut Notiz nicht einfrieren, die Reste am {e['datum']} bitte prüfen")
@@ -2198,7 +2222,8 @@ class H(BaseHTTPRequestHandler):
                     for k in ("prep", "zusammenfassung"):
                         v[k] = (v.get(k) or "").replace(old_name, new_name)
                     for e in v["eintraege"]:  # the Mealprep entry and other texts that name the old dish
-                        e["text"] = (e.get("text") or "").replace(old_name, new_name)
+                        if not e.get("vorrat"):  # what is in the freezer already stays what it is
+                            e["text"] = (e.get("text") or "").replace(old_name, new_name)
                     v["vorrat_neu"] = (v.get("vorrat_neu") or []) + extra
                     v.setdefault("getauscht", []).append({"alt": old_name, "neu": new_name})
                     meta_set(con, "wochenplan_vorschlag", v)
@@ -2243,7 +2268,17 @@ class H(BaseHTTPRequestHandler):
                     errors, plan_n, list_n = [], 0, 0
                     for e in v["eintraege"]:
                         try:
-                            recipes.add_plan_entry(e["datum"], e["typ"], e["slug"], e["titel"], e["text"], e["scale"])
+                            link = e.get("vorrat")
+                            try:
+                                if link and link["n"] <= 0:
+                                    raise shopping.Error("So viele Portionen sind nicht mehr frei")
+                                if link:
+                                    freezer.plan(link["id"], link["n"], e["datum"], e["typ"], e["text"])
+                            except shopping.Error as x:  # eaten or planned meanwhile: the meal stays, without the link
+                                errors.append(f"{e['titel']} ({e['datum']}): {x}")
+                                link = None
+                            if not link:
+                                recipes.add_plan_entry(e["datum"], e["typ"], e["slug"], e["titel"], e["text"], e["scale"])
                             plan_n += 1
                         except shopping.Error as x:
                             errors.append(f"Plan {e['datum']} {e['titel'] or e['slug']}: {x}")
@@ -2348,7 +2383,7 @@ def week_proposal_problem(v, cur, stored):
         old, old_name = cur["slug"], str(cur.get("name") or "")
         if any(e["slug"] == old for e in v["eintraege"]):
             return f"{old_name or old} is still in the proposal: replace it in every entry."
-        keep = [stored[e["slug"]]["name"] for e in v["eintraege"] if e["slug"] in stored and old_name.lower() in stored[e["slug"]]["name"].lower()]
+        keep = [e["vorrat"]["name"] for e in v["eintraege"] if e.get("vorrat")] + [stored[e["slug"]]["name"] for e in v["eintraege"] if e["slug"] in stored and old_name.lower() in stored[e["slug"]]["name"].lower()]
         texts = [(f"entry {e['datum']} {e['typ']}", f"{e['titel']} {e['text']}") for e in v["eintraege"]] + \
                 [("prep", v["prep"]), ("zusammenfassung", v["zusammenfassung"])] + [("vorrat_neu", f.get("name") or "") for f in v["vorrat_neu"]]
         for where, text in texts:
@@ -2424,6 +2459,7 @@ def init_household():
     nutrition.init()
     store.init()
     blocks.init()
+    freezer.init()
     integrations.init()
     pantry.init()
     ai.init()

@@ -5,6 +5,7 @@ import re
 from datetime import date, timedelta
 
 import blocks
+import freezer
 import household
 import store
 from store import Error
@@ -26,7 +27,8 @@ def plan(start=None):
             "rezept": r, "scale": e["scale"], "text": text,
             "rest": bool(LEFTOVER.match(title)),  # "Rest: …" or "Leftovers: …" (English)
             "bloecke": e["bloecke"],
-            "gefroren": bool(e["bloecke"]) or bool(LEFTOVER.match(title)) and bool(re.search(r"eingefroren|frozen|❄", text + title, re.I)),
+            "vorrat": {k: x for k, x in e["vorrat"].items() if k != "vorher"} if e["vorrat"] else None,
+            "gefroren": bool(e["bloecke"] or e["vorrat"]) or bool(LEFTOVER.match(title)) and bool(re.search(r"eingefroren|frozen|❄", text + title, re.I)),
         })
     out.sort(key=lambda x: (x["date"], ORDER.get(x["typ"], 9)))
     return {"start": str(monday), "ende": str(sunday), "heute": str(date.today()), "eintraege": out}
@@ -48,6 +50,15 @@ def meal(entry_id):
         nw = blocks.nutrients(meal_) or dict.fromkeys(blocks.NW)  # eaten counts without figures too: the blocks are gone
         return {"id": e["id"], "datum": e["datum"], "typ": e["typ"], "name": e["titel"], "slug": "", "pro_portion": nw,
                 "beilage_reis": False, "kategorie": "haupt", "einfrieren": True, "monate": 3, "bloecke": meal_}
+    if e["vorrat"]:  # portions from the freezer: planned and eaten even when nobody knows the nutrients
+        link = json.loads(e["vorrat"])
+        try:
+            info = recipe(r["slug"]) if r else None
+        except Error:
+            info = None
+        return {**(info or {"slug": r["slug"] if r else "", "pro_portion": dict.fromkeys(blocks.NW), "beilage_reis": False, "kategorie": "haupt",
+                            "einfrieren": True, "monate": 2}),
+                "id": e["id"], "datum": e["datum"], "typ": e["typ"], "name": link["name"], "vorrat": link}
     if not r:
         raise Error("Kein Rezept zu diesem Eintrag, bitte in Yazio selbst eintragen")
     return {"id": e["id"], "datum": e["datum"], "typ": e["typ"], **recipe(r["slug"])}
@@ -61,6 +72,8 @@ def _entry(entry_id):
     entry_title = (e["titel"] or "").strip()
     if e["bloecke"]:
         r = blocks.recipe_of(json.loads(e["bloecke"]))
+    elif e["vorrat"]:
+        r = freezer.recipe_of(json.loads(e["vorrat"]))
     elif not r and entry_title:
         name = household.strip_leftover(entry_title)  # "Rest: …" or "Leftovers: …"
         r = store.find_recipe(name)

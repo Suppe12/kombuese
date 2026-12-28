@@ -2,6 +2,15 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## Unreleased
+- New: freezer, week plan and eating belong together now. Tap something frozen in the pantry and log it as eaten right away (in Yazio too) or put it on a day. Planned servings are reserved, the pantry shows "2 planned"
+- New: plan the week by hand. Every day has a **＋** with your recipes and what is in the freezer
+- When you plan a dish that is in the freezer already, Kombüse asks whether it comes from there or is cooked fresh. Entries on the plan can be linked later, too
+- The AI week plan reserves what it plans from the freezer and never takes more than is free
+- "Undo" after eating puts the serving back into the freezer, before it was lost
+- Dates in the English app are now written like "25 Mar" instead of "25.3."
+- Blocks: the hint "Suits your blocks" was missing on the first card on a new device
+
 ## 2.1.0 – 2026-12-25
 - New: "Get more dishes" in Discover has the choice **🧱 For blocks** (when blocks are switched on). Cards that suit are marked, and after a like the recipe is ready in the area Blocks. Recipes from links and photos are looked at while they are created, too, once you have entered moulds
 - Blocks: the AI is stricter. Only saucy dishes with small pieces count, no bakes, fillets, one-pot dishes or dishes taken apart

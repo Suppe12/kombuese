@@ -28,6 +28,7 @@ for _p in ("/app", os.path.join(HERE, "..", "app")):
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 import auth  # noqa: E402
+import freezer as frozen_food  # noqa: E402
 import household  # noqa: E402
 import households  # noqa: E402
 import nutrition  # noqa: E402
@@ -243,6 +244,11 @@ def fill(lang="en", public=False, images=True, out=print):
         for d, typ, key, title, text, scale in plan:
             eid = store.add_plan_entry(day(d), typ, slug[key] if key else None, title, text, scale)
             ids.append((d, typ, key, title, eid))
+        # the frozen ones of the next days are linked to the freezer: reserved for both
+        with store.con() as c:
+            stock = {r["recipe_slug"]: r["id"] for r in c.execute("SELECT id, recipe_slug FROM vorrat")}
+        for when, key in (((3, "breakfast"), "eggbites"), ((4, "breakfast"), "burrito"), ((4, "dinner"), "minestrone")):
+            frozen_food.link_entry(next(i[4] for i in ids if i[:2] == when), stock[slug[key]], 2)
         # what was eaten in the last three days, for both
         with store.lock, store.con() as c:
             for d, typ, key, title, eid in ids:

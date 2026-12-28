@@ -520,6 +520,7 @@ def plan_week(monday, sunday):
     for e in rows:
         out.append({"id": e["id"], "date": e["datum"], "typ": e["typ"], "titel_roh": e["titel"], "text": e["text"], "scale": e["scale"],
                     "bloecke": json.loads(e["bloecke"]) if e["bloecke"] else None,  # a meal of frozen blocks (blocks.py)
+                    "vorrat": json.loads(e["vorrat"]) if e["vorrat"] else None,  # portions from the freezer (freezer.py)
                     "rezept": {"id": e["rezept_id"], "slug": e["slug"], "name": e["rname"],
                                "portionen": json.loads(e["daten"])["portionen"]} if e["slug"] else None})
     return out

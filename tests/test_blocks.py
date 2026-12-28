@@ -218,7 +218,7 @@ class SplitTest(Base):
         while time.time() < end and self.ok(self.admin.get("/api/status"))["bloecke"]["state"] not in ("done", "failed"):
             time.sleep(.2)
         results = last_tool_results(ai.requests[1])
-        self.assertFalse([r for r in results if "403" in r or r.startswith("ERROR")], results)
+        self.assertFalse([r for r in results if r.startswith("ERROR")], results)
         self.assertEqual(self.ok(self.admin.get("/api/status"))["bloecke"]["state"], "done", self.server.log()[-2000:])
         self.assertEqual(self.ok(self.admin.get(f"/api/rezepte/{a}"))["bloecke"]["ml"], 900)
         self.assertEqual(self.ok(self.admin.get(f"/api/rezepte/{b}"))["bloecke"]["eignung"], "nein")

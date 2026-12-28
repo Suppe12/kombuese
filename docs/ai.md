@@ -7,7 +7,7 @@ Kombüse's AI jobs are agent runs that use the app's own API as tools:
 | **refill** | "Get more" on the swipe stack | learns the taste from swipes, reasons and stars, updates the taste profile, finds 15 new dishes on recipe sites and creates cards. With frozen blocks in use it marks the dishes that suit them, and the choice "For blocks" looks only for those |
 | **import** | right after a refill, otherwise 5 minutes after the last swipe | turns liked cards into full recipes (ingredients, steps, nutrition, meal prep note, photo) |
 | **link** | "+ Link" in the recipes | creates a recipe from a pasted link |
-| **week** | "Plan the week" | proposes a week plan (freezer first, starred dishes, nutrition goal, leftovers, meal prep day); you accept it in the app |
+| **week** | "Plan the week" | proposes a week plan (freezer first, with portions that are still free, starred dishes, nutrition goal, leftovers, meal prep day); you accept it in the app |
 | **swap** | "Swap" in a proposal | replaces one dish in the proposal |
 | **prep** | after accepting a plan, or by hand | builds the step-by-step sequence for the meal prep mode |
 | **pantry** | "What can I cook?" in the pantry | proposes 3–5 dishes that use the cupboard and freezer (soon-expiring first): own recipes first, otherwise found recipes as swipe cards with a reason ("uses your chickpeas and the frozen spinach") |

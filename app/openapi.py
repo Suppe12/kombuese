@@ -201,6 +201,8 @@ SCHEMAS = {
         "id": i(), "date": DATE, "typ": MEAL_TYPE, "titel": s(), "rezept": nullable(obj(desc="The recipe (summary) or null")),
         "scale": n("Factor of the recipe's servings"), "text": s(), "rest": b("Leftovers entry"), "gefroren": b("From the freezer"),
         "bloecke": nullable(ref("BlockMeal")),
+        "vorrat": nullable(obj({"id": i("Freezer entry"), "n": n("Reserved, for everybody together"), "name": s(), "einheit": s(), "slug": s("Recipe or empty")},
+                               desc="Portions from the freezer; such an entry has no recipe of its own and is not on the shopping list")),
         "gegessen": nullable(obj(desc="My eaten entry")), "gegessen_von": arr(obj({"id": i(), "name": s()}))}),
     "ShoppingItem": obj({
         "id": s(), "checked": b(), "name": s(), "menge": s("Amount and unit as text"), "note": s(), "kategorie": s(),
@@ -211,7 +213,8 @@ SCHEMAS = {
     "FreezerItem": obj({
         "id": i(), "name": s(), "anzahl": n(), "einheit": s("e.g. Portion"),
         "kategorie": s(enum=["fruehstueck", "haupt", "sonstiges"]), "eingefroren": nullable(DATE), "haltbar_bis": nullable(DATE),
-        "notiz": s(), "recipe_slug": s(), "geaendert": nullable(s())}),
+        "notiz": s(), "recipe_slug": s(), "geaendert": nullable(s()),
+        "geplant": n("Reserved by plan entries from today on that are not eaten yet"), "frei": n("Left to plan: anzahl minus geplant")}),
     "FreezerInput": obj({
         "name": s(), "anzahl": n(), "einheit": s(), "kategorie": s(enum=["fruehstueck", "haupt", "sonstiges"]),
         "eingefroren": DATE, "haltbar_bis": DATE, "notiz": s(), "recipe_slug": s()}),
@@ -631,6 +634,15 @@ get("/api/woche", "week", "Week plan Monday to Sunday", query=[("start", DATE, "
 post("/api/plan", "week", "Add a plan entry (with a recipe or only title/text)",
      body=obj({"datum": DATE, "typ": MEAL_TYPE, "slug": s(), "titel": s(), "text": s(), "scale": n()}, ["datum", "typ"]),
      example={"datum": "2026-12-01", "typ": "dinner", "titel": "Leftovers: Chili"}, ok=obj({"ok": b(), "id": i()}))
+post("/api/plan/{plan_id}/vorrat", "week", "Link a plan entry to the freezer, or take the link off (without `vorrat_id`)",
+     desc="A linked entry takes its portions from the freezer instead of being cooked. Without the link it is again what it was before.",
+     body=obj({"vorrat_id": i("Freezer entry"), "n": n("Amount for everybody together, default 1")}), example={},
+     ok=obj({"ok": b(), "id": i(), "titel": s()}), errors=(404,))
+post("/api/vorrat/plan", "week", "Plan a meal from the freezer",
+     desc="Reserves the portions, takes nothing out yet: `POST /api/gegessen` with the plan entry does, undoing it puts them back.",
+     body=obj({"vorrat_id": i("Freezer entry"), "n": n("Amount for everybody together, default 1"), "datum": DATE, "typ": MEAL_TYPE, "text": s(),
+               "jetzt": b("true: eaten right away, reserved portions may be used too")}, ["vorrat_id", "datum", "typ"]),
+     example={"vorrat_id": 1, "n": 1, "datum": "2026-12-28", "typ": "dinner"}, ok=obj({"ok": b(), "id": i("Plan entry"), "datum": DATE, "titel": s()}), errors=(404,))
 post("/api/plan/{plan_id}/weg", "week", "Delete a plan entry", body=obj(), example={}, ok=obj({"ok": b(), "geloescht": b()}))
 get("/api/wochenplan", "week", "State of the AI week plan and its proposal", ok=obj({"status": STATE, "vorschlag": nullable(obj())}))
 post("/api/wochenplan", "week", "Ask for a week plan proposal (queues the AI job)",
@@ -647,7 +659,8 @@ post("/api/wochenplan/personen", "week", "Scale the proposal to another number o
 post("/api/wochenplan/vorschlag", "AI jobs", "The AI's week plan proposal",
      body=obj({"start": DATE, "ende": DATE, "zusammenfassung": s(), "prep": s(), "personen": i(),
                "eintraege": arr(obj({"datum": DATE, "typ": MEAL_TYPE, "slug": s(), "titel": s(), "text": s(), "scale": n(),
-                                     "einkaufen": b()})), "vorrat_neu": arr(ref("FreezerInput"))}, ["eintraege"]),
+                                     "einkaufen": b(), "vorrat_id": i("Instead of slug: from the freezer"),
+                                     "portionen": n("With vorrat_id: amount for everybody together")})), "vorrat_neu": arr(ref("FreezerInput"))}, ["eintraege"]),
      example={"eintraege": [{"datum": "2026-12-01", "typ": "dinner", "titel": "Pasta"}]}, ok=obj({"ok": b(), "eintraege": i()}))
 post("/api/wochenplan/state", "AI jobs", "State of the week plan job (from the run)", body=STATE_BODY, example={"state": "running"}, ok=STATE)
 get("/kalender.ics", "week", "Week plan as an iCal feed (e.g. for Home Assistant)", access="calendar",
@@ -763,13 +776,14 @@ post("/api/kochideen/state", "AI jobs", "State of the cooking ideas job (from th
 # ================= nutrition =================
 post("/api/gegessen", "nutrition", "Log an eaten meal (per person; also to Yazio when connected)",
      body=obj({"mealplan_id": i(), "slug": s("Instead of mealplan_id: a recipe without a plan entry"), "datum": DATE, "typ": MEAL_TYPE,
-               "portionen": n(), "reis": b("With a rice side dish"), "personen": arr(i("Member ids, default you")),
+               "portionen": n(), "vorrat_id": i("Taken from this freezer entry (a linked plan entry does it on its own)"),
+               "vorrat_n": n("How much is taken out for everybody together, default portionen times people"), "reis": b("With a rice side dish"), "personen": arr(i("Member ids, default you")),
                "tausch": arr(obj({"von": s("Ingredient of the recipe"), "nach": s("What was used instead"),
                                   "delta": obj({"kcal": n(), "protein": n(), "kh": n(), "fett": n()}, desc="Change per serving")}),
                              "Ingredients swapped this time (#72): the nutrients per serving change by delta")}),
      example={"slug": "chili-con-carne", "portionen": 1},
      ok=obj({"ok": b(), "id": i(), "name": s(), "slug": s(), "sterne": nullable(i()), "schrank": nullable(obj()), "personen": arr(i()),
-             "yazio": b(), "yazio_fehler": s(), "kcal": nullable(n()), "protein": nullable(n()), "fett": nullable(n()), "kh": nullable(n())}),
+             "yazio": b(), "vorrat": n("Taken out of the freezer"), "yazio_fehler": s(), "kcal": nullable(n()), "protein": nullable(n()), "fett": nullable(n()), "kh": nullable(n())}),
      errors=(409, 502))
 post("/api/gegessen/{mealplan_id}/weg", "nutrition", "Undo an eaten meal (yours, `{person}` someone's, `{alle: true}` everybody's)",
      body=obj({"person": i(), "alle": b()}), example={}, ok=obj({"ok": b(), "geloescht": i(), "yazio_fehler": s()}), errors=(502,))

@@ -2,6 +2,14 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## Noch nicht veröffentlicht
+- Neu: Gefrierschrank, Wochenplan und Essen gehören jetzt zusammen. Tippe im Vorrat auf etwas Eingefrorenes und trag es gleich als gegessen ein (auch in Yazio) oder leg es auf einen Tag. Eingeplante Portionen sind reserviert, der Vorrat zeigt „2 eingeplant“
+- Neu: Die Woche lässt sich von Hand planen. Jeder Tag hat ein **＋**, zur Auswahl stehen deine Rezepte und was im Gefrierschrank liegt
+- Planst du ein Gericht ein, das schon eingefroren ist, fragt die Kombüse, ob es aus dem Gefrierschrank kommt oder frisch gekocht wird. Einträge im Plan lassen sich auch später noch verknüpfen
+- Der KI-Wochenplan reserviert, was er aus dem Gefrierschrank einplant, und nimmt nie mehr, als frei ist
+- „Rückgängig“ nach dem Essen legt die Portion zurück in den Gefrierschrank, bisher war sie weg
+- Blöcke: Der Hinweis „Passt für deine Blöcke“ fehlte auf einem neuen Gerät auf der ersten Karte
+
 ## 2.1.0 – 2026-12-25
 - Neu: Beim Entdecken gibt es unter „Nachschub holen“ die Auswahl **🧱 Für Blöcke** (wenn du Blöcke eingeschaltet hast). Passende Karten sind markiert, und nach einem Like steht das Rezept gleich fertig im Bereich Blöcke. Auch Rezepte aus Links und Fotos ordnet die KI jetzt beim Anlegen ein, sobald du Formen eingetragen hast
 - Blöcke: Die KI ist strenger. Es zählen nur noch Gerichte mit Soße und kleinen Stücken, keine Aufläufe, Filets, One-Pots oder zerlegten Gerichte

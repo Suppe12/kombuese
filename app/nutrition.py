@@ -10,6 +10,7 @@ import json
 from datetime import date, timedelta
 
 import blocks
+import freezer
 import household
 import households
 import store
@@ -135,6 +136,9 @@ def _per_serving(e, cache):
     """Nutrients per serving of a plan entry (dict of KEYS) or None."""
     if e["bloecke"]:
         return blocks.nutrients(e["bloecke"])
+    if e["vorrat"]:  # from the freezer (freezer.py)
+        n = (freezer.recipe_of(e["vorrat"]) or {}).get("naehrwerte") or {}
+        return {k: n.get(k) for k in KEYS} if n.get("kcal") else None
     r = e["rezept"]
     key = r["slug"] if r else household.strip_leftover(e["titel_roh"] or "")
     if not key:

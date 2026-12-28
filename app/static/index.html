@@ -227,6 +227,8 @@ body:has(.tour.on) .plusmenu { animation: none; }  /* the tour measures it right
 .day.past { opacity: .55; }
 .day h4 { margin: 2px 0 4px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
 .day.today h4 { color: var(--accent); }
+.day h4:has(.dadd) { display: flex; align-items: center; justify-content: space-between; margin: 0; }
+.dadd { border: 0; background: none; color: var(--accent); width: 44px; height: 36px; margin: -2px -10px -2px 0; font-size: 20px; line-height: 1; }
 .meal { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
 .day h4 + .meal { border-top: 0; }
 .meal .t { width: 24px; text-align: center; font-size: 17px; flex: none; }
@@ -607,6 +609,7 @@ header h1 { cursor: pointer; }
   .wside { grid-column: 2; grid-row: 1; position: sticky; top: 0; }
   .wdays { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; align-items: start; }
   .wdays .day { margin: 0; padding: 12px 14px; }
+  .whint { grid-column: 1 / -1; }
   .wdays .meal .n b { white-space: normal; }
   .wdays .empty { grid-column: 1 / -1; }
 
@@ -1495,7 +1498,9 @@ function navSet(v) {
   const old = JSON.stringify(NAV); NAV = { bar: v.bar, off: v.off || [] };
   try { localStorage.setItem('ft-nav', JSON.stringify(NAV)); } catch (e) {}
   navRender();
-  if (old !== JSON.stringify(NAV) && HOME && $('#v-home').classList.contains('on')) renderHome();
+  if (old === JSON.stringify(NAV)) return;
+  if (HOME && $('#v-home').classList.contains('on')) renderHome();
+  if (stack.length) render();  // the hint „suits your blocks“ on the cards
 }
 function navSheet() {  // ⚙️ → bar and start page
   const row = ([a, icon]) => {
@@ -1547,14 +1552,15 @@ const mrow = (js, icon, title, info) => `<button class="mrow" onclick="${js}">${
 let PICK = null;
 const plain = x => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/([aou])e/g, '$1');  // "kurbis", "kuerbis" and "Kürbis" are the same
 const daysAgo = d => Math.round((dObj(isoD(new Date())) - dObj(d)) / 864e5);
-async function pickSheet(kind) {  // plan: into the week | freeze: into the freezer
-  PICK = { kind, planned: [] };
+async function pickSheet(kind, day) {  // plan: into the week (day: tapped there) | freeze: into the freezer
+  PICK = { kind, day, planned: [] };
   $('#sheetIn').innerHTML = `<h3>${t('pick.' + kind)}</h3><div class="form"><input id="pkQ" type="search" placeholder="" aria-label="${t('pick.search')}" autocomplete="off" enterkeyhint="search" oninput="pickList()"></div>
     <div id="pkL" style="min-height:300px"><div class="foot">${t('recipes.loading')}</div></div>
     ${kind === 'freeze' ? `<p style="margin:8px 2px"><a href="#" onclick="editFreezer();return false">${t('pick.noRecipe')}</a></p>` : ''}
     <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
   $('#sheet').classList.add('on');
   const p = PICK;
+  if (kind === 'plan') await Promise.all([loadFreezer(true), areaOn('blocks') ? fbGet(true) : null]);
   if (!RECIPES) { const r = await fetch('api/rezepte').then(json).catch(offline); if (r.error) { if (PICK === p && $('#pkL')) $('#pkL').innerHTML = `<div class="foot">${esc(r.error)}</div>`; return; } RECIPES = r; }
   if (PICK === p && $('#pkL')) { $('#pkQ').placeholder = t('pick.searchPh', { n: RECIPES.length }); pickList(); }
 }
@@ -1570,19 +1576,28 @@ function pickSuggest(kind) {  // [[recipe, why]]
   const out = []; while (out.length < 5 && (fav.length || fresh.length)) { if (fav.length) out.push(fav.shift()); if (out.length < 5 && fresh.length) out.push(fresh.shift()); }
   return out.length ? out : RECIPES.slice(0, 5).map(r => [r, pickInfo(r)]);
 }
+// What is in the freezer and not planned yet, for a day of the week: portions and blocks, what expires first on top
+function pickFrozen(w) {
+  if (PICK.kind !== 'plan') return [];
+  const has = x => !w.length || w.every(y => plain(x.name).includes(y)), by = (a, b) => (a.haltbar_bis || '9').localeCompare(b.haltbar_bis || '9');
+  const portions = areaOn('pantry') ? (FREEZER || []).filter(v => v.frei > 0 && has(v)).map(v => ({ ...v, js: `fzMeal(${v.id}, true)`, icon: '🧊', left: t('fz.free', { what: fzAmt(v.frei, v.einheit) }) })) : [];
+  const blocks = areaOn('blocks') && BLOCKS ? BLOCKS.bloecke.filter(b => !b.beilage && b.n > b.geplant && has(b)).map(b => ({ ...b, js: `fbEat(${b.id}, ${jsq(PICK.day || '')})`, icon: '🧱', left: t('fz.free', { what: fbBlk(b.n - b.geplant) }) })) : [];
+  return portions.concat(blocks).sort(by);
+}
 const pickInfo = r => [timeText(r.zeit), r.kcal ? Math.round(r.kcal) + ' kcal' : ''].filter(Boolean).join(' · ');
 function pickList() {
   const w = plain($('#pkQ').value).split(/\s+/).filter(Boolean), text = r => plain([r.name, ...r.tags, ...r.kategorien.map(rcat)].join(' '));
   const row = (r, info) => mrow(`pickDo(${jsq(r.slug)})`, `<span class="th" style="${r.bild ? `background-image:url('${recipeImg(r.id)}')` : ''}">${r.bild ? '' : '🍽️'}</span>`, esc(r.name), info);
-  if (!w.length) { const l = pickSuggest(PICK.kind); $('#pkL').innerHTML = l.length ? `<div class="sec">${t('pick.suggest')}</div>${l.map(([r, i]) => row(r, i)).join('')}` : `<div class="foot">${t('recipes.none')}</div>`; return; }
+  const ice = pickFrozen(w), cold = ice.length ? `<div class="sec">${t('fz.fromFreezer')}</div>${ice.slice(0, 4).map(x => mrow(x.js, x.icon, esc(x.name), [x.left, shelfLife(x)[1]].filter(Boolean).join(' · '))).join('')}${ice.length > 4 ? `<p class="muted">${t('pick.more', { n: ice.length - 4 })}</p>` : ''}` : '';
+  if (!w.length) { const l = pickSuggest(PICK.kind); $('#pkL').innerHTML = cold + (l.length ? `<div class="sec">${t('pick.suggest')}</div>${l.map(([r, i]) => row(r, i)).join('')}` : `<div class="foot">${t('recipes.none')}</div>`); return; }
   const hit = RECIPES.filter(r => w.every(x => text(r).includes(x))).sort((a, b) => plain(b.name).includes(w[0]) - plain(a.name).includes(w[0]));
-  $('#pkL').innerHTML = `<div class="sec">${t('pick.hits', { n: hit.length })}</div>${hit.slice(0, 8).map(r => row(r, pickInfo(r))).join('')}${hit.length > 8 ? `<p class="muted">${t('pick.more', { n: hit.length - 8 })}</p>` : ''}`;
+  $('#pkL').innerHTML = cold + `<div class="sec">${t('pick.hits', { n: hit.length })}</div>${hit.slice(0, 8).map(r => row(r, pickInfo(r))).join('')}${hit.length > 8 ? `<p class="muted">${t('pick.more', { n: hit.length - 8 })}</p>` : ''}`;
 }
 async function pickDo(slug) {
   if (PICK.kind === 'freeze') return recipeAction(slug, 'freeze');
   const r = await fetch('api/rezepte/' + encodeURIComponent(slug)).then(json).catch(offline);
   if (r.error) return toast(r.error);
-  planSheet(r);
+  planSheet(r, PICK.day);
 }
 const VIEW_OLD = { rezepte: 'recipes', woche: 'week', vorrat: 'pantry' };  // older tab names
 function show(v) {
@@ -2412,7 +2427,7 @@ async function planRemove(id) {
   if (!window.confirm(t('plan.confirmRemove'))) return;
   const r = await api('plan/' + id + '/weg', {}).catch(offline);
   if (r.error) return toast(r.error);
-  closeSheet(); toast(t('plan.removed')); loadWeek();
+  closeSheet(); toast(t('plan.removed')); BLOCKS = null; loadWeek();
 }
 function shopAddHtml() {
   return `<div class="wline" style="margin:4px 0 8px"><input id="shopNew" placeholder="${t('shop.addPh')}" enterkeyhint="done" onkeydown="if(event.key==='Enter')shopAdd()"><button onclick="shopAdd()">＋</button></div>`;
@@ -2517,20 +2532,33 @@ function renderTimers() {
 }
 timersLoad();
 let PLANREC = null;
-function planSheet(rec) {  // rec: picked in the + menu, otherwise the open recipe
-  PLANREC = rec ? { slug: rec.slug, n: (HH && HH.people_count) || Math.min(20, rec.portionen || 2) } : { slug: REC.slug, n: SERVINGS };
-  const d = new Date(); d.setDate(d.getDate() + 1);
-  $('#sheetIn').innerHTML = `<h3>${t('plan.heading', { name: esc((rec || REC).name) })}</h3><div class="form"><div class="two">
-      <label>${t('plan.day')}<input id="pDate" type="date" value="${isoD(d)}"></label>
-      <label>${t('plan.meal')}<select id="pType">${['breakfast', 'lunch', 'dinner'].map(k => `<option value="${k}" ${k === 'dinner' ? 'selected' : ''}>${mealType(k)}</option>`).join('')}</select></label></div>
-    ${rec ? `<label>${t('plan.servings')}<input id="pN" type="number" inputmode="numeric" min="1" max="20" value="${PLANREC.n}"></label>` : `<p class="muted">${t('plan.cookedFor', { n: SERVINGS })}</p>`}</div>
+async function planSheet(rec, day) {  // rec: picked in the + menu or on a day of the week, otherwise the open recipe
+  const r = rec || REC, d = new Date(); d.setDate(d.getDate() + 1);
+  if (!HH) HH = await fetch('api/household').then(json).catch(() => null);
+  if (areaOn('pantry')) await loadFreezer(true);
+  const ice = areaOn('pantry') ? fzOf(r.slug, r.name).filter(v => v.frei > 0) : [], people = (HH && HH.people_count) || 0;
+  PLANREC = { slug: r.slug, name: r.name, picked: !!rec, n: rec ? people || Math.min(20, rec.portionen || 2) : SERVINGS, ice, src: ice.length ? ice[0].id : 0, k: ice.length ? Math.min(people || 1, ice[0].frei) : 0,
+    day: day || isoD(d), typ: day ? mealFor(day, (r.kategorien || []).includes('Frühstück')) : 'dinner' };
+  planDraw();
+}
+function planDraw() {  // from the freezer is chosen when the dish is in there
+  const P = PLANREC, v = P.ice.find(x => x.id === P.src);
+  $('#sheetIn').innerHTML = `<h3>${t('plan.heading', { name: esc(P.name) })}</h3>
+    ${P.ice.length ? `<div class="pick">${P.ice.slice(0, 3).map(x => `<button class="${x.id === P.src ? 'on' : ''}" onclick="planSrc(${x.id})">🧊 ${t('fz.pick', { what: fzAmt(x.frei, x.einheit) })}${P.ice.length > 1 && x.haltbar_bis ? ', ' + shelfLife(x)[1] : ''}</button>`).join('')}
+      <button class="${v ? '' : 'on'}" onclick="planSrc(0)">🍳 ${t('fz.fresh')}</button></div>` : ''}<div class="form"><div class="two">
+      <label>${t('plan.day')}<input id="pDate" type="date" value="${P.day}" onchange="PLANREC.day=this.value"></label>
+      <label>${t('plan.meal')}<select id="pType" onchange="PLANREC.typ=this.value">${['breakfast', 'lunch', 'dinner'].map(k => `<option value="${k}" ${k === P.typ ? 'selected' : ''}>${mealType(k)}</option>`).join('')}</select></label></div>
+    ${v ? `<div class="fbline"><span>${t('fz.howMany')}</span>${fbStep('planIce', fbNum(P.k))}</div>` : P.picked ? `<label>${t('plan.servings')}<input id="pN" type="number" inputmode="numeric" min="1" max="20" value="${P.n}" onchange="PLANREC.n=this.value"></label>` : `<p class="muted">${t('plan.cookedFor', { n: P.n })}</p>`}</div>
     <div class="row2"><button class="btn" onclick="doPlan()">${t('recipe.plan')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
   $('#sheet').classList.add('on');
 }
+function planSrc(id) { const P = PLANREC, v = P.ice.find(x => x.id === id); P.src = id; if (v) P.k = Math.min(P.k || 1, v.frei); planDraw(); }
+function planIce(d) { const P = PLANREC; P.k = fzClamp(P.k + d, P.ice.find(x => x.id === P.src).frei); planDraw(); }
 async function doPlan() {
-  const n = $('#pN') ? Math.max(1, Math.min(20, Math.round(+$('#pN').value) || 1)) : PLANREC.n;
-  const r = await api(`rezepte/${PLANREC.slug}/plan`, { datum: $('#pDate').value, typ: $('#pType').value, portionen: n }).catch(offline);
+  const n = $('#pN') ? Math.max(1, Math.min(20, Math.round(+$('#pN').value) || 1)) : PLANREC.n, when = { datum: $('#pDate').value, typ: $('#pType').value };
+  const r = await (PLANREC.src ? api('vorrat/plan', { ...when, vorrat_id: PLANREC.src, n: PLANREC.k }) : api(`rezepte/${PLANREC.slug}/plan`, { ...when, portionen: n })).catch(offline);
   closeSheet(); if (r.error) return toast(r.error);
+  if (PLANREC.src) { loadFreezer(true); toast(t('plan.planned', { date: dd(r.datum) })); WEEK = null; if ($('#v-week').classList.contains('on')) { weekStart = r.datum; loadWeek(); } return; }
   toast(t('plan.planned', { date: dd(r.datum) })); WEEK = null;
   const inList = (RECIPES || []).find(x => x.slug === PLANREC.slug); if (inList && r.datum <= isoD(new Date()) && r.datum > (inList.zuletzt || '')) inList.zuletzt = r.datum;
   if ($('#v-week').classList.contains('on')) { weekStart = r.datum; loadWeek(); }
@@ -2545,14 +2573,14 @@ async function toList() {
 const MEAL_ICONS = { breakfast: '☕', lunch: '🍽️', dinner: '🌙', side: '🔪', snack: '🍎', dessert: '🍰', drink: '🥤' };
 const mealIcon = k => MEAL_ICONS[k] || '•';
 const weekday = s => t('date.weekdays')[dObj(s).getDay()];
-const dd = s => { const [y, m, d] = s.split('-'); return `${+d}.${+m}.`; };
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dd = s => { const [y, m, d] = s.split('-'); return LANG === 'de' ? `${+d}.${+m}.` : `${+d} ${MONTHS_EN[m - 1]}`; };
 const dObj = s => new Date(s + 'T12:00:00');
 const isoD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 let WEEK = null, weekStart = '';
 async function loadWeek() {
   if (!WEEK) $('#week').innerHTML = `<div class="foot">${t('week.loading')}</div>`;
-  const [w] = await Promise.all([fetch('api/woche?start=' + weekStart).then(json).catch(offline),
-    FREEZER ? null : loadFreezer(true)]);
+  const [w] = await Promise.all([fetch('api/woche?start=' + weekStart).then(json).catch(offline), loadFreezer(true)]);
   WEEK = w; renderWeek();
 }
 function weekNav(days) { const b = dObj(WEEK && WEEK.start || isoD(new Date())); b.setDate(b.getDate() + days); weekStart = isoD(b); WEEK = null; loadWeek(); }
@@ -2565,11 +2593,10 @@ function renderWeek() {
   const days = [];
   for (let i = 0; i < 7; i++) { const d = dObj(w.start); d.setDate(d.getDate() + i); days.push(isoD(d)); }
   const any = w.eintraege.length;
-  $('#week').innerHTML = '<div class="wside"><div id="mpBox"></div><div id="wpBox"></div><div class="nutbox" id="nutBox"></div>' + (w.yazio && cur ? `<div class="yz" id="yzDay"><span class="muted">${t('yazio.today')}</span></div>` : '') + '</div><div class="wdays">' + (!any ? `<div class="empty" style="position:static;padding-top:50px"><div class="big">📅</div><h3>${t('week.nothing')}</h3>
-      <p>${t('week.nothingInfo')}</p></div>` : '') + days.map(day => {
+  $('#week').innerHTML = '<div class="wside"><div id="mpBox"></div><div id="wpBox"></div><div class="nutbox" id="nutBox"></div>' + (w.yazio && cur ? `<div class="yz" id="yzDay"><span class="muted">${t('yazio.today')}</span></div>` : '') + '</div><div class="wdays">' + (any ? '' : w.ende < w.heute ? `<div class="empty" style="position:static;padding-top:50px"><div class="big">📅</div><h3>${t('week.nothing')}</h3></div>` : `<p class="hintp whint">${t('week.nothingInfo')}</p>`) + days.map(day => {
     const es = w.eintraege.filter(e => e.date === day);
-    if (!es.length) return '';
-    return `<div class="day ${day === w.heute ? 'today' : day < w.heute ? 'past' : ''}"><h4>${weekday(day)} ${dd(day)}${day === w.heute ? t('week.today') : ''}</h4>` +
+    if (!es.length && day < w.heute) return '';
+    return `<div class="day ${day === w.heute ? 'today' : day < w.heute ? 'past' : ''}"><h4><span>${weekday(day)} ${dd(day)}${day === w.heute ? t('week.today') : ''}</span>${day < w.heute ? '' : `<button class="dadd" onclick="pickSheet('plan','${day}')" aria-label="${t('week.add', { day: weekday(day) })}">＋</button>`}</h4>` +
       es.map(e => {
         const name = e.titel.replace(/^(?:Rest|Reste|Leftovers?):\s*/i, '');
         const tag = (e.gegessen ? `<span class="tag ok">✓ ${e.gegessen.yazio_id ? 'Yazio' : t('eat.tag')}</span> ` : '') +
@@ -2715,7 +2742,7 @@ function renderWp() {
           <button ${busy ? 'disabled' : ''} onclick="wpSwap('${g}')">${t('wp.swap')}</button></div>`; }).join('')}</div>
       ${(v.getauscht || []).length ? `<p class="muted">${t('wp.swapped', { list: v.getauscht.map(x => `${esc(x.alt)} → ${esc(x.neu)}`).join(', ') })}</p>` : ''}
       <details><summary>${t('wp.allMeals', { n: v.eintraege.length })}</summary>${days.map(d => `<div class="wpday"><b>${weekday(d)} ${dd(d)}</b>${
-        v.eintraege.filter(e => e.datum === d).map(e => `<div>${mealIcon(e.typ)} ${esc(e.slug ? recipeName(e.slug) : e.titel)}${e.slug && e.einkaufen ? ` <span class="tag cook">${t('wp.cookTag')}</span>` : ''}</div>`).join('')}</div>`).join('')}</details>
+        v.eintraege.filter(e => e.datum === d).map(e => `<div>${mealIcon(e.typ)} ${esc(e.slug ? recipeName(e.slug) : e.titel)}${e.vorrat ? ` <span class="tag ice">❄ ${fzAmt(e.vorrat.n, e.vorrat.einheit)}</span>${e.vorrat.fehlt ? ` <span class="tag warn">${t('fz.short', { n: fbNum(e.vorrat.fehlt) })}</span>` : ''}` : ''}${e.slug && e.einkaufen ? ` <span class="tag cook">${t('wp.cookTag')}</span>` : ''}</div>`).join('')}</div>`).join('')}</details>
       ${v.prep ? `<details><summary>${t('wp.prepSchedule')}</summary><p class="note">${esc(v.prep)}</p></details>` : ''}
       ${(v.vorrat_neu || []).length ? `<p class="muted">${t('wp.freezerAfter', { list: v.vorrat_neu.map(x => `${x.anzahl} ${esc(unit(x.einheit))} ${esc(x.name)}`).join(', ') })}</p>` : ''}
       <div class="row2"><button class="btn" id="bWpOk" ${busy ? 'disabled' : ''} onclick="wpAccept()">${t('wp.accept')}</button>
@@ -2803,17 +2830,16 @@ async function yazioEat(id) {
   const n = +$('#yzServings').textContent.replace(',', '.'), people = eatPeople();
   if (people && !people.length) return toast(t('eat.nobody'));
   $('#bYz').disabled = true; $('#bYz').textContent = t('common.saving');
-  const fz = $('#yzFreezer') && $('#yzFreezer').checked ? +$('#yzFreezer').dataset.id : 0;
+  const fz = fzBody();
   const day = $('#yzDay') && $('#yzDay').value;  // eaten on another day than planned
   const slug = YZ && YZ.slug, swapped = slug ? swapEatBody(slug) : {};
   const r = await api('gegessen', { mealplan_id: id, portionen: n, reis: !!($('#yzRice') && $('#yzRice').checked), ...(people ? { personen: people } : {}),
-    ...(day ? { datum: day } : {}), ...swapped }).catch(offline);
+    ...(day ? { datum: day } : {}), ...swapped, ...fz }).catch(offline);
   if (!r.error && swapped.tausch) swapsSet(slug, []);  // only for this time
   closeSheet();
   if (r.error) return toast(r.error);
-  if (fz) await stepFreezer(fz, -Math.max(1, Math.round(n * (people ? people.length : 1))));
   BLOCKS = null;
-  eatToast(r, fz ? t('yazio.fromFreezer') : '');
+  eatToast(r);
   loadWeek();
   if (r.schrank) setTimeout(() => undoToast(srv(r.schrank.text), r.schrank.buchung), 1700);
   if (r.sterne == null && r.slug) setTimeout(() => askStars(r.slug, r.name), 900);
@@ -2835,29 +2861,28 @@ async function yazioUndo(id, all) {  // my entry; all = everybody's (an entry ma
   closeSheet();
   if (r.error) return toast(r.error);
   toast(t(EATCTX && EATCTX.yazio || WEEK && WEEK.yazio ? 'yazio.removed' : 'eat.removed'));
+  loadFreezer(true);  // what was taken out is back
   if ($('#v-week').classList.contains('on')) loadWeek(); else if (HOME && $('#v-home').classList.contains('on')) loadHome();
 }
-function yzStep(d) { const el = $('#yzServings'); const v = Math.max(0.5, Math.min(6, +el.textContent.replace(',', '.') + d)); el.textContent = fbNum(v); yzPreview(); }
-function freezerFor(name) {  // freezer item of a plan entry ("Rest: …", "… (eingefroren)" as written by the week plan)
-  const n = name.toLowerCase().replace(/^rest:\s*/, '').replace(/\s*\(eingefroren\)/, '');
-  return (FREEZER || []).find(v => n.includes(v.name.toLowerCase()) || v.name.toLowerCase().includes(n));
-}
+function yzStep(d) { const el = $('#yzServings'); const v = Math.max(0.5, Math.min(6, +el.textContent.replace(',', '.') + d)); el.textContent = fbNum(v); fzAuto(); yzPreview(); }
 function openMeal(id) {
   const e = WEEK.eintraege.find(x => String(x.id) === String(id)); if (!e) return;
-  const v = !e.bloecke && (e.gefroren || e.rest) ? freezerFor(e.titel) : null;
-  const r = e.rezept;
+  const r = e.rezept, L = e.vorrat, v = L && (FREEZER || []).find(x => x.id === L.id), done = (e.gegessen_von || []).length > 0;
+  const canLink = !L && !e.bloecke && !done && e.typ !== 'side' && areaOn('pantry') && fzFor(e).length;
   $('#sheetIn').innerHTML = `<h3>${mealIcon(e.typ)} ${esc(e.titel.replace(/^(?:Rest|Reste|Leftovers?):\s*/i, ''))}</h3>
     <p class="muted">${weekday(e.date)} ${dd(e.date)} · ${mealType(e.typ)}${r && e.scale ? t('wp.servings', { n: Math.round(e.scale * (r.portionen || 1) * 10) / 10 }) : ''}</p>
-    ${e.text ? `<p>${esc(e.text)}</p>` : ''}
+    ${e.text && !(L && /^(Aus dem Gefrierschrank|From the freezer): [\d.,]+ \S+$/.test(e.text)) ? `<p>${esc(e.text)}</p>` : ''}
     ${e.rest || e.gefroren ? '<div id="rhBox"></div>' : ''}
-    ${v ? `<p class="muted">${t('yazio.inFreezer', { what: `${v.anzahl} ${esc(unit(v.einheit))} ${esc(v.name)}` })}</p>` : ''}
-    ${e.gegessen ? `<p class="muted">${t(e.gegessen.yazio_id ? 'yazio.inYazio' : 'eat.done', { kcal: r0(e.gegessen.kcal), n: fbNum(e.gegessen.portionen) })}
+    ${L ? `<p class="muted">🧊 ${v ? t('fz.linked', { what: fzAmt(L.n, L.einheit), left: fzAmt(v.anzahl, v.einheit) }) : done ? t('fz.fromFreezer') + ': ' + fzAmt(L.n, L.einheit) : t('fz.gone')}</p>` : ''}
+    ${done ? '' : L ? `<p>${v ? `<a href="#" onclick="fzLink(${e.id});return false">${t('fz.change')}</a> · ` : ''}<a href="#" onclick="fzUnlink(${e.id});return false">${t(L.slug ? 'fz.freshInstead' : 'fz.unlink')}</a></p>`
+      : canLink ? `<p><a href="#" onclick="fzLink(${e.id});return false">🧊 ${t('fz.link')}</a></p>` : ''}
+    ${e.gegessen ? `<p class="muted">${e.gegessen.kcal == null ? t('eat.btn') : t(e.gegessen.yazio_id ? 'yazio.inYazio' : 'eat.done', { kcal: r0(e.gegessen.kcal), n: fbNum(e.gegessen.portionen) })}
         · <a href="#" onclick="yazioUndo(${e.id});return false">${t('yazio.undo')}</a></p>` : ''}
     ${(e.gegessen_von || []).length && (e.gegessen_von.length > 1 || !e.gegessen) ? `<p class="muted">${t('eat.by', { names: e.gegessen_von.map(x => esc(x.name)).join(', ') })}</p>` : ''}
-    ${r || e.rest || e.bloecke ? `<div id="yzBox">${e.gegessen ? '' : `<p class="muted">${t('yazio.loadingNut')}</p>`}</div>` :
+    ${r || e.rest || e.bloecke || L ? `<div id="yzBox">${e.gegessen ? '' : `<p class="muted">${t('yazio.loadingNut')}</p>`}</div>` :
       `<p class="muted">${t(WEEK.yazio ? 'yazio.noRecipe' : 'eat.noRecipe')}</p>`}
     ${e.typ === 'side' && /mealprep/i.test(e.titel) && MP && MP.tag === e.date ? `<div style="margin:8px 0">${mpButtons()}</div>` : ''}
-    <div class="row2">${v ? `<button class="btn" onclick="takeFreezer(${v.id})">${t('yazio.takeOne')}</button>` : ''}
+    <div class="row2">${L && L.slug ? `<button class="btn ghost" onclick="closeSheet();openRecipe(${jsq(L.slug)})">${t('yazio.recipe')}</button>` : ''}
       ${r && r.slug ? `<button class="btn ghost" onclick="closeSheet();openRecipe(${jsq(r.slug)}, ${Math.round((e.scale || 0) * (r.portionen || 0) * 10) / 10 || 'null'})">${t('yazio.recipe')}</button>` : ''}
       <button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>
     <p style="margin-top:14px"><a href="#" class="muted" onclick="planRemove(${e.id});return false">${t('yazio.removeEntry')}</a></p>`;
@@ -2866,30 +2891,30 @@ function openMeal(id) {
   if ($('#yzBox')) loadYzBox(e);
 }
 let YZ = null;
-function yzServingsHtml(name) {
+function yzServingsHtml(name, n) {
   return `<div class="yzrow"><span class="muted">${t('yazio.eatenLabel')}</span><div class="step"><button onclick="yzStep(-0.5)">−</button>
-      <span id="yzServings">${/muffin/i.test(name) ? 2 : 1}</span><button onclick="yzStep(0.5)">+</button></div><span class="muted">${t('yazio.servingsLabel')}</span></div>`;
+      <span id="yzServings">${fbNum(n || (/muffin/i.test(name) ? 2 : 1))}</span><button onclick="yzStep(0.5)">+</button></div><span class="muted">${t('yazio.servingsLabel')}</span></div>`;
 }
 const yzRiceHtml = () => `<label class="yzrow muted"><input type="checkbox" id="yzRice" checked onchange="yzPreview()" style="width:auto"> ${t('yazio.rice')}</label>`;
 async function loadYzBox(e) {
-  const [m, c] = await Promise.all([fetch('api/mahlzeit?id=' + e.id).then(json).catch(offline), eatCtx()]);
+  const [m, c] = await Promise.all([fetch('api/mahlzeit?id=' + e.id).then(json).catch(offline), eatCtx(), HH ? null : fetch('api/household').then(json).then(h => { HH = h; }).catch(() => {})]);
   const box = $('#yzBox'); if (!box) return;
   const already = (e.gegessen_von || []).map(x => x.id);
   if (e.gegessen && (c.personen || []).every(p => already.includes(p.id))) { box.remove(); return; }  // everybody ate it already
   if (m.error) { box.innerHTML = e.gegessen ? '' : `<p class="muted">${esc(m.error)}</p>`; return; }
   YZ = m;
-  const v = e.gefroren && !e.bloecke ? freezerFor(e.titel) : null;
+  const all = Math.max((c.personen || []).length, (HH && HH.people_count) || 1), own = !e.vorrat ? 0 : e.vorrat.n >= all ? Math.max(.5, Math.round(2 * e.vorrat.n / all) / 2) : Math.min(1, e.vorrat.n);
   // planned for another day but eaten now: book it for today unless the day is changed
   const today = isoD(new Date()), other = e.date !== today;
   box.innerHTML = `${other ? `<div class="form"><label>${t('eat.whenEaten', { day: `${weekday(e.date)} ${dd(e.date)}` })}<input id="yzDay" type="date" value="${today}"></label></div>` : ''}
-    ${yzServingsHtml(m.name)}
+    ${yzServingsHtml(m.name, own)}
     ${m.beilage_reis ? yzRiceHtml() : ''}
     ${swapEatHtml(m.slug)}
     ${eatPeopleHtml(c, already)}
-    ${v ? `<label class="yzrow muted"><input type="checkbox" id="yzFreezer" data-id="${v.id}" ${e.gegessen ? '' : 'checked'} style="width:auto"> ${t('yazio.takeFrom', { left: `${v.anzahl} ${esc(unit(v.einheit))}` })}</label>` : ''}
+    <div id="yzFz"></div>
     <p class="muted" id="yzSum"></p>
-    <div class="row2" style="margin-top:6px"><button class="btn" id="bYz" onclick="yazioEat(${e.id})">${t(c.yazio ? 'yazio.eatBtn' : 'eat.btn')}</button></div>`;
-  yzPreview();
+    <div class="row2" style="margin-top:6px"><button class="btn" id="bYz" onclick="yazioEat(${e.id})">${t(c.yazio && m.pro_portion.kcal != null ? 'yazio.eatBtn' : 'eat.btn')}</button></div>`;
+  fzStart(e.bloecke ? [] : e.vorrat ? (FREEZER || []).filter(x => x.id === e.vorrat.id) : areaOn('pantry') ? fzFor(e, true) : [], e, c); yzPreview();
 }
 // Who ate it: with several members a tick per person, the one asking is ticked
 let EATCTX = null;
@@ -2902,21 +2927,21 @@ async function eatCtx() {
 }
 function eatPeopleHtml(c, already) {
   const ps = c.personen || [], had = already || []; if (ps.length < 2) return '';
-  return `<div class="yzrow muted epick"><span>${t('eat.who')}</span>${ps.map(p => `<label><input type="checkbox" class="eatP" value="${p.id}"
+  return `<div class="yzrow muted epick"><span>${t('eat.who')}</span>${ps.map(p => `<label><input type="checkbox" class="eatP" value="${p.id}" onchange="fzAuto()"
     ${had.includes(p.id) ? 'checked disabled' : p.ich ? 'checked' : ''} style="width:auto"> ${esc(p.name)}</label>`).join('')}</div>`;
 }
 const eatPeople = () => { const b = [...document.querySelectorAll('.eatP')]; return b.length ? b.filter(x => x.checked && !x.disabled).map(x => +x.value) : null; };
 function eatToast(r, extra) {
-  toast(r.yazio_fehler ? t('eat.yazioFailed', { error: srv(r.yazio_fehler) }) : t(r.yazio ? 'yazio.logged' : 'eat.logged', { kcal: Math.round(r.kcal || 0) }) + (extra || ''));
+  toast(r.yazio_fehler ? t('eat.yazioFailed', { error: srv(r.yazio_fehler) }) : (r.kcal == null ? t('eat.loggedPlain') + (EATCTX && EATCTX.yazio ? t('eat.notYazio') : '') : t(r.yazio ? 'yazio.logged' : 'eat.logged', { kcal: Math.round(r.kcal) })) + (r.vorrat ? t('yazio.fromFreezer') : '') + (extra || ''));
 }
 function yzPreview() {
   if (!YZ || !$('#yzSum')) return;
+  if (YZ.pro_portion.kcal == null) { $('#yzSum').textContent = t('fz.noNut') + (EATCTX && EATCTX.yazio ? ' ' + t('fz.noNutYazio') : ''); return; }
   const p = +$('#yzServings').textContent.replace(',', '.'), rice = $('#yzRice') && $('#yzRice').checked;
   const sw = $('#yzSwap') && $('#yzSwap').checked ? swapTotal(swapsFor(YZ.slug)) : {};
   const R = { kcal: 210, protein: 4.2, fett: 0.4, kh: 47 }, v = k => Math.max(0, (YZ.pro_portion[k] || 0) + (sw[k] || 0) + (rice ? R[k] : 0)) * p;
   $('#yzSum').textContent = `= ${Math.round(v('kcal'))} kcal · ` + t('yazio.macros', { p: Math.round(v('protein')), kh: Math.round(v('kh')), f: Math.round(v('fett')) });
 }
-async function takeFreezer(id) { await stepFreezer(id, -1); closeSheet(); toast(t('yazio.takenFreezer')); }
 // ----- Swap an ingredient this time (#72): nutrients per 100 g from Open Food Facts or typed in; counts when it is eaten -----
 const SWAP_KEYS = ['kcal', 'protein', 'kh', 'fett'];
 const swapsAll = () => { try { return JSON.parse(localStorage.getItem('kmb.swaps') || '{}'); } catch (e) { return {}; } };
@@ -3415,11 +3440,11 @@ function renderStock() {
 }
 async function fbChange(id, d) { const r = await api('bloecke/' + id, { delta: d }).catch(offline); if (r.error) return toast(r.error); fbSaved(r); }
 let FBM = null;  // the meal: id, n blocks, w '' | 'b:<id>' block | 'f:<side>' cooked fresh, m blocks or g of it
-async function fbEat(id) {
+async function fbEat(id, day) {
   if (!await fbReady()) return;
   const b = BLOCKS.bloecke.find(x => x.id === id); if (!b) return;
   const h = new Date().getHours(), l = RECIPES.find(r => r.slug === b.slug), want = l && l.bloecke && l.bloecke.beilage, own = want && BLOCKS.bloecke.find(x => x.beilage === want);
-  FBM = { id, n: Math.min(b.je_essen, b.n), w: '', m: 0, day: isoD(new Date()), typ: h < 10 ? 'breakfast' : h < 15 ? 'lunch' : 'dinner' };
+  FBM = { id, n: Math.min(b.je_essen, b.n), w: '', m: 0, day: day || isoD(new Date()), typ: day ? mealFor(day) : h < 10 ? 'breakfast' : h < 15 ? 'lunch' : 'dinner' };
   if (want) fbWith(own ? 'b:' + own.id : 'f:' + want); else fbEatSheet();
 }
 function fbWith(w) { FBM.w = w; if (w) { if (w[0] === 'b') { const x = BLOCKS.bloecke.find(y => y.id === +w.slice(2)); FBM.m = Math.min(x.je_essen, x.n); } else FBM.m = fbSides()[w.slice(2)].g; } fbEatSheet(true); }
@@ -3503,8 +3528,8 @@ function renderFreezer() {
   $('#pantry').innerHTML = head + `<p class="hintp">${t('freezer.hint')}</p>` +
     FREEZER_CATS.filter(k => groups[k]).map(k => `<div class="sec">${t('freezer.cat.' + k)}</div>` + groups[k].map(v => {
       const [cls, txt] = shelfLife(v);
-      return `<div class="vrow"><div class="n" onclick="editFreezer(${v.id})"><b>${esc(v.name)}</b>
-        <small>${v.eingefroren ? t('freezer.frozenOn', { date: dd(v.eingefroren) }) : ''}${txt ? ' · ' : ''}</small>${txt ? `<span class="tag ${cls}">${txt}</span>` : ''}
+      return `<div class="vrow"><div class="n" onclick="fzMeal(${v.id})" style="cursor:pointer"><b>${esc(v.name)}</b>
+        <small>${[v.eingefroren ? t('freezer.frozenOn', { date: dd(v.eingefroren) }) : '', v.geplant ? t('fb.planned', { n: fbNum(v.geplant) }) : ''].filter(Boolean).join(' · ')}${txt ? ' · ' : ''}</small>${txt ? `<span class="tag ${cls}">${txt}</span>` : ''}
         ${v.notiz ? `<small style="display:block">${esc(v.notiz)}</small>` : ''}</div>
         <div class="step"><button onclick="stepFreezer(${v.id},-1)">−</button><span>${fbNum(v.anzahl)}<small>${esc(unit(v.einheit))}</small></span>
         <button onclick="stepFreezer(${v.id},1)">+</button></div></div>`;
@@ -3515,6 +3540,111 @@ async function stepFreezer(id, delta) {
   if (r.error) return toast(r.error);
   FREEZER = r; renderFreezer();
 }
+// ----- Freezer, week and eating (#110): portions are planned or eaten right from the freezer -----
+const fzAmt = (n, e) => e === 'Portion' ? t('fz.portions', { n: fbNum(n) }) : `${fbNum(n)} ${esc(unit(e))}`;
+const fzClamp = (n, max) => Math.max(Math.min(.5, max), Math.min(max, Math.round(n * 2) / 2));
+const fzOf = (slug, name) => (FREEZER || []).filter(v => (slug && v.recipe_slug === slug) || v.name.toLowerCase() === String(name || '').toLowerCase());
+function fzFor(e, sure) {  // what in the freezer belongs to a plan entry; sure: only the same dish, otherwise everything that is free as a last choice
+  const name = e.titel.replace(/^(?:Rest|Reste|Leftovers?):\s*/i, '').replace(/\s*\((?:eingefroren|frozen)\)/i, ''), n = name.toLowerCase();
+  let l = fzOf(e.rezept && e.rezept.slug, name);
+  if (!l.length && e.rest) l = (FREEZER || []).filter(v => n.includes(v.name.toLowerCase()) || v.name.toLowerCase().includes(n));
+  return l.length || sure ? l : (FREEZER || []).filter(v => v.frei > 0);
+}
+function mealFor(day, breakfast) {  // the first main meal of this day that is still open
+  if (breakfast) return 'breakfast';
+  const has = k => WEEK && (WEEK.eintraege || []).some(e => e.date === day && e.typ === k);
+  return has('dinner') && !has('lunch') ? 'lunch' : 'dinner';
+}
+let FZM = null;  // the meal: id, n portions for everybody, day, typ, plan (opened to plan it), kcal of one portion
+async function fzMeal(id, plan) {
+  const v = (FREEZER || []).find(x => x.id === id); if (!v) return;
+  const day = plan && PICK && PICK.day, h = new Date().getHours(), c = await eatCtx();
+  if (!HH) HH = await fetch('api/household').then(json).catch(() => null);
+  const d = new Date(); if (plan) d.setDate(d.getDate() + 1);
+  FZM = { id, plan: !!plan, auto: !plan, n: plan ? Math.min((HH && HH.people_count) || 1, v.frei) : Math.min(1, v.anzahl), day: day || isoD(d), typ: v.kategorie === 'fruehstueck' ? 'breakfast' : plan ? mealFor(day || isoD(d)) : h < 10 ? 'breakfast' : h < 15 ? 'lunch' : 'dinner',
+    who: (c.personen || []).filter(p => p.ich).map(p => p.id), nw: null };
+  fzMealDraw();
+  const M = FZM, slug = v.recipe_slug || ((RECIPES || []).find(r => r.name.toLowerCase() === v.name.toLowerCase()) || {}).slug;
+  const m = slug ? await fetch('api/rezept?slug=' + encodeURIComponent(slug)).then(json).catch(offline) : null;
+  M.nw = m && !m.error ? m.pro_portion : false;
+  if (FZM === M && $('#fzNut')) fzMealDraw(true);
+}
+function fzMealDraw(keep) {
+  const M = FZM, v = FREEZER.find(x => x.id === M.id), ps = (EATCTX && EATCTX.personen) || [], free = M.n <= v.frei, N = M.nw, sum = k => Math.round((N[k] || 0) * M.n);
+  fbSheet(`<h3>${esc(v.name)}</h3>
+    <div class="fbline"><span>${t(Math.max(ps.length, (HH && HH.people_count) || 1) > 1 ? 'fz.howManyAll' : 'fz.howMany')}<small class="muted" style="display:block">${t('fb.there', { what: fzAmt(v.anzahl, v.einheit) })}${v.geplant ? ', ' + t('fb.planned', { n: fbNum(v.geplant) }) : ''}</small></span>${fbStep('fzMealN', fbNum(M.n))}</div>
+    <div id="fzNut">${N ? `<div class="nutr" style="margin-top:12px;grid-template-columns:repeat(4,1fr)"><div><b>${sum('kcal')}</b><small>kcal</small></div><div><b>${sum('protein')} g</b><small>${t('nut.protein')}</small></div><div><b>${sum('kh')} g</b><small>${t('nut.carbs')}</small></div><div><b>${sum('fett')} g</b><small>${t('nut.fat')}</small></div></div>${!M.plan && fzShare() !== M.n ? `<p class="muted">${t('fz.share', { what: fzAmt(fzShare(), v.einheit), kcal: r0(N.kcal * fzShare()) })}</p>` : ''}` : N === false ? `<p class="muted">${t('fz.noNut')}${EATCTX && EATCTX.yazio ? ' ' + t('fz.noNutYazio') : ''}</p>` : ''}</div>
+    <div class="form"><div class="two"><label>${t('plan.day')}<input type="date" value="${M.day}" onchange="FZM.day=this.value"></label><label>${t('plan.meal')}<select onchange="FZM.typ=this.value">${['breakfast', 'lunch', 'dinner', 'snack'].map(k => `<option value="${k}" ${k === M.typ ? 'selected' : ''}>${mealType(k)}</option>`).join('')}</select></label></div></div>
+    ${!M.plan && ps.length > 1 ? `<div class="yzrow muted epick"><span>${t('eat.who')}</span>${ps.map(p => `<label><input type="checkbox" value="${p.id}" ${M.who.includes(p.id) ? 'checked' : ''} onchange="fzWho(${p.id}, this.checked)" style="width:auto"> ${esc(p.name)}</label>`).join('')}</div>` : ''}
+    ${free ? '' : `<p class="note">${t('fz.reserved', { what: fzAmt(v.frei, v.einheit) })}</p>`}
+    <div class="row2">${M.plan ? '' : `<button class="btn" onclick="fzDo(true)">${t('fb.eatNow')}</button>`}<button class="btn ${M.plan ? '' : 'ghost'}" ${free ? '' : 'disabled'} onclick="fzDo(false)">${t('recipe.plan')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>
+    ${M.plan ? '' : `<p style="margin-top:14px"><a href="#" class="muted" onclick="editFreezer(${v.id});return false">${t('freezer.editHeading')}</a></p>`}`, keep);
+}
+function fzMealN(d) { const v = FREEZER.find(x => x.id === FZM.id); FZM.auto = false; FZM.n = fzClamp(FZM.n + (Number.isInteger(FZM.n) && FZM.n + d >= 1 ? d : d / 2), FZM.plan ? v.frei : v.anzahl); fzMealDraw(true); }
+function fzWho(id, on) {  // one portion each, until somebody sets the number
+  const M = FZM; M.who = M.who.filter(x => x !== id).concat(on ? [id] : []);
+  if (M.auto && M.who.length) M.n = Math.min(M.who.length, FREEZER.find(x => x.id === M.id).anzahl);
+  fzMealDraw(true);
+}
+// one account for a household of several people: when it is enough for all of them, only my share goes into the diary
+function fzShare() {
+  const M = FZM, all = (HH && HH.people_count) || 1, several = ((EATCTX && EATCTX.personen) || []).length > 1;
+  const s = several ? M.n / Math.max(1, M.who.length) : M.n >= all ? M.n / all : Math.min(1, M.n);
+  return Math.max(.25, Math.min(10, Math.round(100 * s) / 100));
+}
+async function fzDo(now) {  // eaten now = a plan entry that is ticked off at once, so it can be undone in the week
+  const M = FZM, several = ((EATCTX && EATCTX.personen) || []).length > 1;
+  if (now && several && !M.who.length) return toast(t('eat.nobody'));
+  const p = await api('vorrat/plan', { vorrat_id: M.id, n: M.n, datum: M.day, typ: M.typ, jetzt: now }).catch(offline);
+  if (p.error) return toast(p.error);
+  const r = now ? await api('gegessen', { mealplan_id: p.id, datum: M.day, portionen: fzShare(), vorrat_n: M.n, ...(several ? { personen: M.who } : {}) }).catch(offline) : null;
+  if (r && r.error) { await api(`plan/${p.id}/weg`, {}).catch(offline); return toast(r.error); }
+  closeSheet(); WEEK = null; loadFreezer(true);
+  if ($('#v-week').classList.contains('on')) { weekStart = M.day; loadWeek(); }
+  if (!now) return toast(t('plan.planned', { date: dd(p.datum) }));
+  eatToast(r);
+  if (r.sterne == null && r.slug) setTimeout(() => askStars(r.slug, r.name), 900);
+}
+let FZL = null;  // linking a plan entry: eid, id of the freezer entry, n
+async function fzLink(eid) {
+  const e = WEEK.eintraege.find(x => x.id === eid), own = e.vorrat;
+  if (!HH) HH = await fetch('api/household').then(json).catch(() => null);
+  const room = v => v.frei + (own && own.id === v.id && e.date >= WEEK.heute ? own.n : 0);  // its own reservation is free for it
+  const l = (own ? FREEZER.filter(v => v.id === own.id) : fzFor(e)).map(v => ({ ...v, room: Math.min(v.anzahl, room(v)) })).filter(v => v.room > 0).slice(0, 6);
+  if (!l.length) return toast(t('fz.nothingFree'));
+  FZL = { eid, l, id: l[0].id, n: own ? Math.min(own.n, l[0].room) : Math.min((HH && HH.people_count) || 1, l[0].room), title: e.titel };
+  fzLinkDraw();
+}
+function fzLinkDraw() {
+  const v = FZL.l.find(x => x.id === FZL.id);
+  fbSheet(`<h3>${t('fz.link')}</h3><p class="muted">${t('fz.linkInfo')}</p>
+    <div class="pick">${FZL.l.map(x => `<button class="${x.id === FZL.id ? 'on' : ''}" onclick="FZL.id=${x.id};FZL.n=fzClamp(FZL.n,${x.room});fzLinkDraw()">🧊 ${esc(x.name)}, ${t('fz.free', { what: fzAmt(x.room, x.einheit) })}</button>`).join('')}</div>
+    <div class="fbline"><span>${t('fz.howManyAll')}</span>${fbStep('fzLinkN', fbNum(FZL.n))}</div>
+    <div class="row2"><button class="btn" onclick="fzLinkSave()">${t('common.save')}</button><button class="btn ghost" onclick="openMeal(${FZL.eid})">${t('common.back')}</button></div>`, true);
+}
+function fzLinkN(d) { const v = FZL.l.find(x => x.id === FZL.id); FZL.n = fzClamp(FZL.n + (Number.isInteger(FZL.n) && FZL.n + d >= 1 ? d : d / 2), v.room); fzLinkDraw(); }
+async function fzLinkSave() { const r = await api(`plan/${FZL.eid}/vorrat`, { vorrat_id: FZL.id, n: FZL.n }).catch(offline); fzLinked(r, FZL.eid); }
+async function fzUnlink(eid) { fzLinked(await api(`plan/${eid}/vorrat`, {}).catch(offline), eid); }
+async function fzLinked(r, eid) {
+  if (r.error) return toast(r.error);
+  await loadWeek(); openMeal(eid);
+  const now = WEEK.eintraege.find(x => x.id === eid);  // the shopping list stays as it is, so say when it no longer fits
+  if (now && now.vorrat ? r.liste : r.liste === false) toast(t(now && now.vorrat ? 'fz.stillOnList' : 'fz.notOnList'));
+}
+let YZF = null;  // „from the freezer“ in the eaten form: row, n, on = follows the servings until somebody sets it
+function fzStart(rows, e, c) {
+  const v = rows[0]; YZF = null; if (!v || !$('#yzFz')) return;
+  const members = Math.max(1, (c.personen || []).length), guests = e && e.vorrat && !e.gegessen_von.length && ((HH && HH.people_count) || 1) > members;
+  YZF = { v, linked: !!(e && e.vorrat), on: !guests && !(e && !e.vorrat && !e.rest), n: guests ? Math.min(e.vorrat.n, v.anzahl) : 0 };
+  if (YZF.on) fzAuto(); else fzStepDraw();
+}
+function fzAuto() {
+  if (!YZF || !YZF.on) return;
+  const p = eatPeople(); YZF.n = Math.min(YZF.v.anzahl, +$('#yzServings').textContent.replace(',', '.') * (p ? p.length : 1)); fzStepDraw();
+}
+function fzStepDraw() { $('#yzFz').innerHTML = `<div class="yzrow"><span class="muted">🧊 ${t('fz.takeOut', { left: fzAmt(YZF.v.anzahl, YZF.v.einheit) })}</span>${fbStep('fzStep', fbNum(YZF.n))}</div>`; }
+function fzStep(d) { YZF.on = false; YZF.n = Math.max(0, Math.min(YZF.v.anzahl, YZF.n + d * .5)); fzStepDraw(); }
+const fzBody = () => !YZF || !$('#yzFz') ? {} : YZF.linked ? { vorrat_n: YZF.n } : YZF.n ? { vorrat_id: YZF.v.id, vorrat_n: YZF.n } : {};
 // ----- Cupboard: shelf-stable stock with amounts, bought via Bring, deducted when cooking, barcode -----
 let PTAB = (() => { try { const v = localStorage.getItem('ft-vtab'); return ['ideas', 'blocks'].includes(v) ? v : ['schrank', 'cupboard'].includes(v) ? 'cupboard' : 'freezer'; } catch (e) { return 'freezer'; } })();
 let CUPBOARD = null, SCAN = null, SCANNED = null, ING_CATS = null;
@@ -3827,12 +3957,12 @@ async function recipeAction(slug, what, plainFreeze) {  // what: eaten (log in Y
   if (what === 'freeze') {
     PTAB = 'freezer'; show('pantry');
     const until = new Date(); until.setMonth(until.getMonth() + (m.monate || 2));
-    editFreezer(0, { name: m.name, recipe_slug: m.slug, kategorie: m.kategorie, haltbar_bis: isoD(until), einheit: m.kategorie === 'fruehstueck' ? 'Stück' : 'Portion' });
+    editFreezer(0, { name: m.name, recipe_slug: m.slug, kategorie: m.kategorie, haltbar_bis: isoD(until) });  // in servings, like the nutrients of the recipe
     if (!m.einfrieren) toast(t('freezer.noFreeze'));
     return;
   }
   YZ = m;
-  const c = await eatCtx();
+  const [c] = await Promise.all([eatCtx(), areaOn('pantry') ? loadFreezer(true) : null]);
   const h = new Date().getHours() + new Date().getMinutes() / 60;
   const type = h < 10.5 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack';
   $('#sheetIn').innerHTML = `<h3>${esc(m.name)}</h3><p class="muted">${t(c.yazio ? 'yazio.eatenHeading' : 'eat.heading')}</p>
@@ -3843,14 +3973,15 @@ async function recipeAction(slug, what, plainFreeze) {  // what: eaten (log in Y
     ${m.beilage_reis ? yzRiceHtml() : ''}
     ${swapEatHtml(m.slug)}
     ${eatPeopleHtml(c)}
+    <div id="yzFz"></div>
     <p class="muted" id="yzSum"></p>
     <div class="row2" style="margin-top:6px"><button class="btn" id="bYz" onclick="yazioAdhoc(${jsq(m.slug)})">${t(c.yazio ? 'yazio.eatBtn' : 'eat.btn')}</button>
       <button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
-  $('#sheet').classList.add('on'); yzPreview();
+  $('#sheet').classList.add('on'); fzStart(areaOn('pantry') ? fzOf(m.slug, m.name) : [], null, c); yzPreview();
 }
 async function yazioAdhoc(slug) {
   const b = { slug, typ: $('#yzType').value, datum: $('#yzDate').value, portionen: +$('#yzServings').textContent.replace(',', '.'),
-    reis: !!($('#yzRice') && $('#yzRice').checked), ...swapEatBody(slug) }, people = eatPeople();
+    reis: !!($('#yzRice') && $('#yzRice').checked), ...swapEatBody(slug), ...fzBody() }, people = eatPeople();
   if (people && !people.length) return toast(t('eat.nobody'));
   if (people) b.personen = people;
   $('#bYz').disabled = true; $('#bYz').textContent = t('common.saving');
@@ -3861,6 +3992,7 @@ async function yazioAdhoc(slug) {
     ${r.yazio_fehler ? `<p class="muted">${t('eat.yazioFailed', { error: esc(srv(r.yazio_fehler)) })}</p>` : ''}
     ${r.sterne == null ? `<p class="muted">${t('yazio.howWas')}</p>${starsHtml(r.slug)}` : ''}
     <div class="row2"><button class="btn" onclick="closeSheet()">${t('common.done')}</button><button class="btn ghost" onclick="yazioUndo(${r.id}, true)">${t('yazio.undoBtn')}</button></div>`;
+  if (r.vorrat) loadFreezer(true);
   if (HOME && $('#v-home').classList.contains('on')) loadHome();
 }
 

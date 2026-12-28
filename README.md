@@ -47,7 +47,8 @@ The demo only fills an installation without accounts; to start over, stop the co
 - **Recipes:** your own collection with photos, ingredients and steps scaled to your servings, nutrition per serving, star ratings, editing,
   import from a link, **recipes from cooking videos** (TikTok, Instagram, YouTube, with Whisper), **PDF export**,
   **cookbooks** you can download as one PDF with a cover, contents and page numbers
-- **Week:** meal plan with leftovers and frozen portions (with microwave reheating times for your microwave's watt), AI week plan proposals, a **meal prep mode** that interleaves
+- **Week:** meal plan by hand or as an AI proposal, with leftovers and portions from the freezer (reserved when planned, taken out when eaten,
+  with microwave reheating times for your microwave's watt), a **meal prep mode** that interleaves
   several recipes step by step, a **cooking mode** with timers and screen wake lock
 - **Blocks** (optional): freeze sauces and side dishes in silicone moulds; recipes are converted to your moulds and to
   whole packs, later you combine the blocks to a meal, and Discover finds new dishes for them
