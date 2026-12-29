@@ -9,6 +9,10 @@ Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 - Der KI-Wochenplan reserviert, was er aus dem Gefrierschrank einplant, und nimmt nie mehr, als frei ist
 - Neu: **Was essen wir heute?** Ist für heute nichts geplant, zeigt die Startseite auf Tippen drei Vorschläge: etwas aus dem Gefrierschrank, ein Gericht, für das das meiste da ist, und einen schnellen Liebling. Sofort und ohne KI
 - Neu: **Auftau-Erinnerung.** Ist für morgen etwas aus dem Gefrierschrank geplant, kommt um 19 Uhr eine Nachricht. Uhrzeit und Schalter stehen unter ⚙️ → Benachrichtigungen
+- Neu: **Haltbarkeit im Vorrat.** Zu allem im Schrank kannst du das MHD eintragen, auch gleich beim Scannen. Es reicht, „0327“ für Ende März 2027 zu tippen. Mehrere Packungen haben ihr eigenes Datum, die älteste wird zuerst verbraucht
+- Die Startseite zeigt, was abgelaufen ist und was diesen Monat oder bald abläuft, aus Schrank, Gefrierschrank und Blöcken. 14 Tage vorher kommt eine Nachricht. Vorlauf, Uhrzeit und Schalter stehen unter ⚙️ → Benachrichtigungen
+- Neu: **🪦 Lebensmittelfriedhof.** Was du wegwirfst, bekommt einen Grabstein, aus Schrank, Gefrierschrank und Blöcken und auch gleich beim Scannen. Dazu steht, wie viel es dieses Jahr war, was am häufigsten dort landet und was am längsten vergessen wurde. Der Friedhof steht unten im Vorrat, sobald dort etwas liegt, und Versehentliches lässt sich zurückholen
+- „Was koche ich?“ nimmt jetzt auch aus dem Schrank zuerst, was bald abläuft
 - „Rückgängig“ nach dem Essen legt die Portion zurück in den Gefrierschrank, bisher war sie weg
 - Blöcke: Der Hinweis „Passt für deine Blöcke“ fehlte auf einem neuen Gerät auf der ersten Karte
 

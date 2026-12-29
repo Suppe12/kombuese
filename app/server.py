@@ -53,6 +53,8 @@ import cookbook_pdf
 import foodfacts
 import freezer
 import thaw
+import expiry
+import graveyard
 import tonight
 import updates
 import video
@@ -1125,6 +1127,19 @@ class H(BaseHTTPRequestHandler):
             else:
                 self.send(200, thaw.settings())
             return True
+        if p == "/api/household/expiry":  # reminder before something in the pantry expires, like the thaw reminder (#113)
+            if method == "POST":
+                if me["via"] != "session":
+                    self.send(403, {"error": "Nur in der App möglich"})
+                    return True
+                b = self.body()
+                try:
+                    self.send(200, expiry.save({**({"on": b["on"] is True} if "on" in b else {}), **{k: b[k] for k in ("days", "time") if k in b}}))
+                except store.Error as e:
+                    self.send(400, {"error": str(e)})
+            else:
+                self.send(200, expiry.settings())
+            return True
         if p == "/api/household":  # household: language and description; everyone reads, admins change
             if method == "POST":  # also name and people (number of servings, null = number of members)
                 if me["role"] != "admin" or me["via"] != "session":
@@ -1285,6 +1300,10 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/schrank":
                 check_purchases_in_background()
                 return self.send(200, pantry.overview())
+            if p == "/api/haltbarkeit":  # expired, soon or this month: cupboard, freezer, blocks (#113)
+                return self.send(200, {**expiry.soon(), "friedhof": graveyard.count()})
+            if p == "/api/friedhof":  # what was thrown away
+                return self.send(200, graveyard.overview())
             if p == "/api/schrank/rezepte":  # own recipes by what is in cupboard and freezer (no AI)
                 try:
                     return self.send(200, pantry.cookable(int(q.get("limit", ["30"])[0] or 30)))
@@ -1831,13 +1850,19 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, recipes.schedule(m.group(1), str(b.get("datum") or ""), str(b.get("typ") or ""), portions))
                 except shopping.Error as e:
                     return self.send(502, {"error": str(e)})
-            if p.startswith(("/api/schrank", "/api/barcode")):
+            if p.startswith(("/api/schrank", "/api/barcode", "/api/friedhof")):
                 try:
-                    if p == "/api/schrank":  # {name, menge, einheit, kategorie, notiz}
-                        return self.send(200, pantry.add(b.get("name"), b.get("menge"), b.get("einheit") or "", b.get("kategorie"), b.get("notiz") or ""))
+                    if p == "/api/schrank":  # {name, menge, einheit, kategorie, notiz, haltbar_bis}
+                        return self.send(200, pantry.add(b.get("name"), b.get("menge"), b.get("einheit") or "", b.get("kategorie"), b.get("notiz") or "",
+                                                         b.get("haltbar_bis")))
                     m = re.fullmatch(r"/api/schrank/(\d+)", p)
-                    if m:  # {menge, einheit, leer, notiz}
-                        return self.send(200, pantry.set_amount(int(m.group(1)), b.get("menge"), b.get("einheit"), bool(b.get("leer")), b.get("notiz")))
+                    if m:  # {menge, einheit, leer, notiz, haltbar_bis | chargen}
+                        return self.send(200, pantry.change(int(m.group(1)), b))
+                    if p == "/api/friedhof":  # {quelle, id, menge, haltbar_bis} or by hand {quelle: hand, name, menge, einheit, haltbar_bis}
+                        return self.send(200, graveyard.bury(b))
+                    m = re.fullmatch(r"/api/friedhof/(\d+)/zurueck", p)
+                    if m:
+                        return self.send(200, graveyard.revive(int(m.group(1))))
                     if p == "/api/schrank/rueckgaengig":
                         return self.send(200, pantry.undo(int(b.get("buchung") or 0)))
                     if p == "/api/schrank/kochen":  # {plan_id} or {slug, portionen}
@@ -1856,7 +1881,7 @@ class H(BaseHTTPRequestHandler):
                         return self.send(200, pantry.check_purchases(shopping.bring_state, force=True) or {"gebucht": []})
                     if p == "/api/barcode":  # {code, zutat, menge, einheit, aktion: rein|leer|merken, kategorie, produkt, marke}
                         return self.send(200, pantry.book_barcode(b.get("code"), b.get("zutat"), b.get("menge"), b.get("einheit"),
-                                                                     b.get("aktion") or "merken", b.get("kategorie"), b.get("produkt") or "", b.get("marke") or ""))
+                                                                     b.get("aktion") or "merken", b.get("kategorie"), b.get("produkt") or "", b.get("marke") or "", b.get("haltbar_bis")))
                 except (store.Error, ValueError) as e:
                     return self.send(400, {"error": str(e)})
                 except shopping.Error as e:
@@ -2479,6 +2504,7 @@ def init_household():
     freezer.init()
     integrations.init()
     pantry.init()
+    graveyard.init()
     ai.init()
     household.init()
     cookbooks.init()

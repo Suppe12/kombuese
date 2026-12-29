@@ -584,8 +584,8 @@ Limits: change nothing in plan, list or recipes, nothing to the shopping list, n
 Wish of the household: {wish}
 
 1. Collect:
-   - GET /api/schrank/rezepte?limit=40: the household's own recipes ranked by what is in stock. da = in stock (quelle schrank = cupboard, vorrat = freezer), bald = runs out within two weeks, fehlt = missing, knapp = too little in stock; bald at the top level lists the stock items that run out soon. Salt, pepper, oil, water and what is always at home are left out.
-   - GET /api/schrank (cupboard with amounts) and GET /api/vorrat (freezer; haltbar_bis = use by; entries with recipe_slug are frozen portions of a dish, ready to eat).
+   - GET /api/schrank/rezepte?limit=40: the household's own recipes ranked by what is in stock. da = in stock (quelle schrank = cupboard, vorrat = freezer), bald = runs out soon, fehlt = missing, knapp = too little in stock; bald at the top level lists the stock items that run out soon. Salt, pepper, oil, water and what is always at home are left out.
+   - GET /api/schrank (cupboard with amounts; haltbar_bis = best before of the oldest pack) and GET /api/vorrat (freezer; haltbar_bis = use by; entries with recipe_slug are frozen portions of a dish, ready to eat).
    - Taste: GET /api/geschmack (profile) and the stars in GET /api/rezepte (4–5 gladly again, 1–2 rather not). Dislikes ONLY from GET /api/abneigungen and the people above.
 2. Choose 3–5 dishes:
    - Own recipes first: those that use the most of the stock, above all what runs out soon, and need little or nothing to buy. Details with GET /api/rezepte/<slug>.

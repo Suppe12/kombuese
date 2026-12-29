@@ -2,7 +2,8 @@
 
 Household settings thaw_reminder (default on) and thaw_time (default 19:00, local time of the server: TZ), changed by every
 member (/api/household/thaw). Without AI, over the channels of notify.py. Each evening is looked at once: what is planned
-later brings no second message. The meta key „auftauen“ remembers the day, so a restart sends nothing twice."""
+later brings no second message. The meta key „auftauen“ remembers the day, so a restart sends nothing twice.
+The loop also runs the reminder before something expires (expiry.py)."""
 import json
 import threading
 from datetime import datetime, timedelta
@@ -105,6 +106,7 @@ def tick(now=None):
 
 
 def _loop():
+    import expiry  # late import: expiry imports thaw
     while True:
         _wake.wait(60)
         try:
@@ -112,11 +114,12 @@ def _loop():
         except Exception:  # noqa: BLE001  e.g. while a backup is imported
             continue
         for hid in hids:
-            try:
-                with store.in_household(hid):
-                    tick()
-            except Exception as e:  # noqa: BLE001  one household must not stop the others
-                print(f"Thaw reminder (household {hid}): {e}", flush=True)
+            for name, run in (("Thaw", tick), ("Expiry", expiry.tick)):
+                try:
+                    with store.in_household(hid):
+                        run()
+                except Exception as e:  # noqa: BLE001  one household or reminder must not stop the others
+                    print(f"{name} reminder (household {hid}): {e}", flush=True)
 
 
 def start():

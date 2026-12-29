@@ -29,6 +29,7 @@ for _p in ("/app", os.path.join(HERE, "..", "app")):
         sys.path.insert(0, _p)
 import auth  # noqa: E402
 import freezer as frozen_food  # noqa: E402
+import graveyard  # noqa: E402
 import household  # noqa: E402
 import households  # noqa: E402
 import nutrition  # noqa: E402
@@ -200,8 +201,15 @@ def fill(lang="en", public=False, images=True, out=print):
                     (n("chili", L("sweet paprika", "Paprikapulver")), None, ""), (n("dal", L("ground turm", "Kurkuma")), None, ""),
                     (n("chickpea", L("onion", "Zwiebel")), 4, "Stück"), (n("chickpea", L("garlic", "Knoblauch")), 1, "Knolle"),
                     (n("oats", L("honey", "Honig")), 1, "Glas"), (n("lasagne", L("flour", "Mehl")), 1, "kg")]
-        for name, amount, unit in cupboard:
-            pantry.add(name, amount, unit)
+        until = {0: 200, 1: 9, 2: 25, 4: 400, 5: -12, 7: 320, 9: 150}  # best before: days from today, by position in the list
+        for i, (name, amount, unit) in enumerate(cupboard):
+            pantry.add(name, amount, unit, until=day(until[i]) if i in until else None)
+        pantry.add(cupboard[1][0], 500, "g", until=day(420))  # a second pack with its own date
+        for name, amount, unit, until, buried in ((n("chickpea", L("coconut", "Kokos")), 1, "Dose", -1130, -9), (L("Yeast", "Trockenhefe"), 2, "Packung", -400, -9),
+                                                  (n("chickpea", L("coconut", "Kokos")), 2, "Dose", -140, -75)):
+            gid = graveyard.bury({"quelle": "hand", "name": name, "menge": amount, "einheit": unit, "haltbar_bis": day(until)})["id"]
+            with store.con() as c:
+                c.execute("UPDATE friedhof SET am=? WHERE id=?", (day(buried), gid))
         freezer = [(recipes["chili"]["name"], 2, "Portion", "haupt", -40, 50, "chili"),
                    (recipes["minestrone"]["name"], 2, "Portion", "haupt", -85, 5, "minestrone"),
                    (recipes["burrito"]["name"], 5, "Stück", "fruehstueck", -20, 70, "burrito"),

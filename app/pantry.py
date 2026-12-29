@@ -6,6 +6,9 @@
 - Cooking: „Fertig“ in cooking mode, „Gegessen“ on a cooking day and „Mealprep fertig“ subtract the recipe amounts,
   only once per plan entry (key plan:<id>). Every booking (table schrank_buchung) can be undone.
 - Barcode: Open Food Facts gives name, brand and pack size; the app remembers which ingredient a code belongs to.
+- Best before (#113): schrank.mhd holds the dates of the packs in a row, [[YYYY-MM-DD, amount in the unit of the row], …], the
+  earliest first; what is left over has no date. Using something up takes from the earliest pack. Outwards: haltbar_bis
+  (the earliest) and chargen (all packs). What runs out is collected in expiry.py.
 Amounts are kept in the base of the ingredient: grams, millilitres or piece/pack/can …
 Table and column names are German and stay (schrank, unterwegs, schrank_buchung, barcode)."""
 import json
@@ -16,6 +19,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
+import household
 import store
 from store import Error
 
@@ -59,6 +63,8 @@ def init():
             c.execute("ALTER TABLE einkauf ADD COLUMN manuell INTEGER NOT NULL DEFAULT 0")
         if "schrank" not in cols:  # how much of it is in the pantry (text for the note)
             c.execute("ALTER TABLE einkauf ADD COLUMN schrank TEXT NOT NULL DEFAULT ''")
+        if "mhd" not in {r["name"] for r in c.execute("PRAGMA table_info(schrank)")}:
+            c.execute("ALTER TABLE schrank ADD COLUMN mhd TEXT NOT NULL DEFAULT '[]'")
 
 
 def shelf_stable(name, cat=None):
@@ -75,14 +81,81 @@ def _text(amount, e):
     return "da" if amount is None else " ".join(x for x in (store.fmt_number(amount), e) if x)
 
 
+# ---------- best before ----------
+def day(v):
+    """'2027-03-31' or '2027-03' (many packs only name the month: its last day) → 'YYYY-MM-DD', empty → None."""
+    v = str(v or "").strip()
+    if not v:
+        return None
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}", v):
+            y, m = int(v[:4]), int(v[5:])
+            d = date(y, m, 1) and date(y + m // 12, m % 12 + 1, 1) - timedelta(days=1)
+        else:
+            d = date.fromisoformat(v) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) else None
+    except ValueError:
+        d = None
+    if not d or not 2000 <= d.year < 2100:
+        raise Error("Ungültiges Datum")
+    return str(d)
+
+
+def _packs(r):
+    return json.loads(r["mhd"] or "[]")
+
+
+def _tidy(packs, total):
+    """Same dates together, the earliest first, and never more than there is: too much is taken from the earliest."""
+    sums = {}
+    for d, n in packs:
+        sums[d] = None if total is None else sums.get(d, 0) + (n or 0)
+    if total is None:
+        return [[d, None] for d in sorted(sums)]
+    out, excess = [], sum(sums.values()) - total
+    for d in sorted(sums):
+        off = min(max(excess, 0), sums[d])
+        excess -= off
+        if sums[d] - off > 1e-6:
+            out.append([d, round(sums[d] - off, 6)])
+    return out
+
+
+def _fit(packs, old, new):
+    """The packs after the amount went from old to new (None = amount unknown). What is used comes from the earliest pack,
+    what is added has no date yet."""
+    if new is None:
+        return _tidy(packs, None)
+    if old is None:  # now the amount is known: shared out evenly
+        return _tidy([[d, new / len(packs)] for d, _ in packs], new)
+    used = old - new
+    if used > 0:
+        out = []
+        for d, n in packs:
+            off = min(used, n)
+            used -= off
+            out.append([d, n - off])
+        packs = out
+    return _tidy(packs, new)
+
+
+def _row(r):
+    """A cupboard row as the API shows it. chargen adds up to the amount, a rest without a date comes last."""
+    r = dict(r)
+    packs = _packs(r)
+    r.pop("mhd")
+    rest = None if r["menge"] is None else round(r["menge"] - sum(n for _, n in packs), 6)
+    if not packs or (rest or 0) > 1e-4:
+        packs.append([None, rest])
+    return {**r, "text": _text(r["menge"], r["einheit"]), "haltbar_bis": packs[0][0],
+            "chargen": [{"haltbar_bis": d, "menge": n, "text": _text(n, r["einheit"])} for d, n in packs]}
+
+
 # ---------- stock ----------
 def overview():
     with store.con() as c:
-        rows = [dict(r) for r in c.execute("SELECT * FROM schrank ORDER BY kategorie, name COLLATE NOCASE")]
+        rows = [_row(r) for r in c.execute("SELECT * FROM schrank ORDER BY kategorie, name COLLATE NOCASE")]
         bookings = [dict(r) for r in c.execute("SELECT id, art, text, am, rueckgaengig FROM schrank_buchung ORDER BY id DESC LIMIT 8")]
         in_transit = [dict(r) for r in c.execute("SELECT name, menge, einheit, gesendet FROM unterwegs ORDER BY name")]
-    for r in rows:
-        r["text"] = _text(r["menge"], r["einheit"])
     return {"schrank": rows, "buchungen": bookings, "unterwegs": in_transit, "kategorien": sorted(SHELF_STABLE_CATEGORIES),
             "haltbar_namen": sorted(SHELF_STABLE_NAMES)}
 
@@ -115,32 +188,36 @@ def stock_for(c, name, e):
 
 
 def _apply(c, changes):
-    """changes: [{name, einheit, kategorie, delta}] or [{id, setzen}] → writes them and returns the log for undo."""
+    """changes: [{name, einheit, kategorie, delta}] or [{id, setzen}] → writes them and returns the log for undo.
+    mhd: dates of what is added, [[date, amount in the unit of the change]]. packs: the dates as they are afterwards."""
     log = []
     for a in changes:
         r = c.execute("SELECT * FROM schrank WHERE id=?", (a["id"],)).fetchone() if a.get("id") else _find(c, a["name"], a.get("einheit", ""))
         if r:
-            old = dict(r)
+            old, packs = dict(r), a.get("mhd") or []
             if a.get("leer"):
                 new = 0.0
             elif "setzen" in a:
                 new = a["setzen"]  # None = there, amount unknown
             elif r["menge"] is None:
-                continue  # amount unknown: buying and using do not change that something is there
+                new = None  # amount unknown: buying and using do not change that something is there
             else:  # delta in the unit of the change → unit of the row (same base, e.g. kg and g)
                 fa, fr = _base(a.get("einheit") or r["einheit"], r["name"])[1], _base(r["einheit"], r["name"])[1]
                 new = r["menge"] + a["delta"] * fa / fr
+                packs = [[d, n * fa / fr] for d, n in packs]
             if new is not None and new <= 1e-6:
                 c.execute("DELETE FROM schrank WHERE id=?", (r["id"],))
                 log.append({"alt": old, "neu": None})
-            elif new != r["menge"]:
-                c.execute("UPDATE schrank SET menge=?, geaendert=? WHERE id=?", (new, store.now(), r["id"]))
-                log.append({"alt": old, "neu": {**old, "menge": new}})
+            else:
+                mhd = json.dumps(_tidy(a["packs"] if "packs" in a else _fit(_packs(r), r["menge"], new) + packs, new))
+                if new != r["menge"] or mhd != r["mhd"]:
+                    c.execute("UPDATE schrank SET menge=?, mhd=?, geaendert=? WHERE id=?", (new, mhd, store.now(), r["id"]))
+                    log.append({"alt": old, "neu": {**old, "menge": new, "mhd": mhd}})
         elif a.get("delta", 0) > 0 or "setzen" in a:
             amount = a["setzen"] if "setzen" in a else a["delta"]
-            iid = c.execute("INSERT INTO schrank(name, menge, einheit, kategorie, notiz, geaendert) VALUES(?,?,?,?,?,?)",
+            iid = c.execute("INSERT INTO schrank(name, menge, einheit, kategorie, notiz, mhd, geaendert) VALUES(?,?,?,?,?,?,?)",
                             (a["name"], amount, a.get("einheit", ""), a.get("kategorie") or store.category(a["name"]),
-                             a.get("notiz", ""), store.now())).lastrowid
+                             a.get("notiz", ""), json.dumps(_tidy(a.get("mhd") or [], amount)), store.now())).lastrowid
             log.append({"alt": None, "neu": dict(c.execute("SELECT * FROM schrank WHERE id=?", (iid,)).fetchone())})
     return log
 
@@ -166,14 +243,80 @@ def undo(bid):
                 c.execute("DELETE FROM schrank WHERE id=?", (p["neu"]["id"],))
             elif p["alt"]:
                 a = p["alt"]
-                c.execute("INSERT OR REPLACE INTO schrank(id, name, menge, einheit, kategorie, notiz, geaendert) VALUES(?,?,?,?,?,?,?)",
-                          (a["id"], a["name"], a["menge"], a["einheit"], a["kategorie"], a["notiz"], store.now()))
+                r = c.execute("SELECT * FROM schrank WHERE id=?", (a["id"],)).fetchone()
+                mhd = a.get("mhd", "[]")
+                if r and ("mhd" not in a or r["mhd"] != (p["neu"] or {}).get("mhd")):  # dates set since then stay
+                    mhd = json.dumps(_fit(_packs(r), r["menge"], a["menge"]))
+                c.execute("INSERT OR REPLACE INTO schrank(id, name, menge, einheit, kategorie, notiz, mhd, geaendert) VALUES(?,?,?,?,?,?,?,?)",
+                          (a["id"], a["name"], a["menge"], a["einheit"], a["kategorie"], a["notiz"], mhd, store.now()))
         c.execute("UPDATE schrank_buchung SET rueckgaengig=1 WHERE id=?", (bid,))
+        c.execute("DELETE FROM friedhof WHERE buchung=?", (bid,))  # thrown away (graveyard.py): back again
     return {"ok": True}
 
 
-def set_amount(iid, amount=None, unit=None, empty=False, note=None):
-    """By hand: set the amount or empty (row goes away)."""
+def throw_away(iid, until, n=None):
+    """One pack (until: its date, None = the rest without a date), n = only so much of it → (row before, amount, booking)."""
+    with store.con() as c:
+        r = c.execute("SELECT * FROM schrank WHERE id=?", (iid,)).fetchone()
+    pack = next((p for p in _row(r)["chargen"] if p["haltbar_bis"] == until), None) if r else None
+    if not pack:
+        raise Error("Nicht im Schrank")
+    there = pack["menge"]
+    n = there if n is None or there is None else min(n, there)
+    packs = [[d, m - (n or 0) if d == until and m is not None else m] for d, m in _packs(r) if d != until or there is not None]
+    new = None if there is None else r["menge"] - n
+    bid = book([{"id": iid, "setzen": new, "leer": there is None and not packs, "packs": packs}], "weg",
+               "Weggeworfen: " + (f"{_text(n, r['einheit'])} " if n is not None else "") + r["name"])
+    if not bid:  # somebody else was faster
+        raise Error("Nicht im Schrank")
+    return dict(r), n, bid
+
+
+def bring_back(c, row, n, until, bid):
+    """The pack was not thrown away after all, perhaps long after: adds it to what is there now."""
+    a = {"name": row["name"], "einheit": row["einheit"], "kategorie": row["kategorie"], "notiz": row["notiz"], "mhd": [[until, n]] if until else []}
+    there = _find(c, row["name"], row["einheit"])
+    if there and n is None and there["menge"] is not None:  # how much of it has this date? Nobody knows
+        a["mhd"] = []
+    _apply(c, [{**a, **({"delta": n or 0} if there else {"setzen": n})}])
+    c.execute("UPDATE schrank_buchung SET rueckgaengig=1 WHERE id=?", (bid,))
+
+
+def change(iid, b):
+    """By hand: {menge, einheit, notiz, leer} and the dates: haltbar_bis for everything or chargen [{haltbar_bis, menge}].
+    Without menge and leer the amount stays."""
+    with store.con() as c:
+        r = c.execute("SELECT menge FROM schrank WHERE id=?", (iid,)).fetchone()
+    if not r:
+        raise Error("Nicht im Schrank")
+    packs = None
+    if b.get("chargen") is not None:
+        try:
+            packs = [[day(x.get("haltbar_bis")), max(0.0, float(x.get("menge") or 0))] for x in b["chargen"][:50]]
+        except (AttributeError, TypeError, ValueError):
+            raise Error("Ungültiger Wert: chargen") from None
+        packs = [p for p in packs if p[0]]
+    elif "haltbar_bis" in b:
+        d = day(b["haltbar_bis"])
+        packs = [[d, float("inf")]] if d else []
+    out = {"ok": True, "buchung": None}
+    if "menge" in b or b.get("einheit") is not None or b.get("leer"):
+        out = set_amount(iid, b.get("menge", r["menge"]), b.get("einheit"), bool(b.get("leer")), b.get("notiz"), packs)
+    elif b.get("notiz") is not None:
+        with store.lock, store.con() as c:
+            c.execute("UPDATE schrank SET notiz=? WHERE id=?", (str(b["notiz"])[:200], iid))
+    if packs is not None and not b.get("leer"):
+        with store.lock, store.con() as c:
+            r = c.execute("SELECT menge FROM schrank WHERE id=?", (iid,)).fetchone()
+            if r:
+                packs = [[d, r["menge"] if n == float("inf") else n] for d, n in packs]
+                c.execute("UPDATE schrank SET mhd=? WHERE id=?", (json.dumps(_tidy(packs, r["menge"])), iid))
+    return out
+
+
+def set_amount(iid, amount=None, unit=None, empty=False, note=None, packs=None):
+    """Set the amount or empty (row goes away). packs: the dates as they are afterwards, part of the booking for undo."""
+    amount = None if amount in (None, "") else float(amount)
     with store.con() as c:
         r = c.execute("SELECT * FROM schrank WHERE id=?", (iid,)).fetchone()
     if not r:
@@ -181,29 +324,34 @@ def set_amount(iid, amount=None, unit=None, empty=False, note=None):
     if unit is not None and store.unit(unit) != r["einheit"]:
         with store.lock, store.con() as c:
             c.execute("UPDATE schrank SET einheit=? WHERE id=?", (store.unit(unit), iid))
+        if packs is None and r["menge"] and amount is not None:  # 1 pack is 500 g now: the packs with a date grow along
+            packs = [[d, n * amount / r["menge"]] for d, n in _packs(r)]
     if note is not None:
         with store.lock, store.con() as c:
             c.execute("UPDATE schrank SET notiz=? WHERE id=?", (str(note)[:200], iid))
-    bid = book([{"id": iid, "setzen": None if amount in (None, "") else float(amount), "leer": empty}], "hand",
-                 f"{r['name']}: {'leer' if empty else _text(None if amount in (None, '') else float(amount), store.unit(unit) if unit else r['einheit'])}")
+    dates = {} if packs is None or amount == r["menge"] else {"packs": [[d, amount if n == float("inf") else n] for d, n in packs]}
+    bid = book([{"id": iid, "setzen": amount, "leer": empty, **dates}], "hand",
+               f"{r['name']}: {'leer' if empty else _text(amount, store.unit(unit) if unit else r['einheit'])}")
     return {"ok": True, "buchung": bid}
 
 
-def add(name, amount=None, unit="", category=None, note=""):
+def add(name, amount=None, unit="", category=None, note="", until=None):
     name = re.sub(r"\s+", " ", str(name or "")).strip()[:120]
     if not name:
         raise Error("Was kommt in den Schrank?")
     e = store.unit(unit)
     m = None if amount in (None, "") else float(str(amount).replace(",", "."))
     cat = category or store.category(name)
+    until = day(until)
+    mhd = [[until, m]] if until else []
     with store.con() as c:
         existing = _find(c, name, e)
     if existing and m is not None and existing["menge"] is not None:  # already there: add to it
-        bid = book([{"name": name, "einheit": e, "delta": m}], "hand", f"+ {_text(m, e)} {name}")
+        bid = book([{"name": name, "einheit": e, "delta": m, "mhd": mhd}], "hand", f"+ {_text(m, e)} {name}")
     elif existing:
-        bid = book([{"id": existing["id"], "setzen": m}], "hand", f"{name}: {_text(m, e)}")
+        bid = book([{"id": existing["id"], "setzen": m, "mhd": mhd}], "hand", f"{name}: {_text(m, e)}")
     else:
-        bid = book([{"name": name, "einheit": e, "kategorie": cat, "setzen": m, "notiz": note}], "hand", f"{name}: {_text(m, e)}")
+        bid = book([{"name": name, "einheit": e, "kategorie": cat, "setzen": m, "notiz": note, "mhd": mhd}], "hand", f"{name}: {_text(m, e)}")
     return {"ok": True, "buchung": bid}
 
 
@@ -353,7 +501,6 @@ BASICS = {"salz", "pfeffer", "schwarzer pfeffer", "wasser", "öl", "olivenöl", 
           "rapeseed oil", "canola oil", "salt and pepper", "salz und pfeffer", "eis", "ice", "eiswürfel", "ice cubes"}
 _NOISE = {"tk", "tiefgekühlt", "tiefgekühlte", "tiefgekühlter", "gefroren", "gefrorene", "gefrorener", "frozen", "bio",
           "frisch", "frische", "frischer", "fresh", "eingefroren", "portion", "portionen"}
-SOON_DAYS = 14  # freezer items that run out within two weeks count as „soon“
 
 
 def _key(name):
@@ -392,15 +539,17 @@ _STRICT = {_stem(w) for w in ("milch", "butter", "mehl", "essig", "sauce", "soß
 
 def _stock(c):
     """Everything in the cupboard and freezer: [{key, name, quelle: schrank|vorrat, menge, einheit, bald, haltbar_bis, text}]."""
-    out, today = [], date.today()
+    out, today, days = [], date.today(), household.get()["expiry_days"]  # „soon“ = within the lead time of the reminder
     for r in c.execute("SELECT * FROM schrank WHERE menge IS NULL OR menge > 0"):
+        until = next((d for d, _ in _packs(r) if d >= str(today)), None)  # long expired: no reason to cook it now
         out.append({"key": _key(r["name"]), "name": r["name"], "quelle": "schrank", "menge": r["menge"], "einheit": r["einheit"],
-                    "bald": False, "haltbar_bis": None, "text": _text(r["menge"], r["einheit"])})
+                    "bald": bool(until) and (date.fromisoformat(until) - today).days <= days, "haltbar_bis": until,
+                    "text": _text(r["menge"], r["einheit"])})
     for r in c.execute("SELECT * FROM vorrat WHERE anzahl > 0"):
         soon = False
         if r["haltbar_bis"]:
             try:
-                soon = (date.fromisoformat(r["haltbar_bis"]) - today).days <= SOON_DAYS
+                soon = (date.fromisoformat(r["haltbar_bis"]) - today).days <= days
             except ValueError:
                 pass
         out.append({"key": _key(r["name"]), "name": r["name"], "quelle": "vorrat", "menge": r["anzahl"], "einheit": r["einheit"],
@@ -426,7 +575,7 @@ def _enough(item, z):
 
 
 def cookable(limit=30, slug=None):
-    """Own recipes ranked by how much of them is in the cupboard and freezer, soon-expiring freezer items first.
+    """Own recipes ranked by how much of them is in the cupboard and freezer, what runs out soon first.
     → {"rezepte": [{slug, name, …, da, fehlt, knapp, treffer, gesamt, quote, bald}], "bald": [stock items running out], "vorrat": n}.
     Salt, pepper, oil, water and the „always at home“ list are left out of the count."""
     with store.con() as c:
@@ -544,15 +693,16 @@ def _in_pantry(name):
     if not name:
         return []
     with store.con() as c:
-        return [{**dict(r), "text": _text(r["menge"], r["einheit"])} for r in c.execute("SELECT * FROM schrank WHERE name=? COLLATE NOCASE", (name,))]
+        return [_row(r) for r in c.execute("SELECT * FROM schrank WHERE name=? COLLATE NOCASE", (name,))]
 
 
-def book_barcode(code, ingredient, amount, unit, action, category=None, product="", brand=""):
+def book_barcode(code, ingredient, amount, unit, action, category=None, product="", brand="", until=None):
     """action: rein (pack into the pantry) | leer (pack used up, subtract) | merken (only remember the mapping)."""
     code = re.sub(r"\D", "", str(code or ""))
     ingredient = re.sub(r"\s+", " ", str(ingredient or "")).strip()[:120]
     if not code or not ingredient:
         raise Error("Barcode und Zutat nötig")
+    until = day(until)
     e = store.unit(unit) if unit else "Packung"
     m = float(str(amount).replace(",", ".")) if amount not in (None, "") else (1 if e == "Packung" else None)
     with store.lock, store.con() as c:
@@ -563,14 +713,15 @@ def book_barcode(code, ingredient, amount, unit, action, category=None, product=
         if category:
             c.execute("INSERT INTO zutat(name, kategorie) VALUES(?,?) ON CONFLICT(name) DO NOTHING", (ingredient, category))
     if action == "rein":
-        deltas, extra = [], 0.0
+        deltas, extra, mhd = [], 0.0, [[until, m or 1]] if until else []
         if e in ("g", "ml") and m:  # „1 Packung Chiasamen“ from shopping: now the pack size is known → in grams
             with store.con() as c:
                 for r in c.execute("SELECT * FROM schrank WHERE name=? COLLATE NOCASE AND einheit IN ('Packung','Dose','Glas','Flasche','Tube','Becher') "
                                    "AND menge IS NOT NULL", (ingredient,)):
                     deltas.append({"id": r["id"], "leer": True})
                     extra += r["menge"] * m
-        deltas.append({"name": ingredient, "einheit": e, "delta": (m or 1) + extra, "kategorie": category or store.category(ingredient)})
+                    mhd += [[d, n * m] for d, n in _packs(r)]
+        deltas.append({"name": ingredient, "einheit": e, "delta": (m or 1) + extra, "mhd": mhd, "kategorie": category or store.category(ingredient)})
         bid = book(deltas, "scan", f"Gescannt: + {_text(m, e)} {ingredient}" + (f" (Packung im Schrank jetzt in {e})" if extra else ""))
     elif action == "leer":
         bid = book([{"name": ingredient, "einheit": e, "delta": -(m or 1)}], "scan", f"Aufgebraucht: {_text(m, e)} {ingredient}")

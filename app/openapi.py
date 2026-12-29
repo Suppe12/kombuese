@@ -209,7 +209,9 @@ SCHEMAS = {
         "rezepte": arr(s("Recipes the item is for")), "menge_zahl": nullable(n()), "einheit": s(), "schrank": nullable(s()),
         "im_schrank": b("Ticked because the pantry has it")}),
     "PantryItem": obj({"id": i(), "name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": s(), "notiz": s(),
-                       "text": s("Amount as text")}),
+                       "text": s("Amount as text"), "haltbar_bis": nullable(s("Best before of the oldest pack, YYYY-MM-DD")),
+                       "chargen": arr(ref("PantryPack"), "The packs by date; together they are the amount, a rest without a date comes last")}),
+    "PantryPack": obj({"haltbar_bis": nullable(s("YYYY-MM-DD")), "menge": nullable(n("In the unit of the item")), "text": s("Amount as text")}),
     "FreezerItem": obj({
         "id": i(), "name": s(), "anzahl": n(), "einheit": s("e.g. Portion"),
         "kategorie": s(enum=["fruehstueck", "haupt", "sonstiges"]), "eingefroren": nullable(DATE), "haltbar_bis": nullable(DATE),
@@ -287,6 +289,7 @@ PARAMS = {
     "share_id": (i(), "Shared link id", 1),
     "book_id": (i(), "Cookbook id", 1),
     "pantry_id": (i(), "Cupboard entry id", 1),
+    "grave_id": (i(), "Entry of the food graveyard", 1),
     "block_id": (i(), "Block id", 1),
     "freezer_id": (i(), "Freezer entry id", 1),
     "run_id": (i(), "AI run id", 1),
@@ -438,6 +441,12 @@ post("/api/household/sharing", "households", "Switch the recipe pool or the own 
      body=obj({"pool": b(), "own_search": b()}), example={"pool": False}, ok=SHARING)
 THAW = obj({"on": b(), "time": s("HH:MM, local time of the server (`TZ`)"), "channels": i("Channels that are set up; without one nothing is sent")})
 get("/api/household/thaw", "households", "Thaw reminder of this household", ok=THAW)
+EXPIRY = obj({"on": b(), "days": i("Days before the date, 0 to 365"), "time": s("HH:MM, local time of the server (`TZ`)"),
+              "channels": i("Channels that are set up; without one nothing is sent")})
+get("/api/household/expiry", "households", "Reminder before something in the pantry expires", ok=EXPIRY)
+post("/api/household/expiry", "households", "Set the reminder: every member may (signed in in the app, not with a token)",
+     desc="One message per pack, `days` before its date, over all channels. `days` also decides what the app marks as running out soon.",
+     body=obj({"on": b(), "days": i(), "time": s("HH:MM")}), example={"on": True, "days": 14, "time": "10:00"}, ok=EXPIRY)
 post("/api/household/thaw", "households", "Switch the thaw reminder or set its time: every member may (signed in in the app, not with a token)",
      desc="One message in the evening when the week plan takes something out of the freezer tomorrow.",
      body=obj({"on": b(), "time": s("HH:MM")}), example={"on": True, "time": "19:00"}, ok=THAW)
@@ -718,14 +727,32 @@ post("/api/einkauf/immer", "shopping", "„Always at home“ list: add or remove
      ok=obj({"namen": arr(s()), "kategorien": arr(s())}))
 
 # ================= pantry =================
+MHD = nullable(s("Best before: YYYY-MM-DD, or YYYY-MM for the end of the month; empty = none"))
 get("/api/schrank", "pantry", "Cupboard, last bookings, items on their way",
     ok=obj({"schrank": arr(ref("PantryItem")), "buchungen": arr(obj()), "unterwegs": arr(obj()), "kategorien": arr(s()),
             "haltbar_namen": arr(s())}))
 post("/api/schrank", "pantry", "Add to the cupboard",
-     body=obj({"name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": s(), "notiz": s()}, ["name"]),
+     body=obj({"name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": s(), "notiz": s(), "haltbar_bis": MHD}, ["name"]),
      example={"name": "Reis", "menge": 1, "einheit": "kg"}, ok=obj())
 post("/api/schrank/{pantry_id}", "pantry", "Change an amount or mark as empty",
-     body=obj({"menge": nullable(n()), "einheit": s(), "leer": b(), "notiz": s()}), example={"menge": 500, "einheit": "g"}, ok=obj())
+     desc="Fields that are missing stay as they are. `haltbar_bis` is the date for everything, `chargen` sets one per pack.",
+     body=obj({"menge": nullable(n()), "einheit": s(), "leer": b(), "notiz": s(), "haltbar_bis": MHD,
+               "chargen": arr(obj({"haltbar_bis": MHD, "menge": nullable(n())}))}), example={"menge": 500, "einheit": "g"}, ok=obj())
+get("/api/haltbarkeit", "pantry", "What runs out: expired, within the lead time or this month",
+    ok=obj({"tage": i("Lead time of the household"), "posten": arr(obj({
+        "quelle": s("Cupboard, freezer or frozen blocks", enum=["schrank", "vorrat", "block"]), "id": i(), "name": s(), "menge": nullable(n()), "einheit": s(),
+        "haltbar_bis": DATE, "tage": i("Days left, negative = expired")})), "friedhof": i("How much was thrown away so far")}))
+get("/api/friedhof", "pantry", "Food graveyard: what was thrown away, the latest first, with statistics",
+    ok=obj({"steine": arr(obj({"id": i(), "am": DATE, "name": s(), "menge": nullable(n()), "einheit": s(),
+                               "quelle": s("hand = never was in the pantry", enum=["schrank", "vorrat", "block", "hand"]), "haltbar_bis": nullable(s("YYYY-MM-DD")),
+                               "tage": nullable(i("Days past the date when it was thrown away"))})),
+            "statistik": obj({"jahr": i(), "im_jahr": i(), "gesamt": i(), "haeufig": arr(obj({"name": s(), "n": i()})),
+                              "laengste": nullable(obj({"name": s(), "tage": i()})), "seit_tagen": nullable(i("Days since the last time"))})}))
+post("/api/friedhof", "pantry", "Throw something away",
+     desc="Takes it out of cupboard, freezer or blocks. In the cupboard `haltbar_bis` says which pack. Without `menge` all of it. `hand` only writes it down.",
+     body=obj({"quelle": s(enum=["schrank", "vorrat", "block", "hand"]), "id": i(), "menge": nullable(n()), "haltbar_bis": MHD, "name": s("Only hand"), "einheit": s("Only hand")}, ["quelle"]),
+     example={"quelle": "hand", "name": "Kokosmilch", "menge": 1, "einheit": "Dose", "haltbar_bis": "2023-06"}, ok=obj({"ok": b(), "id": i(), "name": s()}))
+post("/api/friedhof/{grave_id}/zurueck", "pantry", "Not thrown away after all: back to where it was", body=obj(), example={}, ok=obj({"ok": b(), "name": s()}))
 post("/api/schrank/rueckgaengig", "pantry", "Undo a booking", body=obj({"buchung": i()}, ["buchung"]), example={"buchung": 1}, ok=obj())
 post("/api/schrank/kochen", "pantry", "Cooked: take the ingredients out of the cupboard",
      body=obj({"plan_id": i(), "slug": s(), "portionen": n(), "nr": s("Repeating the same number books only once (with zutaten)"),
@@ -738,14 +765,14 @@ post("/api/schrank/kauf", "pantry", "Check Bring! for bought items now", body=ob
 get("/api/schrank/rezepte", "pantry", "Own recipes by what is in cupboard and freezer (no AI)",
     query=[("limit", i(), "Default 30")],
     ok=obj({"rezepte": arr(obj({"slug": s(), "name": s(), "da": arr(obj()), "fehlt": arr(obj()), "knapp": arr(obj()), "treffer": i(),
-                                "gesamt": i(), "quote": n(), "bald": arr(obj())})), "bald": arr(obj(), "Stock running out within 14 days"),
+                                "gesamt": i(), "quote": n(), "bald": arr(obj())})), "bald": arr(obj(), "Stock that runs out soon"),
             "vorrat": i()}))
 post("/api/schrank/rezepte/einkauf", "pantry", "Only the missing things of a recipe onto the list",
      body=obj({"slug": s(), "portionen": n()}, ["slug"]), example={"slug": "chili-con-carne", "portionen": 2}, ok=obj())
 get("/api/barcode/{code}", "pantry", "Look up a barcode (own list, then Open Food Facts)", ok=obj(), errors=(400,))
 post("/api/barcode", "pantry", "Book a scanned product",
      body=obj({"code": s(), "zutat": s(), "menge": n(), "einheit": s(), "aktion": s(enum=["rein", "leer", "merken"]),
-               "kategorie": s(), "produkt": s(), "marke": s()}, ["code"]),
+               "kategorie": s(), "produkt": s(), "marke": s(), "haltbar_bis": MHD}, ["code"]),
      example={"code": "4000417025005", "zutat": "Schokolade", "aktion": "merken"}, ok=obj())
 get("/api/vorrat", "pantry", "Freezer", ok=arr(ref("FreezerItem")))
 post("/api/vorrat", "pantry", "Add to the freezer", body=ref("FreezerInput"), example={"name": "Chili", "anzahl": 2, "einheit": "Portion"},

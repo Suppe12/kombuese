@@ -9,6 +9,10 @@ Newest first. The app shows the version at the bottom, tap it to open this list.
 - The AI week plan reserves what it plans from the freezer and never takes more than is free
 - New: **What do we eat today?** When nothing is planned for today, one tap on the start page shows three ideas: something from the freezer, a dish for which most is at home, and a quick favourite. Right away and without AI
 - New: **Thaw reminder.** When something from the freezer is planned for tomorrow, a message comes at 7 pm. Time and switch are under ⚙️ → Notifications
+- New: **Best-before dates in the pantry.** Add the date to anything in the cupboard, right when you scan it, too. Typing "0327" is enough for the end of March 2027. Several packs keep their own dates, the oldest is used up first
+- The start page shows what is past its date and what expires this month or soon, from cupboard, freezer and blocks. A message comes 14 days ahead. Lead time, time of day and switch are under ⚙️ → Notifications
+- New: **🪦 Food graveyard.** What you throw away gets a gravestone, from cupboard, freezer and blocks and right when you scan it, too. It shows how much it was this year, what ends up there most often and what was forgotten the longest. You find it at the bottom of the pantry once something rests there, and mistakes can be brought back
+- "What to cook?" now also uses up what expires soon in the cupboard first
 - "Undo" after eating puts the serving back into the freezer, before it was lost
 - Dates in the English app are now written like "25 Mar" instead of "25.3."
 - Blocks: the hint "Suits your blocks" was missing on the first card on a new device

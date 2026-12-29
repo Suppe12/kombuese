@@ -486,6 +486,22 @@ header h1 { cursor: pointer; }
 .hcard h4 small { color: var(--muted); font-weight: 500; font-size: 13px; margin-left: 2px; }
 .hcard p { margin: 4px 0 8px; font-size: 14px; }
 .hcard .btn { width: 100%; }
+.hexp .hmeal { cursor: pointer; }
+.hexp > p { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
+.gstat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.gstat > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }
+.gstat b { display: block; font-size: 26px; }
+.gstat small { color: var(--muted); }
+.stones { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px 10px; margin: 14px 0; }
+.stone { font: inherit; color: var(--ink); background: var(--chip); border: 1px solid var(--line); border-bottom: 5px solid var(--like); border-radius: 60px 60px 6px 6px;
+  padding: 22px 10px 10px; min-height: 130px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; cursor: pointer; }
+.stone b { font-size: 14px; overflow-wrap: anywhere; }
+.stone small { color: var(--muted); font-size: 12px; }
+.stone span { font-size: 13px; margin-top: auto; }
+.mhds { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+#scPacks .fbline label { flex: none; width: 140px; }
+#scPacks .fbline label input { width: 100%; }
+.form label small { min-height: 0; color: var(--ink); }
 .hclip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hmeal { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .hcard h4 + .hmeal { border-top: 0; }
@@ -2582,6 +2598,7 @@ const weekday = s => t('date.weekdays')[dObj(s).getDay()];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dd = s => { const [y, m, d] = s.split('-'); return LANG === 'de' ? `${+d}.${+m}.` : `${+d} ${MONTHS_EN[m - 1]}`; };
 const dObj = s => new Date(s + 'T12:00:00');
+const ddy = s => dd(s) + (Math.abs(dObj(s) - new Date()) < 180 * 864e5 ? '' : (LANG === 'de' ? '' : ' ') + s.slice(0, 4));  // with the year when it is not clear
 const isoD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 let WEEK = null, weekStart = '';
 async function loadWeek() {
@@ -3136,7 +3153,7 @@ async function loadBlocks() {
   } else $('#blocks').innerHTML = `<div class="foot">${t('fb.unavailable')}</div>`;
 }
 function fbSaved(r) {  // every change answers with the whole stock
-  BLOCKS = r; if ($('#v-blocks').classList.contains('on')) renderBlocks(); if ($('#v-pantry').classList.contains('on') && PTAB === 'blocks') renderStock();
+  BLOCKS = r; loadExp(); if ($('#v-blocks').classList.contains('on')) renderBlocks(); if ($('#v-pantry').classList.contains('on') && PTAB === 'blocks') renderStock();
 }
 function renderBlocks() {
   const keep = $('#fbQ') && document.activeElement === $('#fbQ'), work = fbWork(), st = status.bloecke || {};
@@ -3442,7 +3459,7 @@ function renderStock() {
     return `<div class="vrow"><div class="n" onclick="fbEat(${b.id})" style="cursor:pointer"><b>${esc(b.name)}</b><small>${b.ml} ml${b.kcal != null ? `, ${Math.round(b.kcal)} kcal` : ''}${b.geplant ? ' · ' + t('fb.planned', { n: fbNum(b.geplant) }) : ''}${txt ? ' · ' : ''}</small>${txt ? `<span class="tag ${cls}">${txt}</span>` : ''}</div>
       ${fbStep(`fbChange.bind(0,${b.id})`, fbNum(b.n), t('fb.unit', { n: fbNum(b.n) }))}</div>`; };
   const dish = BLOCKS.bloecke.filter(b => !b.beilage), side = BLOCKS.bloecke.filter(b => b.beilage);
-  $('#pantry').innerHTML = head + `<p class="hintp">${t('fb.stockHint')}</p>${dish.length ? `<div class="sec">${t('fb.dishes')}</div>${dish.map(row).join('')}` : ''}${side.length ? `<div class="sec">${t('fb.group.sides')}</div>${side.map(row).join('')}` : ''}`;
+  $('#pantry').innerHTML = head + `<p class="hintp">${t('fb.stockHint')}</p>${dish.length ? `<div class="sec">${t('fb.dishes')}</div>${dish.map(row).join('')}` : ''}${side.length ? `<div class="sec">${t('fb.group.sides')}</div>${side.map(row).join('')}` : ''}${graveLink()}`;
 }
 async function fbChange(id, d) { const r = await api('bloecke/' + id, { delta: d }).catch(offline); if (r.error) return toast(r.error); fbSaved(r); }
 let FBM = null;  // the meal: id, n blocks, w '' | 'b:<id>' block | 'f:<side>' cooked fresh, m blocks or g of it
@@ -3462,7 +3479,8 @@ function fbEatSheet(keep) {
     ${x || s ? `<div class="fbline"><span>${esc((x || s).name)}<small class="muted" style="display:block">${x ? t('fb.there', { what: fbBlk(x.n) }) : t('fb.rawNote')}</small></span>${fbStep('fbEatM', fbNum(M.m), s ? 'g' : '')}</div>` : ''}`}
     ${kc === kc ? `<div class="nutr" style="margin-top:12px;grid-template-columns:repeat(4,1fr)"><div><b>${Math.round(kc)}</b><small>kcal</small></div><div><b>${Math.round(sum('protein'))} g</b><small>${t('nut.protein')}</small></div><div><b>${Math.round(sum('kh'))} g</b><small>${t('nut.carbs')}</small></div><div><b>${Math.round(sum('fett'))} g</b><small>${t('nut.fat')}</small></div></div>` : ''}
     <div class="form"><div class="two"><label>${t('plan.day')}<input type="date" value="${M.day}" onchange="FBM.day=this.value"></label><label>${t('plan.meal')}<select onchange="FBM.typ=this.value">${['breakfast', 'lunch', 'dinner', 'snack'].map(k => `<option value="${k}" ${k === M.typ ? 'selected' : ''}>${mealType(k)}</option>`).join('')}</select></label></div></div>
-    <div class="row2"><button class="btn" onclick="fbMeal(true)">${t('fb.eatNow')}</button><button class="btn ghost" onclick="fbMeal(false)">${t('recipe.plan')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`, keep);
+    <div class="row2"><button class="btn" onclick="fbMeal(true)">${t('fb.eatNow')}</button><button class="btn ghost" onclick="fbMeal(false)">${t('recipe.plan')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>
+    <p style="margin-top:14px"><a href="#" class="muted" onclick="burySheet('block',${b.id});return false">🪦 ${t('grave.bury')}</a></p>`, keep);
 }
 function fbEatN(d) { const b = BLOCKS.bloecke.find(x => x.id === FBM.id); FBM.n = Math.max(.5, Math.min(b.n, FBM.n + d * .5)); fbEatSheet(true); }
 function fbEatM(d) { const M = FBM; if (M.w[0] === 'b') M.m = Math.max(.5, Math.min(BLOCKS.bloecke.find(x => x.id === +M.w.slice(2)).n, M.m + d * .5)); else { const s = fbSides()[M.w.slice(2)].schritt; M.m = Math.max(s, Math.min(600, M.m + d * s)); } fbEatSheet(true); }
@@ -3517,18 +3535,142 @@ async function loadFreezer(quiet) {
 function shelfLife(v) {
   if (!v.haltbar_bis) return ['', ''];
   const days = Math.round((dObj(v.haltbar_bis) - dObj(isoD(new Date()))) / 864e5);
-  return days < 0 ? ['bad', t('freezer.expired')] : days <= 7 ? ['warn', days === 0 ? t('freezer.useToday') : t('freezer.daysLeft', { n: days })] : ['', t('freezer.until', { date: dd(v.haltbar_bis) })];
+  return days < 0 ? ['bad', t('freezer.expired')] : days <= EXP.tage ? ['warn', days === 0 ? t('freezer.useToday') : t('freezer.daysLeft', { n: days })] : ['', t('freezer.until', { date: ddy(v.haltbar_bis) })];
+}
+// ----- Best before (#113): what runs out in cupboard, freezer and blocks (start page, badge), and typing a date quickly -----
+let EXP = { tage: 14, posten: [], friedhof: 0 }, EXPALL = false;
+const expList = () => EXP.posten.filter(x => x.quelle !== 'block' || areaOn('blocks'));
+async function loadExp() {
+  if (!areaOn('pantry')) return;
+  const r = await fetch('api/haltbarkeit').then(json).catch(() => null); if (!r || !r.posten) return;
+  const changed = JSON.stringify(r) !== JSON.stringify(EXP), n = (EXP = r, expList().filter(x => x.tage <= r.tage).length);
+  $('#npantry').innerHTML = n ? `<span class="badge">${n}</span>` : '';
+  document.querySelectorAll('.gravelink').forEach(el => { el.outerHTML = graveLink(); });
+  if (changed && HOME && $('#v-home').classList.contains('on')) renderHome();
+}
+async function expOpen(source, id, until) {  // from the start page: what happens with this pack?
+  const e = expList().find(x => x.quelle === source && x.id === id && x.haltbar_bis === until); if (!e) return;
+  if (source === 'schrank') { const r = await fetch('api/schrank').then(json).catch(offline); if (r.error) return toast(r.error); CUPBOARD = r; }
+  const [cls, txt] = shelfLife(e), eat = source === 'block' ? `fbEat(${id})` : `fzMeal(${id})`;
+  fbSheet(`<h3>${esc(e.name)}</h3><p><span class="tag ${cls}">${txt}</span> <small class="muted">${ddy(until)}</small></p>
+    ${source === 'schrank' ? mrow(`packUsed(${id},'${until}')`, '✅', t('mhd.usedUp'), t('mhd.usedUpInfo')) : mrow(eat, '🍽️', t('mhd.eat'), t('mhd.eatInfo'))}
+    ${mrow(`burySheet('${source}',${id},'${until}')`, '🪦', t('grave.bury'), t('grave.buryInfo'))}
+    ${source === 'block' ? '' : mrow(source === 'schrank' ? `cupboardEdit(${id})` : `editFreezer(${id})`, '✏️', t('mhd.change'), t('mhd.changeInfo'))}
+    <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`);
+}
+async function packUsed(id, until) {
+  const x = CUPBOARD.schrank.find(y => y.id === id), p = x && x.chargen.find(y => y.haltbar_bis === until); if (!p) return closeSheet();
+  const rest = x.chargen.filter(y => y !== p);
+  const r = await api('schrank/' + id, !rest.length ? { leer: true } : { menge: x.menge == null ? null : x.menge - p.menge, chargen: rest.map(y => ({ haltbar_bis: y.haltbar_bis || '', menge: y.menge })) }).catch(offline);
+  if (r.error) return toast(r.error);
+  closeSheet(); stockChanged(); if (r.buchung) undoToast(t('cupboard.removed'), r.buchung); else toast(t('cupboard.removed'));
+}
+async function stockChanged() {  // something left the pantry or came back
+  CUPBOARD = null; WEEK = null;
+  if (BLOCKS) await fbGet(true);
+  await loadFreezer(true);
+  if ($('#v-week').classList.contains('on')) loadWeek();
+}
+// ----- Food graveyard (#113): thrown away, with a stone and a little statistics -----
+let BURY = null;
+function burySheet(source, id, until) {  // until undefined: the sheet asks which pack
+  const x = (source === 'schrank' ? CUPBOARD.schrank : source === 'vorrat' ? FREEZER : BLOCKS.bloecke).find(y => y.id === id); if (!x) return;
+  const packs = source === 'schrank' ? x.chargen : [{ haltbar_bis: x.haltbar_bis, menge: source === 'vorrat' ? x.anzahl : x.n }];
+  BURY = { source, id, x, packs, i: until === undefined ? 0 : Math.max(0, packs.findIndex(p => p.haltbar_bis === until)) }; buryDraw();
+}
+function buryDraw() {
+  const { source, x, packs, i } = BURY, p = packs[i];
+  fbSheet(`<h3>🪦 ${esc(x.name)}</h3>
+    ${packs.length > 1 ? `<p class="muted" style="margin-bottom:0">${t('grave.which')}</p><div class="pick">${packs.map((y, k) => `<button class="${k === i ? 'on' : ''}" onclick="BURY.i=${k};buryDraw()">${esc(units(y.text))}, ${y.haltbar_bis ? t('freezer.until', { date: ddy(y.haltbar_bis) }) : t('grave.noDate')}</button>`).join('')}</div>` : ''}
+    ${p.menge == null ? '' : `<div class="form"><label>${t('grave.amount', { unit: source === 'block' ? t('fb.unit', { n: 2 }) : esc(unit(x.einheit)) })}<input id="buryN" inputmode="decimal" value="${String(Math.round(p.menge * 100) / 100).replace('.', ',')}"></label></div>`}
+    <div class="row2"><button class="btn" onclick="buryDo()">🪦 ${t('grave.bury')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`);
+}
+async function buryDo() {
+  const { source, id, packs, i } = BURY, p = packs[i], n = $('#buryN') ? parseFloat($('#buryN').value.replace(',', '.')) : null;
+  if (n !== null && !(n > 0)) return toast(t('grave.howMuch'));
+  buried(await api('friedhof', { quelle: source, id, haltbar_bis: p.haltbar_bis || '', menge: n === null || n >= Math.round(p.menge * 100) / 100 ? null : n }).catch(offline));
+}
+function buried(r) {
+  if (r.error) return toast(r.error);
+  closeSheet(); stockChanged(); undoToast(t('grave.done', { name: r.name }), () => revive(r.id)); return true;
+}
+async function buryNew(scan) {  // found at the back of the shelf and long expired: straight to the graveyard
+  const v = s => $(scan ? '#sb' + s : '#sc' + s).value, name = v(scan ? 'Ing' : 'Name').trim(); if (!name) return toast(t('scan.whichIng'));
+  const until = mhdRead(scan ? '#sbUntil' : '#scUntil'); if (until === null) return;
+  if (buried(await api('friedhof', { quelle: 'hand', name, menge: v('Amount'), einheit: v('Unit'), haltbar_bis: until }).catch(offline)) && scan) scanStart();
+}
+async function revive(id) {
+  const r = await api(`friedhof/${id}/zurueck`, {}).catch(offline); if (r.error) return toast(r.error);
+  $('#utoast').classList.remove('on'); toast(t('cupboard.undoneToast')); stockChanged(); return true;
+}
+const graveLink = () => `<p class="hset gravelink">${EXP.friedhof ? `<a href="#" onclick="graveSheet();return false">🪦 ${t('grave.title')} (${EXP.friedhof})</a>` : ''}</p>`;
+const longAgo = n => n < 60 ? t('grave.days', { n }) : n < 730 ? t('grave.months', { n: Math.round(n / 30.4) }) : t('grave.years', { n: Math.floor(n / 365.25) });
+async function graveSheet() {
+  const r = await fetch('api/friedhof').then(json).catch(offline); if (r.error) return toast(r.error);
+  const s = r.statistik, what = x => x.menge == null ? '' : x.quelle === 'block' ? `${fbNum(x.menge)} ${t('fb.unit', { n: x.menge })}` : fzAmt(x.menge, x.einheit);
+  fbSheet(`<h3>🪦 ${t('grave.title')}</h3>
+    ${r.steine.length ? `<div class="gstat"><div><b>${s.im_jahr}</b><small>${t('grave.thisYear', { year: s.jahr })}</small></div><div><b>${s.seit_tagen}</b><small>${t('grave.since', { n: s.seit_tagen })}</small></div></div>
+    ${s.haeufig.length ? `<p>${t('grave.often', { list: s.haeufig.map(x => `<b>${esc(x.name)}</b> (${x.n}×)`).join(', ') })}</p>` : ''}
+    ${s.laengste ? `<p>${t('grave.latest', { name: `<b>${esc(s.laengste.name)}</b>`, time: longAgo(s.laengste.tage) })}</p>` : ''}
+    <div class="stones">${r.steine.map(x => `<button class="stone" onclick="stoneSheet(${x.id},${jsq(x.name)},${x.quelle === 'hand'})"><b>${esc(x.name)}</b><small>${what(x)}</small><span>† ${dd(x.am)}${LANG === 'de' ? '' : ' '}${x.am.slice(0, 4)}</span>${x.tage > 0 ? `<small>${t('grave.over', { time: longAgo(x.tage) })}</small>` : ''}</button>`).join('')}</div>
+    ${s.gesamt > r.steine.length ? `<p class="muted">${t('grave.older', { n: s.gesamt - r.steine.length })}</p>` : ''}` : `<p class="muted">${t('grave.empty')}</p>`}
+    <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>`);
+}
+function stoneSheet(id, name, hand) {
+  fbSheet(`<h3>🪦 ${esc(name)}</h3><p class="muted">${t(hand ? 'grave.removeInfo' : 'grave.reviveInfo')}</p>
+    <div class="row2"><button class="btn" onclick="revive(${id}).then(ok=>ok&&graveSheet())">${t(hand ? 'grave.remove' : 'grave.revive')}</button><button class="btn ghost" onclick="graveSheet()">${t('common.back')}</button></div>`);
+}
+function homeExp() {  // expired, then month by month
+  const l = areaOn('pantry') ? expList() : []; if (!l.length) return '';
+  const now = isoD(new Date()).slice(0, 7), show = EXPALL ? l : l.slice(0, 5);
+  const head = x => x.tage < 0 ? t('mhd.expired') : x.haltbar_bis.slice(0, 7) === now ? t('mhd.thisMonth') : t('mhd.inMonth', { month: dObj(x.haltbar_bis).toLocaleDateString(LANG === 'de' ? 'de-DE' : 'en-GB', { month: 'long' }) });
+  const what = x => x.quelle === 'block' ? `🧱 ${fbNum(x.menge)} ${t('fb.unit', { n: fbNum(x.menge) })}` : x.quelle === 'vorrat' ? '🧊 ' + fzAmt(x.menge, x.einheit) : '🥫 ' + (x.menge == null ? t('pantry.cupboard').replace(/^[^\p{L}]+/u, '') : `${fbNum(x.menge)} ${esc(unit(x.einheit))}`);
+  let last = '';
+  return `<div class="hcard hexp"><h4>${t('mhd.card')}</h4>${show.map(x => {
+    const h = head(x), [cls, txt] = shelfLife(x), sec = h === last ? '' : `<p class="muted">${h}</p>`; last = h;
+    return sec + `<div class="hmeal" onclick="expOpen('${x.quelle}',${x.id},'${x.haltbar_bis}')"><div class="n"><b>${esc(x.name)}</b><small>${what(x)}${cls ? ' · ' + ddy(x.haltbar_bis) : ''}</small></div><span class="tag ${cls}">${txt}</span></div>`;
+  }).join('')}${l.length > 5 ? `<button class="btn ghost" onclick="EXPALL=!EXPALL;renderHome()">${EXPALL ? t('mhd.less') : t('mhd.more', { n: l.length - 5 })}</button>` : ''}</div>`;
+}
+// „0327“, „03/2027“ (end of the month), „150327“, „15.3.27“ or „15.3.“ → YYYY-MM-DD; '' = empty, null = not a date
+function mhdParse(s) {
+  s = String(s || '').trim(); if (!s) return '';
+  let g = s.split(/\D+/).filter(Boolean), y, m, d = 0;
+  if (g.length === 1) {
+    const x = g[0].length % 2 ? '0' + g[0] : g[0], p = i => x.slice(i, i + 2);
+    if (x.length === 4) g = [p(0), p(2)];
+    else if (x.length === 6) g = p(2) === '20' ? [p(0), x.slice(2)] : [p(0), p(2), p(4)];
+    else if (x.length === 8) g = +p(2) > 12 && p(0) === '20' ? [x.slice(0, 4), p(4), p(6)] : [p(0), p(2), x.slice(4)];
+    else return null;
+  }
+  const now = new Date(), today = isoD(now);
+  if (g.length === 2) {
+    if (g[0].length === 4) [y, m] = g;
+    else if (g[1].length === 4 || +g[1] > 12) [m, y] = g;
+    else { [d, m] = g; y = now.getFullYear(); if (`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` < today) y++; }  // day and month: the next one
+  } else if (g.length === 3) { if (g[0].length === 4) [y, m, d] = g; else { [d, m, y] = g; if (+m > 12) [d, m] = [m, d]; } } else return null;
+  y = +y < 100 ? 2000 + +y : +y; m = +m; d = +d;
+  const end = new Date(y, m, 0).getDate();
+  return y < 2000 || y > 2099 || m < 1 || m > 12 || d > end || (g.length === 3 && !d) ? null : `${y}-${String(m).padStart(2, '0')}-${String(d || end).padStart(2, '0')}`;
+}
+const mhdInput = (id, iso) => `<input id="${id}" inputmode="numeric" autocomplete="off" value="${!iso ? '' : LANG === 'de' ? iso.split('-').reverse().join('.') : iso}" placeholder="${t('mhd.ph')}" oninput="mhdShow(this)" onchange="mhdShow(this, true)"><small></small>`;
+function mhdShow(el, done) {
+  const iso = mhdParse(el.value);
+  const old = $('#buryNew'); if (old) old.hidden = !iso || iso >= isoD(new Date());
+  el.nextElementSibling.textContent = iso ? t('freezer.until', { date: dObj(iso).toLocaleDateString(LANG === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) }) : iso === null && done ? t('mhd.bad') : '';
+}
+function mhdRead(sel) {  // null = not a date: says so
+  const el = $(sel), iso = mhdParse(el.value); if (iso === null) { mhdShow(el, true); el.focus(); toast(t('mhd.bad')); }
+  return iso;
 }
 function renderFreezer() {
-  const warn = FREEZER.filter(v => shelfLife(v)[0]).length;
-  $('#npantry').innerHTML = warn ? `<span class="badge">${warn}</span>` : '';
+  loadExp();
   if (!$('#v-pantry').classList.contains('on') && $('#pantry').innerHTML) return;
   if (PTAB === 'cupboard') return renderCupboard();
   if (PTAB === 'ideas') return renderIdeas();
   if (PTAB === 'blocks') { if (areaOn('blocks')) return renderStock(); PTAB = 'freezer'; }
   const head = ptabsHtml() + `<div class="row2" style="margin:0 0 8px"><button class="btn" onclick="editFreezer()">${t('freezer.add')}</button></div>`;
   if (!FREEZER.length) { $('#pantry').innerHTML = head + `<div class="empty" style="position:static;padding-top:40px"><div class="big">🧊</div>
-    <h3>${t('freezer.empty')}</h3><p>${t('freezer.emptyInfo')}</p></div>`; return; }
+    <h3>${t('freezer.empty')}</h3><p>${t('freezer.emptyInfo')}</p></div>` + graveLink(); return; }
   const groups = {};
   for (const v of FREEZER) (groups[v.kategorie] ||= []).push(v);
   $('#pantry').innerHTML = head + `<p class="hintp">${t('freezer.hint')}</p>` +
@@ -3539,7 +3681,7 @@ function renderFreezer() {
         ${v.notiz ? `<small style="display:block">${esc(v.notiz)}</small>` : ''}</div>
         <div class="step"><button onclick="stepFreezer(${v.id},-1)">−</button><span>${fbNum(v.anzahl)}<small>${esc(unit(v.einheit))}</small></span>
         <button onclick="stepFreezer(${v.id},1)">+</button></div></div>`;
-    }).join('')).join('');
+    }).join('')).join('') + graveLink();
 }
 async function stepFreezer(id, delta) {
   const r = await api(`vorrat/${id}`, { delta });
@@ -3584,7 +3726,7 @@ function fzMealDraw(keep) {
     ${!M.plan && ps.length > 1 ? `<div class="yzrow muted epick"><span>${t('eat.who')}</span>${ps.map(p => `<label><input type="checkbox" value="${p.id}" ${M.who.includes(p.id) ? 'checked' : ''} onchange="fzWho(${p.id}, this.checked)" style="width:auto"> ${esc(p.name)}</label>`).join('')}</div>` : ''}
     ${free ? '' : `<p class="note">${t('fz.reserved', { what: fzAmt(v.frei, v.einheit) })}</p>`}
     <div class="row2">${M.plan ? '' : `<button class="btn" onclick="fzDo(true)">${t('fb.eatNow')}</button>`}<button class="btn ${M.plan ? '' : 'ghost'}" ${free ? '' : 'disabled'} onclick="fzDo(false)">${t('recipe.plan')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>
-    ${M.plan ? '' : `<p style="margin-top:14px"><a href="#" class="muted" onclick="editFreezer(${v.id});return false">${t('freezer.editHeading')}</a></p>`}`, keep);
+    ${M.plan ? '' : `<p style="margin-top:14px"><a href="#" class="muted" onclick="editFreezer(${v.id});return false">${t('freezer.editHeading')}</a> · <a href="#" class="muted" onclick="burySheet('vorrat',${v.id});return false">🪦 ${t('grave.bury')}</a></p>`}`, keep);
 }
 function fzMealN(d) { const v = FREEZER.find(x => x.id === FZM.id); FZM.auto = false; FZM.n = fzClamp(FZM.n + (Number.isInteger(FZM.n) && FZM.n + d >= 1 ? d : d / 2), FZM.plan ? v.frei : v.anzahl); fzMealDraw(true); }
 function fzWho(id, on) {  // one portion each, until somebody sets the number
@@ -3671,6 +3813,10 @@ async function loadCupboard() {
   if (!r || r.error) { $('#pantry').innerHTML = ptabsHtml() + `<div class="foot">${t('cupboard.unavailable')}</div>`; return; }
   CUPBOARD = r; if (PTAB === 'cupboard') renderCupboard();
 }
+function mhdTags(x) {  // one tag per pack with a date
+  const l = x.chargen.filter(p => p.haltbar_bis);
+  return `<div class="mhds">${l.map(p => { const [cls, txt] = shelfLife(p); return `<span class="tag ${cls}">${x.chargen.length > 1 && p.menge != null ? esc(units(p.text)) + ' ' : ''}${txt}${cls === 'bad' ? ' ' + ddy(p.haltbar_bis) : ''}</span>`; }).join('') || `<small>${t('mhd.add')}</small>`}</div>`;
+}
 function renderCupboard() {
   if (!CUPBOARD) return loadCupboard();
   const s = CUPBOARD, groups = {};
@@ -3678,7 +3824,7 @@ function renderCupboard() {
   const head = ptabsHtml() + `<div class="row2" style="margin:0 0 8px;gap:8px"><button class="btn" onclick="scanStart()">${t('cupboard.scan')}</button>
     <button class="btn ghost" onclick="cupboardEdit()">${t('cupboard.add')}</button></div>`;
   const list = s.schrank.length ? Object.keys(groups).sort().map(k => `<div class="sec">${esc(cat(k))}</div>` + groups[k].map(x =>
-    `<div class="vrow" onclick="cupboardEdit(${x.id})"><div class="n"><b>${esc(x.name)}</b>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ''}</div>
+    `<div class="vrow" onclick="cupboardEdit(${x.id})"><div class="n"><b>${esc(x.name)}</b>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ''}${mhdTags(x)}</div>
       <div class="qty" style="font-weight:600">${esc(units(x.text))}</div></div>`).join('')).join('') :
     `<div class="empty" style="position:static;padding-top:30px"><div class="big">🥫</div><h3>${t('cupboard.empty')}</h3>
       <p>${t('cupboard.emptyInfo')}</p></div>`;
@@ -3687,7 +3833,7 @@ function renderCupboard() {
       <div class="qty">${esc([u.menge ? fbNum(u.menge) : '', unit(u.einheit)].filter(Boolean).join(' '))}</div></div>`).join('') : '';
   const bookings = s.buchungen.length ? `<div class="sec">${t('cupboard.recent')}</div>` + s.buchungen.map(b => `<div class="vrow"><div class="n"><small style="white-space:normal">${esc(srv(b.text))}</small></div>
       ${b.rueckgaengig ? `<small class="muted">${t('cupboard.undone')}</small>` : `<button class="hbtn" onclick="undoBooking(${b.id})">↶</button>`}</div>`).join('') : '';
-  $('#pantry').innerHTML = head + list + onTheWay + bookings +
+  $('#pantry').innerHTML = head + list + onTheWay + bookings + graveLink() +
     `<div class="foot">${t('cupboard.foot1', { cats: esc(s.kategorien.map(cat).join(', ')) })}<br>${t('cupboard.foot2')}</div>`;
 }
 // ----- What can I cook with what is there: own recipes by stock, AI ideas (job pantry) -----
@@ -3741,7 +3887,7 @@ function renderIdeas() {
   const list = r.rezepte.length ? `<div class="sec">${t('ideas.ownHead')}</div><p class="hintp">${t('ideas.intro')}</p>` + r.rezepte.map(x => ideaRow(x)).join('')
     : `<div class="empty" style="position:static;padding-top:24px"><div class="big">🍳</div><p>${r.vorrat ? t('ideas.none') : t('ideas.emptyStock')}</p></div>`;
   $('#pantry').innerHTML = ptabsHtml() + ideasAiHtml() +
-    (soon.length ? `<div class="sec">${t('ideas.soonHead')}</div><p class="hintp">${soon.map(s => `${s.quelle === 'vorrat' ? '❄️ ' : ''}${esc(s.name)}${s.haltbar_bis ? ' (' + dd(s.haltbar_bis) + ')' : ''}`).join(', ')}</p>` : '') + list;
+    (soon.length ? `<div class="sec">${t('ideas.soonHead')}</div><p class="hintp">${soon.map(s => `${s.quelle === 'vorrat' ? '❄️ ' : ''}${esc(s.name)}${s.haltbar_bis ? ' (' + ddy(s.haltbar_bis) + ')' : ''}`).join(', ')}</p>` : '') + list;
 }
 async function ideasAsk() {
   const r = await api('kochideen', { wunsch: ($('#kiWish') || {}).value || '' }).catch(offline);
@@ -3773,7 +3919,7 @@ async function undoBooking(ids) {
     const r = await api('schrank/rueckgaengig', { buchung: id }).catch(offline);
     if (r.error) return toast(r.error);
   }
-  toast(t('cupboard.undoneToast')); $('#utoast').classList.remove('on'); CUPBOARD = null; if (PTAB === 'cupboard' && $('#v-pantry').classList.contains('on')) loadCupboard();
+  toast(t('cupboard.undoneToast')); $('#utoast').classList.remove('on'); CUPBOARD = null; loadExp(); if (PTAB === 'cupboard' && $('#v-pantry').classList.contains('on')) loadCupboard();
 }
 function undoToast(text, ids) {  // hint with ↶, stays 8 s; ids: cupboard bookings or a function that undoes
   const el = $('#utoast'); el.querySelector('span').textContent = text;
@@ -3782,24 +3928,39 @@ function undoToast(text, ids) {  // hint with ↶, stays 8 s; ids: cupboard book
 }
 async function cupboardCook(slug, servings, used) {
   const r = await api('schrank/kochen', used || { slug, portionen: servings }).catch(() => ({}));
-  if (r.schrank) setTimeout(() => undoToast(srv(r.schrank.text), r.schrank.buchung), 1800);
+  if (r.schrank) { loadExp(); setTimeout(() => undoToast(srv(r.schrank.text), r.schrank.buchung), 1800); }
 }
 async function ingCats() {
   if (!ING_CATS) ING_CATS = (await fetch('api/zutaten?suche=%20').then(x => x.json()).catch(() => ({ kategorien: [] }))).kategorien;
   return ING_CATS;
 }
+let PACKS = null;  // the sheet shows several packs with their own dates: {x, list, changed}
+function packsHtml() {
+  return PACKS.list.map((p, i) => `<div class="fbline"><span><b>${esc(units(p.text))}</b></span><label>${mhdInput('scPack' + i, p.haltbar_bis)}</label><button class="hbtn" onclick="packGone(${i})" aria-label="${t('mhd.packGone')}">✕</button></div>`).join('');
+}
+function packsKeep() { PACKS.list.forEach((p, i) => { const iso = mhdParse($('#scPack' + i).value); if (iso !== null && iso !== (p.haltbar_bis || '')) { p.haltbar_bis = iso; PACKS.changed = true; } }); }
+function packGone(i) {
+  packsKeep(); const [p] = PACKS.list.splice(i, 1), n = parseFloat(($('#scAmount').value || '').replace(',', '.')); PACKS.changed = true;
+  if (p.menge != null && !isNaN(n)) $('#scAmount').value = String(Math.max(0, Math.round((n - p.menge) * 100) / 100)).replace('.', ',');
+  $('#scPacks').innerHTML = packsHtml();
+}
 async function cupboardEdit(id) {
   const x = id ? CUPBOARD.schrank.find(y => y.id === id) : null, cats = await ingCats();
+  if (id && !x) return loadCupboard();
+  PACKS = x && x.chargen.length > 1 ? { x, list: x.chargen.map(p => ({ ...p })), changed: false } : null;
   const unitList = CUPBOARD_UNITS.includes(x && x.einheit) || !x ? CUPBOARD_UNITS : [x.einheit, ...CUPBOARD_UNITS];
   $('#sheetIn').innerHTML = `<h3>${x ? esc(x.name) : t('cupboard.intoHeading')}</h3><div class="form">
     ${x ? '' : `<label>${t('cupboard.what')}<input id="scName" list="scSuggest" placeholder="${t('cupboard.whatPh')}" oninput="cupboardSuggest(this.value)" autocomplete="off"></label><datalist id="scSuggest"></datalist>`}
     <div class="two"><label>${t('cupboard.amount')}<input id="scAmount" inputmode="decimal" value="${x && x.menge != null ? String(Math.round(x.menge * 100) / 100).replace('.', ',') : ''}"></label>
       <label>${t('cupboard.unit')}<select id="scUnit">${unitOptions(unitList, x ? x.einheit : 'g')}</select></label></div>
     ${x ? '' : `<label>${t('cupboard.cat')}<select id="scCat"><option value="">${t('cupboard.auto')}</option>${catOptions(cats)}</select></label>`}
+    ${PACKS ? `<div><small class="muted">${t('mhd.packs')}</small><div id="scPacks">${packsHtml()}</div></div>` : `<label>${t('mhd.label')}${mhdInput('scUntil', x && x.haltbar_bis)}</label>`}
+    ${x && x.haltbar_bis && x.haltbar_bis < isoD(new Date()) ? `<p class="muted" style="margin:0;font-size:13px">${t('mhd.stillGood')}</p>` : ''}
     <label>${t('cupboard.note')}<input id="scNote" value="${esc(x ? x.notiz : '')}" placeholder="${t('cupboard.notePh')}"></label></div>
     <div class="row2"><button class="btn" onclick="cupboardSave(${x ? x.id : 0})">${t('common.save')}</button>
-      ${x ? `<button class="btn ghost" onclick="cupboardSave(${x.id}, true)">${t('cupboard.used')}</button>` : ''}
-      <button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
+      ${x ? `<button class="btn ghost" onclick="cupboardSave(${x.id}, true)">${t(PACKS ? 'freezer.deleteAll' : 'cupboard.used')}</button>` : `<button class="btn ghost" id="buryNew" hidden onclick="buryNew()">🪦 ${t('grave.buryNew')}</button>`}
+      <button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>
+    ${x ? `<p style="margin-top:14px"><a href="#" class="muted" onclick="burySheet('schrank',${x.id});return false">🪦 ${t('grave.bury')}</a></p>` : ''}`;
   $('#sheet').classList.add('on');
 }
 async function cupboardSuggest(text) {
@@ -3809,10 +3970,18 @@ async function cupboardSuggest(text) {
 }
 async function cupboardSave(id, empty) {
   const menge = ($('#scAmount').value || '').replace(',', '.').trim(), einheit = $('#scUnit').value, notiz = $('#scNote').value;
-  const r = id ? await api('schrank/' + id, { menge: menge === '' ? null : menge, einheit, leer: !!empty, notiz }).catch(offline)
-    : await api('schrank', { name: $('#scName').value.trim(), menge: menge === '' ? null : menge, einheit, kategorie: $('#scCat').value || null, notiz }).catch(offline);
+  const until = {};
+  if (!empty && PACKS) {
+    for (let i = 0; i < PACKS.list.length; i++) if (mhdRead('#scPack' + i) === null) return;
+    packsKeep();
+    const f = einheit !== PACKS.x.einheit && PACKS.x.menge && menge ? menge / PACKS.x.menge : 1;  // 2 packs are 1000 g now
+    if (PACKS.changed) until.chargen = PACKS.list.map(p => ({ haltbar_bis: p.haltbar_bis || '', menge: p.menge == null ? null : p.menge * f }));
+  } else if (!empty) { until.haltbar_bis = mhdRead('#scUntil'); if (until.haltbar_bis === null) return; }
+  const r = id ? await api('schrank/' + id, { menge: menge === '' ? null : menge, einheit, leer: !!empty, notiz, ...until }).catch(offline)
+    : await api('schrank', { name: $('#scName').value.trim(), menge: menge === '' ? null : menge, einheit, kategorie: $('#scCat').value || null, notiz, ...until }).catch(offline);
   if (r.error) return toast(r.error);
-  closeSheet(); toast(empty ? t('cupboard.removed') : t('common.saved')); loadCupboard();
+  closeSheet(); toast(empty ? t('cupboard.removed') : t('common.saved')); loadExp();
+  if ($('#v-pantry').classList.contains('on')) loadCupboard(); else CUPBOARD = null;
 }
 // Barcode: live camera with ZXing (HTTPS only), product data from Open Food Facts through the server
 function loadZxing() {
@@ -3899,17 +4068,20 @@ async function scanResult(code) {
     <div class="form"><label>${t('scan.ing')}<input id="sbIng" list="scSuggest" value="${esc(r.zutat || '')}" oninput="cupboardSuggest(this.value)" autocomplete="off"></label><datalist id="scSuggest"></datalist>
       <div class="two"><label>${t('scan.packContent')}<input id="sbAmount" inputmode="decimal" value="${r.menge ? String(r.menge).replace('.', ',') : ''}" placeholder="${t('scan.packPh')}"></label>
         <label>${t('cupboard.unit')}<select id="sbUnit">${unitOptions(unitList, r.einheit || 'Packung')}</select></label></div>
-      ${r.kategorie === 'Sonstiges' ? `<label>${t('cupboard.cat')}<select id="sbCat"><option value="">${esc(cat('Sonstiges'))}</option>${catOptions(cats)}</select></label>` : ''}</div>
+      ${r.kategorie === 'Sonstiges' ? `<label>${t('cupboard.cat')}<select id="sbCat"><option value="">${esc(cat('Sonstiges'))}</option>${catOptions(cats)}</select></label>` : ''}
+      <label>${t('mhd.label')}${mhdInput('sbUntil')}</label></div>
     <div class="row2" style="flex-direction:column"><button class="btn" onclick="scanBook('rein')">${t('scan.addBtn')}</button>
+      <button class="btn ghost" id="buryNew" hidden onclick="buryNew(true)">🪦 ${t('grave.buryNew')}</button>
       <button class="btn ghost" onclick="scanBook('leer')">${t('scan.emptyBtn')}</button>
       <div class="row2" style="margin:0"><button class="btn ghost" onclick="scanStart()">${t('scan.keepScanning')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div></div>`;
 }
 async function scanBook(action) {  // action of the API: rein = into the cupboard, leer = pack is empty
   const r = SCANNED, ing = $('#sbIng').value.trim(); if (!ing) return toast(t('scan.whichIng'));
+  const until = action === 'rein' ? mhdRead('#sbUntil') : ''; if (until === null) return;
   const res = await api('barcode', { code: r.code, zutat: ing, menge: ($('#sbAmount').value || '').replace(',', '.'), einheit: $('#sbUnit').value, aktion: action,
-    kategorie: $('#sbCat') ? $('#sbCat').value || null : null, produkt: r.produkt, marke: r.marke }).catch(offline);
+    kategorie: $('#sbCat') ? $('#sbCat').value || null : null, produkt: r.produkt, marke: r.marke, haltbar_bis: until }).catch(offline);
   if (res.error) return toast(res.error);
-  toast(t(action === 'rein' ? 'scan.inToast' : 'scan.outToast', { ing })); CUPBOARD = null;
+  toast(t(action === 'rein' ? 'scan.inToast' : 'scan.outToast', { ing })); CUPBOARD = null; loadExp();
   scanStart(); if (PTAB === 'cupboard') loadCupboard();
 }
 let FSLUG = '';
@@ -4230,7 +4402,8 @@ async function pushState() {
   return { reg, sub, local: await kv('get', 'push') };
 }
 async function notifSheet() {
-  const [info, st, thaw] = await Promise.all([fetch('api/push/key').then(json).catch(() => null), pushState(), areaOn('pantry') ? fetch('api/household/thaw').then(json).catch(() => null) : null]);
+  const [info, st, thaw, exp] = await Promise.all([fetch('api/push/key').then(json).catch(() => null), pushState(), areaOn('pantry') ? fetch('api/household/thaw').then(json).catch(() => null) : null,
+    areaOn('pantry') ? fetch('api/household/expiry').then(json).catch(() => null) : null]);
   const known = info && !info.error && st.local && (info.devices || []).find(d => d.id === st.local.id);
   const on = !!(st.sub && known);
   let hint = '';
@@ -4248,6 +4421,10 @@ async function notifSheet() {
     ${thaw && !thaw.error ? `<div class="sec">${t('thaw.heading')}</div><p class="muted" style="font-size:13px">${t('thaw.info')}</p>
     <div class="yzrow"><label style="display:flex;gap:10px;align-items:center;font-weight:600;flex:1"><input type="checkbox" ${thaw.on ? 'checked' : ''} onchange="thawSet({ on: this.checked })" style="width:24px;height:24px;margin:0;flex:none">${t('thaw.switch')}</label>
       <input type="time" value="${esc(thaw.time)}" aria-label="${t('thaw.time')}" onchange="this.value && thawSet({ time: this.value })" style="width:auto"></div>
+    ${exp && !exp.error ? `<p class="muted" style="font-size:13px;margin-top:16px">${t('mhd.info')}</p>
+    <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" ${exp.on ? 'checked' : ''} onchange="expSet({ on: this.checked })" style="width:24px;height:24px;margin:0;flex:none">${t('mhd.switch')}</label>
+    <div class="yzrow"><input type="number" inputmode="numeric" min="0" max="365" value="${exp.days}" aria-label="${t('mhd.days')}" onchange="expSet({ days: Math.max(0, Math.min(365, parseInt(this.value) || 0)) })" style="width:84px"><span style="flex:1">${t('mhd.days')}</span>
+      <input type="time" value="${esc(exp.time)}" aria-label="${t('thaw.time')}" onchange="this.value && expSet({ time: this.value })" style="width:auto"></div>` : ''}
     ${thaw.channels ? '' : `<p class="muted" style="font-size:13px">${t('thaw.noChannel')}</p>`}` : ''}
     <div class="row2">${on ? `<button class="btn" onclick="pushTest()">${t('push.test')}</button>` : ''}<button class="btn ghost" onclick="settingsSheet()">${t('common.back')}</button></div>`;
   $('#sheet').classList.add('on');
@@ -4256,6 +4433,11 @@ async function thawSet(b) {  // for the whole household
   const r = await api('household/thaw', b).catch(offline);
   if (r.error) { toast(r.error); return notifSheet(); }
   toast(r.on ? t('thaw.on', { time: r.time }) : t('thaw.off'));
+}
+async function expSet(b) {  // for the whole household
+  const r = await api('household/expiry', b).catch(offline);
+  if (r.error) { toast(r.error); return notifSheet(); }
+  toast(r.on ? t('mhd.on', { n: r.days, time: r.time }) : t('mhd.off')); loadExp();
 }
 async function pushToggle(on) {
   // iOS asks for the permission only in direct reaction to the tap: requestPermission() comes before any other await
@@ -4348,7 +4530,7 @@ async function loadHome() {
   if (!HOME) $('#home').innerHTML = `<div class="foot">${t('home.loading')}</div>`;
   const next = new Date(); next.setDate(next.getDate() + 7);
   const get = p => fetch(p).then(json).catch(offline);
-  const [w1, w2, wp, , , , nut, ais] = await Promise.all([get('api/woche'), get('api/woche?start=' + isoD(next)), get('api/wochenplan'), loadShop(), Promise.all([loadFreezer(true), areaOn('blocks') ? fbGet(true) : null]),
+  const [w1, w2, wp, , , , nut, ais] = await Promise.all([get('api/woche'), get('api/woche?start=' + isoD(next)), get('api/wochenplan'), loadShop(), Promise.all([loadExp(), loadFreezer(true), areaOn('blocks') ? fbGet(true) : null]),
     RECIPES ? null : fetch('api/rezepte').then(x => x.json()).then(r => { if (Array.isArray(r)) RECIPES = r; }).catch(() => {}), nutGet(),
     fetch('api/ai/status').then(x => x.json()).catch(() => ({}))]);
   const h = { w1, w2, wp, nut, aiDay: ais && ais.day_percent, aiWait: (ais && ais.waiting) || [], entries: [].concat(w1.eintraege || [], w2.eintraege || []), mp: null };
@@ -4437,7 +4619,7 @@ function renderHome() {
   const jobs = homeJobs().map(j => `<div class="refill-bar on hjob"><div class="spin"></div><span>${j[1]}</span></div>`).join('');
   if (w1.error) { el.innerHTML = head + jobs + `<div class="foot">${t('week.unavailable')}<br>${esc(w1.error)}</div>`; return; }
   const today = w1.heute, tm = dObj(today); tm.setDate(tm.getDate() + 1);
-  const cards = [homeDay(today, t('home.today'), t('home.nothingToday')), homeNut(), homeDay(isoD(tm), t('home.tomorrow'), t('home.nothingTomorrow'))].filter(Boolean);
+  const cards = [homeDay(today, t('home.today'), t('home.nothingToday')), homeNut(), homeDay(isoD(tm), t('home.tomorrow'), t('home.nothingTomorrow')), homeExp()].filter(Boolean);
   if (mp) {  // next meal prep day, with the button into meal prep mode once the schedule exists
     const a = mp.ablauf, st = mp.status || {}, busy = busyJob(st) && st.datum === mp.tag;
     cards.push(`<div class="hcard"><h4>${t('home.mealprep')} <small>${weekday(mp.tag)} ${dd(mp.tag)} · ${homeWhen(mp.tag, today)}</small></h4>
@@ -4456,12 +4638,11 @@ function renderHome() {
     <p class="muted">${t('home.nextEmptyInfo')}</p><button class="btn" onclick="wpSheet()">${t('wp.planBtn')}</button></div>`);
   // Tiles: shopping list, freezer and swipe stack with their numbers, unless switched off, and every other area that is not in the bar
   const items = (SHOP && SHOP.items) || [], open = items.filter(i => !i.checked).length, shopErr = SHOP && SHOP.error && !items.length;
-  const fz = FREEZER || [], soon = fz.filter(x => shelfLife(x)[0]), fresh = stackCount();
+  const fz = FREEZER || [], soon = expList().some(x => x.quelle === 'vorrat'), fresh = stackCount();
   const tile = (fn, icon, big, label, extra) => `<div class="htile" onclick="${fn}"><i>${icon}</i><b>${big}</b><span>${label}</span>${extra || ''}</div>`;
   const all = [
     tile("show('shop')", '🛒', shopErr ? '–' : open, shopErr ? t('shop.unavailable') : open ? t('home.toBuy', { n: open }) : t('home.shopEmpty')),
-    areaOn('pantry') && tile("show('pantry');setPtab('freezer')", '🧊', soon.length || fz.length, soon.length ? t('home.expiring', { n: soon.length }) : fz.length ? t('home.freezerOk', { n: fz.length }) : t('home.freezerEmpty'),
-      soon.length ? `<small>${soon.slice(0, 3).map(x => `${esc(x.name)} <span class="tag ${shelfLife(x)[0]}">${shelfLife(x)[1]}</span>`).join('<br>')}</small>` : ''),
+    areaOn('pantry') && tile("show('pantry');setPtab('freezer')", '🧊', fz.length, fz.length ? t(soon ? 'home.inFreezer' : 'home.freezerOk', { n: fz.length }) : t('home.freezerEmpty')),
     areaOn('deck') && tile(fresh || !inBar('deck') ? "show('deck')" : 'openRefill()', '🃏', fresh, fresh ? t('home.newCards', { n: fresh }) : t('home.noCards')),
     !inBar('recipes') && tile("show('recipes')", '📖', (RECIPES || []).length, t('home.recipes')),
     !inBar('week') && tile("show('week')", '📅', HOME.entries.filter(e => e.date >= today && !isPrep(e)).length, t('home.planned')),
