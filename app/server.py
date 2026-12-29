@@ -52,6 +52,8 @@ import cookbooks
 import cookbook_pdf
 import foodfacts
 import freezer
+import thaw
+import tonight
 import updates
 import video
 import week
@@ -1110,6 +1112,19 @@ class H(BaseHTTPRequestHandler):
             self.send(200, {"pool_available": pool.enabled() and len(households.ids()) > 1, "pool": household.get()["pool"],
                                    **ai.own_search_state()})
             return True
+        if p == "/api/household/thaw":  # thaw reminder in the evening: every member of the household decides (#111)
+            if method == "POST":
+                if me["via"] != "session":
+                    self.send(403, {"error": "Nur in der App möglich"})
+                    return True
+                b = self.body()
+                try:
+                    self.send(200, thaw.save({**({"on": b["on"] is True} if "on" in b else {}), **({"time": b["time"]} if "time" in b else {})}))
+                except store.Error as e:
+                    self.send(400, {"error": str(e)})
+            else:
+                self.send(200, thaw.settings())
+            return True
         if p == "/api/household":  # household: language and description; everyone reads, admins change
             if method == "POST":  # also name and people (number of servings, null = number of members)
                 if me["role"] != "admin" or me["via"] != "session":
@@ -1468,6 +1483,8 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, WHY)
                 if p == "/api/vorrat":
                     return self.send(200, freezer.overview(con))
+                if p == "/api/heute":  # what do we eat today: rounds of three dishes, no AI (#112)
+                    return self.send(200, tonight.suggest(pool_dislikes(con), q.get("vorrat", ["1"])[0] != "0"))
                 if p == "/api/known-urls":
                     return self.send(200, [r["url"] for r in con.execute("SELECT url FROM cards")])
                 if p == "/api/pool":  # recipe pool (#71): web recipes other households of this installation liked
@@ -2508,5 +2525,6 @@ if __name__ == "__main__":
     init_all()
     demo_on_first_start()
     jobs.start()
+    thaw.start()
     print(f"Kombüse on port {PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

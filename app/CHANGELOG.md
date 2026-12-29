@@ -7,6 +7,8 @@ Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 - Neu: Die Woche lässt sich von Hand planen. Jeder Tag hat ein **＋**, zur Auswahl stehen deine Rezepte und was im Gefrierschrank liegt
 - Planst du ein Gericht ein, das schon eingefroren ist, fragt die Kombüse, ob es aus dem Gefrierschrank kommt oder frisch gekocht wird. Einträge im Plan lassen sich auch später noch verknüpfen
 - Der KI-Wochenplan reserviert, was er aus dem Gefrierschrank einplant, und nimmt nie mehr, als frei ist
+- Neu: **Was essen wir heute?** Ist für heute nichts geplant, zeigt die Startseite auf Tippen drei Vorschläge: etwas aus dem Gefrierschrank, ein Gericht, für das das meiste da ist, und einen schnellen Liebling. Sofort und ohne KI
+- Neu: **Auftau-Erinnerung.** Ist für morgen etwas aus dem Gefrierschrank geplant, kommt um 19 Uhr eine Nachricht. Uhrzeit und Schalter stehen unter ⚙️ → Benachrichtigungen
 - „Rückgängig“ nach dem Essen legt die Portion zurück in den Gefrierschrank, bisher war sie weg
 - Blöcke: Der Hinweis „Passt für deine Blöcke“ fehlte auf einem neuen Gerät auf der ersten Karte
 

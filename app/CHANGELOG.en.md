@@ -7,6 +7,8 @@ Newest first. The app shows the version at the bottom, tap it to open this list.
 - New: plan the week by hand. Every day has a **＋** with your recipes and what is in the freezer
 - When you plan a dish that is in the freezer already, Kombüse asks whether it comes from there or is cooked fresh. Entries on the plan can be linked later, too
 - The AI week plan reserves what it plans from the freezer and never takes more than is free
+- New: **What do we eat today?** When nothing is planned for today, one tap on the start page shows three ideas: something from the freezer, a dish for which most is at home, and a quick favourite. Right away and without AI
+- New: **Thaw reminder.** When something from the freezer is planned for tomorrow, a message comes at 7 pm. Time and switch are under ⚙️ → Notifications
 - "Undo" after eating puts the serving back into the freezer, before it was lost
 - Dates in the English app are now written like "25 Mar" instead of "25.3."
 - Blocks: the hint "Suits your blocks" was missing on the first card on a new device

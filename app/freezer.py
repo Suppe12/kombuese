@@ -91,11 +91,16 @@ def _link(c, fid, n, day, eat_now=False, skip=None):
     return {"id": r["id"], "n": n, "name": r["name"], "einheit": r["einheit"], "slug": r["recipe_slug"] or ""}
 
 
-def _text(link):
-    en = household.language() == "en"
+def amount_text(link, en):
+    """„2 Portionen“ for {n, einheit}."""
     u = (UNITS_EN if en else UNITS_DE).get(link["einheit"], (link["einheit"],) * 2)[0 if link["n"] <= 1 else 1]
     n = f"{link['n']:g}" if en else f"{link['n']:g}".replace(".", ",")
-    return ("From the freezer: " if en else "Aus dem Gefrierschrank: ") + f"{n} {u}".strip()
+    return f"{n} {u}".strip()
+
+
+def _text(link):
+    en = household.language() == "en"
+    return ("From the freezer: " if en else "Aus dem Gefrierschrank: ") + amount_text(link, en)
 
 
 # ---------- week plan ----------

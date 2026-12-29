@@ -5,15 +5,18 @@ language     language of recipes, suggestions and AI runs ("de" or "en"); also t
 description  free text for the AI runs: people, office days, shopping and prep day, kitchen equipment …
 people       number of people the household cooks for (servings); null = the number of members (households.py)
 microwave_watt  power of the household's microwave: reheating times are converted to it (reheat.py), default 800
+thaw_reminder, thaw_time  message in the evening about tomorrow's meals from the freezer (thaw.py), default on at 19:00
 
 Stored as JSON in the meta table (key "household") of each household. Older versions kept language and description in
 Settings → AI and are taken over from there.
 """
 import json
+import re
 
 import store
 
 LANGS = ("de", "en")
+THAW_TIME = "19:00"
 NAMES = {"de": "German", "en": "English"}
 LEFTOVER = {"de": "Rest", "en": "Leftovers"}  # title prefix of leftover entries in the plan ("Rest: Chili")
 
@@ -45,6 +48,7 @@ def get():  # read every time: admin.py demo or a restore may change it from ano
     return {"language": h.get("language") if h.get("language") in LANGS else "en",
             "description": str(h.get("description") or ""), "people": _people(h.get("people")),
             "microwave_watt": _watt(h.get("microwave_watt")),
+            "thaw_reminder": h.get("thaw_reminder") is not False, "thaw_time": clock_time(h.get("thaw_time")) or THAW_TIME,
             "pool": h.get("pool") is not False}  # takes part in the recipe pool when the operator switched it on (#71)
 
 
@@ -53,6 +57,11 @@ def _people(v):
         return max(1, min(30, int(v))) if v not in (None, "", 0, "0") else None
     except (TypeError, ValueError):
         return None
+
+
+def clock_time(v):
+    """„19:00“ or None."""
+    return v if isinstance(v, str) and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", v) else None
 
 
 def _watt(v):
@@ -78,6 +87,10 @@ def save(b):
         h["people"] = _people(b["people"])
     if "microwave_watt" in b:
         h["microwave_watt"] = _watt(b["microwave_watt"])
+    if "thaw_reminder" in b:
+        h["thaw_reminder"] = b["thaw_reminder"] is not False
+    if clock_time(b.get("thaw_time")):
+        h["thaw_time"] = b["thaw_time"]
     if "pool" in b:
         h["pool"] = b["pool"] is not False
     with store.con() as c:
@@ -91,6 +104,5 @@ def leftover_prefix(lang=None):
 
 def strip_leftover(title):
     """'Rest: Chili (eingefroren)' / 'Leftovers: Chili' → 'Chili'."""
-    import re
     t = re.sub(r"^(?:rest|reste|leftovers?)\s*:\s*", "", str(title or "").strip(), flags=re.I)
     return re.sub(r"\s*\((?:eingefroren|frozen)\)\s*$", "", t, flags=re.I).strip()

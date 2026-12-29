@@ -50,6 +50,8 @@ The demo only fills an installation without accounts; to start over, stop the co
 - **Week:** meal plan by hand or as an AI proposal, with leftovers and portions from the freezer (reserved when planned, taken out when eaten,
   with microwave reheating times for your microwave's watt), a **meal prep mode** that interleaves
   several recipes step by step, a **cooking mode** with timers and screen wake lock
+- **What do we eat today?** One tap on the start page: something from the freezer, a dish for which most is at
+  home and a quick favourite, without AI; a **thaw reminder** the evening before when tomorrow's meal is still frozen
 - **Blocks** (optional): freeze sauces and side dishes in silicone moulds; recipes are converted to your moulds and to
   whole packs, later you combine the blocks to a meal, and Discover finds new dishes for them
 - **Pantry:** freezer with expiry dates, **cupboard** with shelf-stable stock, a **barcode scanner** (Open Food Facts)

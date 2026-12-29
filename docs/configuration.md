@@ -118,6 +118,13 @@ count for household 1.
 - **Telegram:** bot token (from @BotFather) and chat ID. **ntfy:** server, topic, optional access token.
   Notifications go to all set up channels; scripts and AI runs use `POST /api/notify {"text": "…", "title": "…"}`.
 
+### Thaw reminder
+
+When the week plan takes something out of the freezer tomorrow, one message comes the evening before, through every
+channel that is set up. It is on by default at 19:00; every member can change the time or switch it off for the
+household under ⚙️ Settings → Notifications. The time is the server's local time, set with `TZ` (default
+`Europe/Berlin`). What is planned after the message brings no second one. No AI is involved.
+
 ### Notifications on your devices (Web Push)
 
 Every member can switch on ⚙️ Settings → Notifications → *Notifications on this device*, with a test

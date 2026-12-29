@@ -493,6 +493,12 @@ header h1 { cursor: pointer; }
 .hmeal .n { flex: 1; min-width: 0; }
 .hmeal .n b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hmeal .n small { color: var(--muted); font-size: 12px; }
+.ton .hmeal { padding: 12px 0; }
+.ton .hmeal .n b { white-space: normal; }
+.ton .hmeal .n small { display: block; }
+.ton .hmeal .n a { color: var(--accent); }
+.ton .hmeal .btn { flex: none; width: auto; padding: 9px 14px; }
+.hcard .btn + .btn, .hmeal + .btn { margin-top: 8px; }
 .hai { background: var(--card); border-radius: 16px; padding: 10px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-top: 10px; font-size: 14px; }
 .hai .l { display: flex; justify-content: space-between; gap: 8px; }
 .hai .bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; margin-top: 6px; }
@@ -3743,8 +3749,8 @@ async function ideasAsk() {
   status.kochideen = r; KI = { status: r, vorschlag: KI && KI.vorschlag }; renderIdeas();
 }
 async function ideasDrop() { await api('kochideen/verwerfen', {}).catch(offline); KI = null; loadIdeas(); }
-async function ideaToList(slug) {
-  const r = await api('schrank/rezepte/einkauf', { slug }).catch(offline);
+async function ideaToList(slug, portionen) {
+  const r = await api('schrank/rezepte/einkauf', { slug, portionen }).catch(offline);
   if (r.error) return toast(r.error);
   toast(r.fehlt && r.fehlt.length ? t('ideas.onList', { list: r.fehlt.join(', ') }) : t('ideas.nothingMissing')); SHOP = null;
 }
@@ -4224,7 +4230,7 @@ async function pushState() {
   return { reg, sub, local: await kv('get', 'push') };
 }
 async function notifSheet() {
-  const info = await fetch('api/push/key').then(json).catch(() => null), st = await pushState();
+  const [info, st, thaw] = await Promise.all([fetch('api/push/key').then(json).catch(() => null), pushState(), areaOn('pantry') ? fetch('api/household/thaw').then(json).catch(() => null) : null]);
   const known = info && !info.error && st.local && (info.devices || []).find(d => d.id === st.local.id);
   const on = !!(st.sub && known);
   let hint = '';
@@ -4239,8 +4245,17 @@ async function notifSheet() {
       onchange="pushToggle(this.checked)" style="width:24px;height:24px;margin:0;flex:none">${t('push.switch')}</label>
     <p class="muted" style="font-size:13px">${on ? t('push.on') : t('push.off')}${known && known.last_error ? '<br>' + t('push.lastError', { err: esc(known.last_error) }) : ''}</p>
     ${info && !info.error ? `<p class="muted" style="font-size:13px">${t('push.devices', { n: info.household_devices || 0 })} ${t('push.other')}</p>` : ''}
+    ${thaw && !thaw.error ? `<div class="sec">${t('thaw.heading')}</div><p class="muted" style="font-size:13px">${t('thaw.info')}</p>
+    <div class="yzrow"><label style="display:flex;gap:10px;align-items:center;font-weight:600;flex:1"><input type="checkbox" ${thaw.on ? 'checked' : ''} onchange="thawSet({ on: this.checked })" style="width:24px;height:24px;margin:0;flex:none">${t('thaw.switch')}</label>
+      <input type="time" value="${esc(thaw.time)}" aria-label="${t('thaw.time')}" onchange="this.value && thawSet({ time: this.value })" style="width:auto"></div>
+    ${thaw.channels ? '' : `<p class="muted" style="font-size:13px">${t('thaw.noChannel')}</p>`}` : ''}
     <div class="row2">${on ? `<button class="btn" onclick="pushTest()">${t('push.test')}</button>` : ''}<button class="btn ghost" onclick="settingsSheet()">${t('common.back')}</button></div>`;
   $('#sheet').classList.add('on');
+}
+async function thawSet(b) {  // for the whole household
+  const r = await api('household/thaw', b).catch(offline);
+  if (r.error) { toast(r.error); return notifSheet(); }
+  toast(r.on ? t('thaw.on', { time: r.time }) : t('thaw.off'));
 }
 async function pushToggle(on) {
   // iOS asks for the permission only in direct reaction to the tap: requestPermission() comes before any other await
@@ -4366,7 +4381,40 @@ function homeMealRow(e) {
 function homeDay(day, label, empty) {
   const es = HOME.entries.filter(e => e.date === day && !isPrep(e));
   return `<div class="hcard"><h4>${label} <small>${weekday(day)} ${dd(day)}</small></h4>${es.length ? es.map(homeMealRow).join('') :
-    `<p class="muted">${empty}</p><button class="btn ghost" onclick="show('week')">${t('home.openWeek')}</button>`}</div>`;
+    `<p class="muted">${empty}</p>`}${day === HOME.w1.heute && !es.some(e => e.typ === 'lunch' || e.typ === 'dinner') ? `<button class="btn" onclick="tonSheet()">${t('ton.ask')}</button>` : ''}${
+    es.length ? '' : `<button class="btn ghost" onclick="show('week')">${t('home.openWeek')}</button>`}</div>`;
+}
+// ----- What do we eat today? Three dishes at a time, without AI (#112) -----
+let TON = null;  // runden, i (round on screen), typ
+const TON_ART = { vorrat: '🧊', schrank: '🥫', schnell: '⚡', rezept: '📖' };
+async function tonSheet() {
+  const [r] = await Promise.all([fetch('api/heute' + (areaOn('pantry') ? '' : '?vorrat=0')).then(json).catch(offline),
+    HH ? null : fetch('api/household').then(json).then(h => { HH = h; }).catch(() => {})]);
+  if (r.error) return toast(r.error);
+  TON = { ...r, i: 0, typ: new Date().getHours() < 14 ? 'lunch' : 'dinner' };
+  tonDraw();
+}
+function tonDraw() {
+  const T = TON, l = T.runden[T.i] || [];
+  const about = x => x.art === 'vorrat' ? [t('ton.free', { what: fzAmt(x.frei, x.einheit) }), x.haltbar_bis && esc(shelfLife(x)[1])]
+    : [x.minuten && mins(x.minuten), x.bewertung && '★ ' + x.bewertung, x.kcal && Math.round(x.kcal) + ' kcal'];
+  $('#sheetIn').innerHTML = `<h3>${t('ton.ask')}</h3>
+    ${l.length ? `<div class="pick">${['lunch', 'dinner'].map(k => `<button class="${T.typ === k ? 'on' : ''}" onclick="TON.typ='${k}';tonDraw()">${mealIcon(k)} ${mealType(k)}</button>`).join('')}</div>
+    <div class="ton">${l.map((x, i) => `<div class="hmeal"><div class="th" onclick="tonOpen(${i})" style="${x.bild ? `background-image:url('${recipeImg(x.id)}')` : ''}">${x.bild ? '' : TON_ART[x.art]}</div>
+      <div class="n" onclick="tonOpen(${i})"><small>${TON_ART[x.art]} ${t('ton.' + x.art)}</small><b>${esc(x.name)}</b><small>${about(x).filter(Boolean).join(' · ')}</small>
+        ${x.fehlt && x.fehlt.length ? `<small>${t('ideas.missing', { list: esc(x.fehlt.join(', ')) })} <a href="#" onclick="event.stopPropagation();ideaToList(${jsq(x.slug)}, tonPeople());return false">${t('ton.toList')}</a></small>` : ''}</div>
+      <button class="btn" onclick="tonTake(${i}, this)">${t('ton.take')}</button></div>`).join('')}</div>` : `<p class="muted">${t('ton.none')}</p>`}
+    <div class="row2">${T.runden.length > 1 ? `<button class="btn ghost" onclick="TON.i=(TON.i+1)%TON.runden.length;tonDraw()">${t('ton.more')}</button>` : ''}<button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div>`;
+  $('#sheet').classList.add('on');
+}
+const tonPeople = () => (HH && HH.people_count) || 1;
+async function tonOpen(i) { const x = TON.runden[TON.i][i]; if (x.slug) { await closeSheet(); openRecipe(x.slug, tonPeople()); } }
+async function tonTake(i, b) {  // today, one portion for everybody; from the freezer at most what is free
+  const x = TON.runden[TON.i][i], when = { datum: isoD(new Date()), typ: TON.typ }; b.disabled = true;
+  const r = await (x.art === 'vorrat' ? api('vorrat/plan', { ...when, vorrat_id: x.vorrat_id, n: Math.min(tonPeople(), x.frei) }) : api(`rezepte/${x.slug}/plan`, { ...when, portionen: tonPeople() })).catch(offline);
+  if (r.error) { b.disabled = false; return toast(r.error); }
+  const rec = x.art !== 'vorrat' && (RECIPES || []).find(y => y.slug === x.slug); if (rec) rec.zuletzt = when.datum;
+  closeSheet(); toast(t('ton.done', { name: x.name })); WEEK = null; loadHome();
 }
 function homeWhen(day, today) {
   const n = Math.round((dObj(day) - dObj(today)) / 864e5);

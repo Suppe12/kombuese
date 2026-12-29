@@ -436,6 +436,11 @@ get("/api/household/sharing", "households", "Recipe pool and own web search of t
 post("/api/household/sharing", "households", "Switch the recipe pool or the own web search for this household: every member may, "
      "also when the operator manages the household's AI (signed in in the app, not with a token)",
      body=obj({"pool": b(), "own_search": b()}), example={"pool": False}, ok=SHARING)
+THAW = obj({"on": b(), "time": s("HH:MM, local time of the server (`TZ`)"), "channels": i("Channels that are set up; without one nothing is sent")})
+get("/api/household/thaw", "households", "Thaw reminder of this household", ok=THAW)
+post("/api/household/thaw", "households", "Switch the thaw reminder or set its time: every member may (signed in in the app, not with a token)",
+     desc="One message in the evening when the week plan takes something out of the freezer tomorrow.",
+     body=obj({"on": b(), "time": s("HH:MM")}), example={"on": True, "time": "19:00"}, ok=THAW)
 post("/api/members/{user_id}", "households", "Display name and preferences of a member",
      desc="Your own; admins with a session also any member's.", body=ref("MemberPrefs"), example={"diet": "vegetarian"}, ok=obj())
 get("/api/households", "households", "All households of the installation", access="instance",
@@ -643,6 +648,14 @@ post("/api/vorrat/plan", "week", "Plan a meal from the freezer",
      body=obj({"vorrat_id": i("Freezer entry"), "n": n("Amount for everybody together, default 1"), "datum": DATE, "typ": MEAL_TYPE, "text": s(),
                "jetzt": b("true: eaten right away, reserved portions may be used too")}, ["vorrat_id", "datum", "typ"]),
      example={"vorrat_id": 1, "n": 1, "datum": "2026-12-28", "typ": "dinner"}, ok=obj({"ok": b(), "id": i("Plan entry"), "datum": DATE, "titel": s()}), errors=(404,))
+get("/api/heute", "week", "What do we eat today? Rounds of three dishes (no AI)",
+    desc="Per round one from the freezer (expires first), one from the pantry (most of it there) and a quick favourite (4 stars, up to 30 min); "
+         "other own recipes fill the gaps. Without what was eaten or planned yesterday to six days ahead and without disliked ingredients.",
+    query=[("vorrat", i(), "0: only recipes, leave freezer and pantry out")],
+    ok=obj({"runden": arr(arr(obj({"art": s(enum=["vorrat", "schrank", "schnell", "rezept"]), "slug": s(), "name": s(), "id": s("Recipe id, for the photo"),
+                                   "bild": b(), "kcal": nullable(n()), "minuten": nullable(i()), "bewertung": nullable(n()), "vorrat_id": i("Freezer entry, only vorrat"),
+                                   "frei": n("Portions that are not reserved, only vorrat"), "einheit": s(), "haltbar_bis": nullable(s()),
+                                   "fehlt": arr(s(), "Ingredients to buy, only schrank")})))}))
 post("/api/plan/{plan_id}/weg", "week", "Delete a plan entry", body=obj(), example={}, ok=obj({"ok": b(), "geloescht": b()}))
 get("/api/wochenplan", "week", "State of the AI week plan and its proposal", ok=obj({"status": STATE, "vorschlag": nullable(obj())}))
 post("/api/wochenplan", "week", "Ask for a week plan proposal (queues the AI job)",
