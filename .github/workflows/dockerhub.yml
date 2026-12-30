@@ -1,0 +1,46 @@
+# Copies a published version from ghcr.io to Docker Hub as suppe12/kombuese, with the same digests and the same
+# tags (1.2.3, 1.2, 1, latest). Runs after every release (release.yml), or by hand for a version that already exists.
+# Needs the secret DOCKERHUB_TOKEN (Docker Hub access token with Read & Write). Does nothing in forks.
+name: copy to Docker Hub
+
+on:
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
+    secrets:
+      DOCKERHUB_TOKEN: { required: false }
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Newest version, for example 2.2.0 (also becomes 2.2, 2 and latest)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    if: github.repository == 'Suppe12/kombuese'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: suppe12
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: copy and compare
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          V="${VERSION#v}"
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $V"; exit 1; }
+          SRC=ghcr.io/suppe12/kombuese DST=docker.io/suppe12/kombuese
+          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}'; }
+          WANT=$(digest "$SRC:$V")
+          docker buildx imagetools create -t "$DST:$V" -t "$DST:${V%.*}" -t "$DST:${V%%.*}" -t "$DST:latest" "$SRC@$WANT"
+          for t in "$V" "${V%.*}" "${V%%.*}" latest; do
+            GOT=$(digest "$DST:$t"); echo "$t $GOT"
+            [ "$GOT" = "$WANT" ] || { echo "Digest differs, expected $WANT"; exit 1; }
+          done
