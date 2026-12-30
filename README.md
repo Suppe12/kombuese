@@ -92,6 +92,12 @@ docker compose up -d
 Open http://localhost:9926 and create the first account (it becomes the admin), or restore a backup of another
 installation. Then set the household language under ⚙️ Settings → Household.
 
+Where to get it, the same version everywhere:
+
+- **GitHub:** `ghcr.io/suppe12/kombuese:2`, as in the example
+- **Docker Hub:** [`suppe12/kombuese:2`](https://hub.docker.com/r/suppe12/kombuese)
+- **Unraid:** [template for Community Apps](https://github.com/Suppe12/unraid-templates)
+
 ## Documentation
 
 - [Installation](docs/installation.md) – Docker, HTTPS, updating, command line, troubleshooting

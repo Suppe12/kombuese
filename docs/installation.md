@@ -30,6 +30,15 @@ All data lives in the data directory (`./data` in the example): the database `fo
 images in `img/`, recipe images in `rezeptbilder/`, safety backups in `backups/`, and `secret.key` unless you set
 `KOMBUESE_SECRET_KEY`.
 
+The example uses the image from GitHub, `ghcr.io/suppe12/kombuese:2`. The same image is on
+[Docker Hub](https://hub.docker.com/r/suppe12/kombuese) as `suppe12/kombuese:2`.
+
+## Unraid
+
+There is a [template for Community Apps](https://github.com/Suppe12/unraid-templates). If the **Apps** tab does not find
+*kombuese* yet, the catalog has not picked it up. The data goes to `/mnt/user/appdata/kombuese`; the PDF and Whisper
+containers are optional and have to be added separately.
+
 ## Without Docker
 
 Python 3.13 (the version the Docker image uses and the tests run on):
