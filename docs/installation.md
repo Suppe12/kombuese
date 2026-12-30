@@ -41,7 +41,7 @@ containers are optional and have to be added separately.
 
 ## Without Docker
 
-Python 3.13 (the version the Docker image uses and the tests run on):
+Python 3.15 (the version the Docker image uses and the tests run on):
 
 ```sh
 pip install "anthropic>=1,<2"        # only for Claude via the Anthropic API

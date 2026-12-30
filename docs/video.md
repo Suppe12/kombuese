@@ -102,8 +102,8 @@ Video sites change often, and then yt-dlp needs an update. The image pins a vers
 
 - When a download fails (not for login walls or private videos), the app updates yt-dlp by itself, at most every
   12 hours: `pip install -U "yt-dlp[default]"` from PyPI into `<data>/tools/yt-dlp`, without root. That copy is used
-  from then on, also after a restart. Switch it off in the settings or with `KOMBUESE_YTDLP_AUTOUPDATE=false` if the
-  container should not install anything from the internet.
+  from then on, also after a restart, until an image brings a newer version or another Python.
+  Switch it off in the settings or with `KOMBUESE_YTDLP_AUTOUPDATE=false` if the container should not install anything from the internet.
 - **Settings → Video & Whisper → Update yt-dlp** does the same at once and shows the version.
 - Or build the image yourself with a newer pin (`build: .` instead of `image:` in the compose file):
   `docker compose build --build-arg YTDLP_VERSION=2026.12.01`.

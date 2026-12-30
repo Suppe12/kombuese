@@ -11,7 +11,7 @@ jobs:
   api-tests:
     runs-on: docker
     container:
-      image: python:3.13
+      image: python:3.15
     timeout-minutes: 15
     steps:
       - name: Node.js for actions/checkout

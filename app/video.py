@@ -219,19 +219,57 @@ def _tools_dir():
     return os.path.join(config.DATA, "tools", "yt-dlp")
 
 
+def _package_version(folder):
+    """yt_dlp/version.py → (2026, 12, 12), () if it cannot be read."""
+    try:
+        with open(os.path.join(folder, "version.py"), encoding="utf-8") as f:
+            m = re.search(r"__version__\s*=\s*['\"]([\d.]+)", f.read())
+        return tuple(int(x) for x in m.group(1).split(".") if x) if m else ()
+    except OSError:
+        return ()
+
+
+def _built_for_other_python(folder):
+    """True if compiled modules in there belong to another Python version (after an update of the image's Python)."""
+    here = f"{sys.version_info.major}{sys.version_info.minor}"
+    for _, _, files in os.walk(folder):
+        for name in files:
+            m = re.search(r"\.(?:cpython-|cp)(\d+)[^.]*\.(?:so|pyd)$", name)
+            if m and m.group(1) != here:
+                return True
+    return False
+
+
+def _image_ytdlp():
+    """Folder of the yt_dlp package that belongs to this Python (the one in the image), or None."""
+    try:
+        import importlib.util
+        spec = importlib.util.find_spec("yt_dlp")
+    except (ImportError, ValueError):
+        return None
+    return os.path.dirname(spec.origin) if spec and spec.origin else None
+
+
+def _use_copy():
+    """Take the updated copy in <data>/tools/yt-dlp? Only while it is newer than the one in the image and fits this Python."""
+    copy = os.path.join(_tools_dir(), "yt_dlp")
+    if not os.path.isdir(copy):
+        return False
+    image = _image_ytdlp()
+    if not image:
+        return True
+    return _package_version(copy) > _package_version(image) and not _built_for_other_python(_tools_dir())
+
+
 def ytdlp_cmd():
-    """→ (argv prefix, extra environment). An updated copy in <data>/tools/yt-dlp wins over the one in the image."""
+    """→ (argv prefix, extra environment). An updated copy in <data>/tools/yt-dlp wins over an older one in the image."""
     own = _env("KOMBUESE_YTDLP")
     if own:
         return shlex.split(own), {}
-    if os.path.isdir(os.path.join(_tools_dir(), "yt_dlp")):
+    if _use_copy():
         return [sys.executable, "-m", "yt_dlp"], {"PYTHONPATH": _tools_dir()}
-    try:
-        import importlib.util
-        if importlib.util.find_spec("yt_dlp"):
-            return [sys.executable, "-m", "yt_dlp"], {}
-    except (ImportError, ValueError):
-        pass
+    if _image_ytdlp():
+        return [sys.executable, "-m", "yt_dlp"], {}
     exe = shutil.which("yt-dlp")
     return ([exe], {}) if exe else (None, {})
 
@@ -315,7 +353,7 @@ def status():
     """For the settings page: programs and versions."""
     s = settings()
     cmd, _ = ytdlp_cmd()
-    return {"ytdlp": ytdlp_version() if cmd else None, "ytdlp_own": os.path.isdir(os.path.join(_tools_dir(), "yt_dlp")),
+    return {"ytdlp": ytdlp_version() if cmd else None, "ytdlp_own": not _env("KOMBUESE_YTDLP") and _use_copy(),
             "ffmpeg": ffmpeg_version(), "whisper_api": _detected.get(s["whisper_url"]) if s["whisper_url"] else None,
             "last_update": _update["last"]}
 

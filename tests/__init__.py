@@ -4,7 +4,7 @@ Run everything from the repository root:
 
     python -m unittest discover tests -v
 
-(`python -m unittest` without arguments works too.) Python 3.13 is the reference version, as in the Dockerfile.
+(`python -m unittest` without arguments works too.) Python 3.15 is the reference version, as in the Dockerfile.
 
 How it works: every test class starts its own `app/server.py` as a subprocess on a free port, with a fresh temporary
 data directory (KOMBUESE_DATA) and its own KOMBUESE_SECRET_KEY, waits for /api/version and stops the server
