@@ -1,4 +1,4 @@
 # Python packages of the Docker image (Dockerfile). The app itself runs on the standard library.
 # Exact versions, so every build is the same and Dependabot can propose updates (.github/dependabot.yml).
-anthropic==1.17.0
+anthropic==2.25.0
 yt-dlp[default]==2026.12.12

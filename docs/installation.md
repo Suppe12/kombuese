@@ -44,7 +44,7 @@ containers are optional and have to be added separately.
 Python 3.15 (the version the Docker image uses and the tests run on):
 
 ```sh
-pip install "anthropic>=1,<2"        # only for Claude via the Anthropic API
+pip install "anthropic>=2,<3"        # only for Claude via the Anthropic API
 pip install "yt-dlp[default]"         # only for recipes from videos, plus ffmpeg from your system (docs/video.md)
 KOMBUESE_DATA=./data KOMBUESE_URLS=http://localhost:9926 python app/server.py
 ```

@@ -2,6 +2,10 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## Unreleased
+- Updated foundation: Python 3.15, Anthropic package 2.25 and yt-dlp 2026.12.12
+- Videos: after an update of Kombüse the newer yt-dlp version is used again. Until now a copy the app had updated earlier stayed active, even when it was older
+
 ## 2.2.1 – 2026-12-30
 - Security: a crafted link to the sign-in page could lead to another website after signing in. Now it always leads into your own Kombüse
 - A very long ingredient line with a line break could slow the server down

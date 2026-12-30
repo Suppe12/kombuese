@@ -2,6 +2,10 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## Noch nicht veröffentlicht
+- Unterbau erneuert: Python 3.15, Anthropic-Paket 2.25 und yt-dlp 2026.12.12
+- Videos: Nach einem Update der Kombüse gilt wieder die neuere yt-dlp-Version. Bisher blieb eine früher selbst aktualisierte Kopie aktiv, auch wenn sie älter war
+
 ## 2.2.1 – 2026-12-30
 - Sicherheit: Ein präparierter Link auf die Anmeldeseite konnte nach dem Anmelden auf eine fremde Seite führen. Jetzt geht es immer in die eigene Kombüse
 - Eine sehr lange Zutatenzeile mit Zeilenumbruch konnte den Server ausbremsen
