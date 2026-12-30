@@ -1,7 +1,7 @@
 # Kombüse: self-hosted kitchen app. Python standard library, plus the Anthropic SDK for AI runs with Claude. No build step.
 # Video import (docs/video.md): ffmpeg, yt-dlp (pinned in requirements.txt; sites change often, so the app can update it into
 # the data directory, Settings → Video & Whisper) and QuickJS as the JavaScript runtime yt-dlp needs for YouTube.
-FROM python:3.13-alpine
+FROM python:3.15-alpine
 # only to build with another yt-dlp than the one in requirements.txt
 ARG YTDLP_VERSION=
 
