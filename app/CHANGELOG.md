@@ -2,6 +2,10 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
+## 2.2.1 – 2026-12-30
+- Sicherheit: Ein präparierter Link auf die Anmeldeseite konnte nach dem Anmelden auf eine fremde Seite führen. Jetzt geht es immer in die eigene Kombüse
+- Eine sehr lange Zutatenzeile mit Zeilenumbruch konnte den Server ausbremsen
+
 ## 2.2.0 – 2026-12-30
 - Neu: Gefrierschrank, Wochenplan und Essen gehören jetzt zusammen. Tippe im Vorrat auf etwas Eingefrorenes und trag es gleich als gegessen ein (auch in Yazio) oder leg es auf einen Tag. Eingeplante Portionen sind reserviert, der Vorrat zeigt „2 eingeplant“
 - Neu: Die Woche lässt sich von Hand planen. Jeder Tag hat ein **＋**, zur Auswahl stehen deine Rezepte und was im Gefrierschrank liegt

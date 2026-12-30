@@ -120,7 +120,9 @@ async function submitLogin(e) {
 // ?next= from the server: the page you wanted before signing in (only paths of this installation)
 function nextPage() {
   const n = new URLSearchParams(location.search).get('next') || '';
-  return /^\/(?![\/\\])[^\\]*$/.test(n) && !/^\/(login|setup|auth\/)/.test(n) ? n : './';
+  if (!/^\/(?![\/\\])[^\\]*$/.test(n) || /^\/(login|setup|auth\/)/.test(n)) return './';
+  // the browser drops tabs and line breaks in an address ("/<tab>/evil" is "//evil"), so its own reading of it decides
+  try { const u = new URL(n, location.origin); return u.origin === location.origin ? u.href : './'; } catch (e) { return './'; }
 }
 async function restoreBackup(e) {
   e.preventDefault(); $('#berror').textContent = '';

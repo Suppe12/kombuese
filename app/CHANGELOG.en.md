@@ -2,6 +2,10 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
+## 2.2.1 – 2026-12-30
+- Security: a crafted link to the sign-in page could lead to another website after signing in. Now it always leads into your own Kombüse
+- A very long ingredient line with a line break could slow the server down
+
 ## 2.2.0 – 2026-12-30
 - New: freezer, week plan and eating belong together now. Tap something frozen in the pantry and log it as eaten right away (in Yazio too) or put it on a day. Planned servings are reserved, the pantry shows "2 planned"
 - New: plan the week by hand. Every day has a **＋** with your recipes and what is in the freezer

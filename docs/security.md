@@ -69,6 +69,17 @@ escaping, CSRF protection, rate limits and the SSRF filter held. Found and fixed
 | 16 | Low | **yt-dlp update by any household admin.** `POST /api/video/update` installs from PyPI into the data directory all households share. | Instance admins only. | `SecondHouseholdTest.test_ytdlp_update_only_for_the_operator` |
 | 17 | Low | **Wrong JSON types.** An array or text instead of an object, a text instead of a list (`notizen`, `zeiten`, `zutaten`, `dislikes` …), `"zwei"` for a number: 500 with the Python error text, in the account routes even a dropped connection with a traceback in the log. | `body()` only takes a JSON object (cards also an array of objects), bad JSON and numbers are a 400, the recipe and card fields are checked by type, unexpected errors are a 500 without internals (details in the log). | `InputTest` |
 
+## CodeQL 2026-12-30
+
+First scan of version 2.2.0 with CodeQL, 22 alerts. Every alert was checked in the code and, where it made sense, tried
+on a running installation. Two were real and are fixed in 2.2.1, the others are false positives or concern only tests
+and helper scripts.
+
+| # | Severity | Finding | Fix | Test |
+|---|---|---|---|---|
+| 18 | Medium | **Open redirect after sign-in.** `/login?next=/%09/evil.example` passed the check of `next`; browsers drop the tab, so the address became `//evil.example`. Someone who opened such a link and signed in landed on a foreign page (phishing). The redirect carried no session and no data. | The browser's own reading of the address decides, and only this origin is allowed (`nextPage()` in `login.html`). | `tests/test_login_next.py` |
+| 19 | Low | **Slow ingredient line.** A very long line of digits with a line break (signed-in members only) took quadratic time in a regular expression. | The expression now always matches (`store._LINE`). | `InputTest.test_line_break_in_an_ingredient_is_quick` |
+
 ## Accepted risks
 
 | Risk | Why accepted |

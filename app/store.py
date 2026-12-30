@@ -453,7 +453,8 @@ def _quantity(t):
 
 
 # quantity first (not for „8-Kräuter-Mischung“: a number with a hyphen and a letter is part of the name)
-_LINE = re.compile(r"^\s*(?:((?:\d+(?:[.,]\d+)?\s*)?[½⅓⅔¼¾⅛]|(?:\d+\s+)?\d+\s*/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)(?!-\D))?\s*(.*)$")
+# re.S: with a line break in the text there was no match, and trying took quadratic time (CodeQL, 2026-12-30)
+_LINE = re.compile(r"^\s*(?:((?:\d+(?:[.,]\d+)?\s*)?[½⅓⅔¼¾⅛]|(?:\d+\s+)?\d+\s*/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)(?!-\D))?\s*(.*)$", re.S)
 
 
 def parse_line(t):

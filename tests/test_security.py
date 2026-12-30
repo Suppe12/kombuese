@@ -160,6 +160,16 @@ class InputTest(ServerTestCase):
         self.assertEqual([x["text"] for x in r["schritte"]], ["Rühren"])
         self.assertEqual(r["notizen"][0]["text"], "nur Text")
 
+    def test_line_break_in_an_ingredient_is_quick(self):
+        """CodeQL 2026-12-30: with a line break in it, a long line of digits kept the server busy for minutes."""
+        line = "1" * 20000 + " " * 20000 + "1" * 20000 + "a\nx"
+        t = time.monotonic()
+        self.admin.post("/api/rezepte", {"name": "Lange Zeile", "zutaten": [line]})
+        self.assertLess(time.monotonic() - t, 5)
+        d = self.ok(self.admin.post("/api/rezepte", {"name": "Umbruch", "zutaten": ["200 g Mehl\ngesiebt"]}))
+        z = self.ok(self.admin.get("/api/rezepte/" + d["slug"]))["zutaten"][0]
+        self.assertEqual((z["menge"], z["einheit"]), (200, "g"))
+
     def test_nan_never_reaches_the_app(self):
         """portionen "nan" was stored as NaN; the recipe list then was no valid JSON and the app showed no recipes."""
         self.ok(self.admin.post("/api/rezepte", {"name": "Keine Zahl", "portionen": "nan", "naehrwerte": {"kcal": "inf"}}))
