@@ -13,7 +13,9 @@ ENV PYTHONUNBUFFERED=1 \
     TZ=Europe/Berlin
 
 COPY requirements.txt /tmp/requirements.txt
-RUN apk add --no-cache tzdata ffmpeg quickjs \
+# upgrade: security fixes of Alpine that the base image does not have yet
+RUN apk upgrade --no-cache \
+ && apk add --no-cache tzdata ffmpeg quickjs \
  && pip install --no-cache-dir -r /tmp/requirements.txt \
  && if [ -n "$YTDLP_VERSION" ]; then pip install --no-cache-dir "yt-dlp[default]==${YTDLP_VERSION}"; fi \
  && adduser -D -u 1000 kombuese \

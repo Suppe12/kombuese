@@ -3,7 +3,7 @@
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
 ## Noch nicht veröffentlicht
-- Unterbau erneuert: Python 3.15, Anthropic-Paket 2.25 und yt-dlp 2026.12.12
+- Unterbau erneuert: Python 3.15, Anthropic-Paket 2.25 und yt-dlp 2026.12.12, dazu die neuesten Sicherheitskorrekturen von Alpine
 - Videos: Nach einem Update der Kombüse gilt wieder die neuere yt-dlp-Version. Bisher blieb eine früher selbst aktualisierte Kopie aktiv, auch wenn sie älter war
 
 ## 2.2.1 – 2026-12-30

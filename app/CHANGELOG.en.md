@@ -3,7 +3,7 @@
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
 ## Unreleased
-- Updated foundation: Python 3.15, Anthropic package 2.25 and yt-dlp 2026.12.12
+- Updated foundation: Python 3.15, Anthropic package 2.25 and yt-dlp 2026.12.12, plus the latest security fixes from Alpine
 - Videos: after an update of Kombüse the newer yt-dlp version is used again. Until now a copy the app had updated earlier stayed active, even when it was older
 
 ## 2.2.1 – 2026-12-30
