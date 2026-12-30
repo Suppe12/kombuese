@@ -3,6 +3,14 @@
 How Kombüse protects a household's data, what the review before the first public release (2026-11-25) found, what was
 fixed and which risks are accepted. How to report a problem: [SECURITY.md](../SECURITY.md).
 
+## Independent review wanted
+
+Everything below comes from the project's own reviews (2026-11-25 and 2026-12-12) and from CodeQL, which scans every
+change. Nobody outside the project has reviewed Kombüse yet. If you would like to: the threat model and the accepted
+risks are a good start, a demo installation is up in a minute
+([Try it](../README.md#try-it)), and [SECURITY.md](../SECURITY.md) says how to report a finding. Please test only your
+own installation. Reviewers are credited here with date and scope if they want to be.
+
 ## Threat model
 
 Kombüse runs on a home server, often behind a reverse proxy, sometimes reachable from the internet. It is built for one

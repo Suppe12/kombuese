@@ -98,8 +98,8 @@ If you open Kombüse without HTTPS from an address outside your home network, th
 to this section.
 
 **Security status:** Kombüse has sign-in, CSRF protection, a rate limit on sign-in, encrypted credentials and SSRF
-protection, but it has not had an external review. Prefer a trusted network or VPN over exposing it directly to the
-internet.
+protection. The project has reviewed and penetration-tested its own code ([findings and fixes](security.md));
+an independent external review is still open. Prefer a trusted network or VPN over exposing it directly to the internet.
 
 ## Updating
 

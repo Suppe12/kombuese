@@ -7,9 +7,10 @@ what you like, using Claude, a local model or your own agent.
 **The name:** *Kombüse* [kɔmˈbyːzə], roughly “kom-BÜ-zuh”, is German for a ship's galley, the small kitchen on board.
 The *ü* sounds like the *u* in French *tu*; without umlauts it is written *kombuese*, as in this repository.
 
-> **Status:** young. Kombüse runs daily in one home. It has sign-in, CSRF and SSRF protection and encrypted
-> credentials, but has not had an external review yet: prefer a trusted network or VPN over exposing it directly to
-> the internet.
+> **Status:** in daily use and actively developed. The project has reviewed and penetration-tested its own code
+> ([what was found and fixed](docs/security.md)), and CodeQL scans every change. An independent external review is
+> still open ([help is welcome](docs/security.md#independent-review-wanted)), so prefer a trusted network or VPN over
+> exposing Kombüse directly to the internet.
 
 <p>
   <img src="docs/screenshots/phone-home.webp" alt="Start page" width="200">
