@@ -97,8 +97,8 @@ An empty Whisper address in the app falls back to `KOMBUESE_WHISPER_URL`.
 
 ## yt-dlp updates
 
-Video sites change often, and then yt-dlp needs an update. The image pins a version (build argument
-`YTDLP_VERSION` in the Dockerfile). On top of that:
+Video sites change often, and then yt-dlp needs an update. The image pins a version
+(`requirements.txt`, the build argument `YTDLP_VERSION` overrides it). On top of that:
 
 - When a download fails (not for login walls or private videos), the app updates yt-dlp by itself, at most every
   12 hours: `pip install -U "yt-dlp[default]"` from PyPI into `<data>/tools/yt-dlp`, without root. That copy is used

@@ -1,0 +1,20 @@
+# Dependabot: once a month one bundled pull request each for the Python packages, the Python image and the GitHub Actions.
+# Security updates come at any time. New major versions of Python packages get a pull request of their own.
+# main is mirrored from another repository: do not merge here, the change is taken over there after testing the image.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: {interval: monthly, time: "06:00", timezone: Europe/Berlin}
+    groups:
+      python-packages:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: monthly, time: "06:00", timezone: Europe/Berlin}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly, time: "06:00", timezone: Europe/Berlin}
+    groups:
+      github-actions:
+        patterns: ["*"]

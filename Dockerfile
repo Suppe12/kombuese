@@ -1,8 +1,9 @@
 # Kombüse: self-hosted kitchen app. Python standard library, plus the Anthropic SDK for AI runs with Claude. No build step.
-# Video import (docs/video.md): ffmpeg, yt-dlp (pinned; sites change often, so the app can update it into the data
-# directory, Settings → Video & Whisper) and QuickJS as the JavaScript runtime yt-dlp needs for YouTube.
+# Video import (docs/video.md): ffmpeg, yt-dlp (pinned in requirements.txt; sites change often, so the app can update it into
+# the data directory, Settings → Video & Whisper) and QuickJS as the JavaScript runtime yt-dlp needs for YouTube.
 FROM python:3.13-alpine
-ARG YTDLP_VERSION=2026.11.23
+# only to build with another yt-dlp than the one in requirements.txt
+ARG YTDLP_VERSION=
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -11,8 +12,10 @@ ENV PYTHONUNBUFFERED=1 \
     KOMBUESE_SECRETS=/secrets \
     TZ=Europe/Berlin
 
+COPY requirements.txt /tmp/requirements.txt
 RUN apk add --no-cache tzdata ffmpeg quickjs \
- && pip install --no-cache-dir "anthropic>=1,<2" "yt-dlp[default]==${YTDLP_VERSION}" \
+ && pip install --no-cache-dir -r /tmp/requirements.txt \
+ && if [ -n "$YTDLP_VERSION" ]; then pip install --no-cache-dir "yt-dlp[default]==${YTDLP_VERSION}"; fi \
  && adduser -D -u 1000 kombuese \
  && mkdir -p /data /secrets \
  && chown kombuese:kombuese /data
