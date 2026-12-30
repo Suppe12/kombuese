@@ -35,6 +35,7 @@ import households
 import i18n
 import integrations
 import jobs
+import stockcheck
 import store
 import mcpserver
 import netsafe
@@ -43,9 +44,11 @@ import nutrition
 import openapi
 import pool
 import push
+import putaway
 import recipes
 import pantry
 import photos
+import places
 import scrape
 import share
 import cookbooks
@@ -1134,7 +1137,8 @@ class H(BaseHTTPRequestHandler):
                     return True
                 b = self.body()
                 try:
-                    self.send(200, expiry.save({**({"on": b["on"] is True} if "on" in b else {}), **{k: b[k] for k in ("days", "time") if k in b}}))
+                    self.send(200, expiry.save({**({"on": b["on"] is True} if "on" in b else {}), **({"ask": b["ask"] is True} if "ask" in b else {}),
+                                                 **{k: b[k] for k in ("days", "time", "check") if k in b}}))
                 except store.Error as e:
                     self.send(400, {"error": str(e)})
             else:
@@ -1301,9 +1305,19 @@ class H(BaseHTTPRequestHandler):
                 check_purchases_in_background()
                 return self.send(200, pantry.overview())
             if p == "/api/haltbarkeit":  # expired, soon or this month: cupboard, freezer, blocks (#113)
-                return self.send(200, {**expiry.soon(), "friedhof": graveyard.count()})
+                check_purchases_in_background()  # the start page shows what waits to be put away
+                return self.send(200, {**expiry.soon(), "friedhof": graveyard.count(), "einraeumen": putaway.waiting(), "check": stockcheck.due()})
+            if p == "/api/schrank/check":  # a look into one place: ?ort=
+                try:
+                    return self.send(200, stockcheck.look(q.get("ort", [""])[0]))
+                except store.Error as e:
+                    return self.send(400, {"error": str(e)})
+            if p == "/api/einraeumen":  # what was bought and waits to be put away (#114)
+                return self.send(200, putaway.overview())
             if p == "/api/friedhof":  # what was thrown away
                 return self.send(200, graveyard.overview())
+            if p == "/api/schrank/vorschlag":  # where something goes and how long it keeps there: ?name=
+                return self.send(200, pantry.suggest(q.get("name", [""])[0], q.get("kategorie", [""])[0]))
             if p == "/api/schrank/rezepte":  # own recipes by what is in cupboard and freezer (no AI)
                 try:
                     return self.send(200, pantry.cookable(int(q.get("limit", ["30"])[0] or 30)))
@@ -1589,22 +1603,38 @@ class H(BaseHTTPRequestHandler):
                 images = photos.decode(b.get("bilder"))
                 key, meta = photos.save(images)
                 st = {"state": "requested", "requested": now(), "hinweis": str(b.get("hinweis") or "").strip()[:300],
-                      "bilder": meta, "bilder_key": key, "art": "teller" if b.get("art") == "teller" else "rezept"}
+                      "bilder": meta, "bilder_key": key, "art": b["art"] if b.get("art") in ("teller", "bon") else "rezept"}
                 with lock, db() as con:
                     meta_set(con, "fotoimport", st)
                 jobs.wake()
                 return self.send(200, photos.public(st))
+            if p == "/api/fotoimport/bon":  # from the run: what was bought, [{text, name, menge, einheit, kategorie, sicher}]
+                with db() as con:
+                    cur = meta_get(con, "fotoimport", {"state": "idle"})
+                if cur.get("state") != "running" or cur.get("art") != "bon":
+                    return self.send(409, {"error": "Es läuft kein Kassenzettel"})
+                n = putaway.add_receipt(b.get("posten"))
+                with lock, db() as con:
+                    meta_set(con, "fotoimport", {**cur, "state": "done", "note": "", "changed": now()})
+                photos.clear()
+                return self.send(200, {"ok": True, "posten": n})
             if p == "/api/fotoimport/state":
                 with lock, db() as con:
                     cur = meta_get(con, "fotoimport", {"state": "idle"})
+                    if cur.get("art") == "bon" and cur.get("state") == "done":  # /api/fotoimport/bon ended it already
+                        return self.send(200, photos.public(cur))
                     cur.update({k: str(b.get(k) or "")[:300] for k in ("state", "note", "slug", "name")}, changed=now())
                     note = cur["note"]
+                    if cur.get("art") == "bon" and cur["state"] == "done":  # a receipt ends with /api/fotoimport/bon
+                        cur["state"] = "failed"
                     if cur["state"] == "failed" and (note.startswith("NO_IMAGE") or ai.NO_VISION in note):
                         cur["grund"], cur["note"] = "vision", re.sub(r"^NO_IMAGE[:\s]*", "", note)
                     elif cur["state"] == "failed" and note.startswith("NO_RECIPE"):
                         cur["grund"], cur["note"] = "kein_rezept", re.sub(r"^NO_RECIPE[:\s]*", "", note)
                     elif cur["state"] == "failed" and note.startswith("NO_DISH"):
                         cur["grund"], cur["note"] = "kein_gericht", re.sub(r"^NO_DISH[:\s]*", "", note)
+                    elif cur["state"] == "failed" and note.startswith("NO_RECEIPT"):
+                        cur["grund"], cur["note"] = "kein_bon", re.sub(r"^NO_RECEIPT[:\s]*", "", note)
                     meta_set(con, "fotoimport", cur)
                 if cur["state"] not in ("requested", "running"):
                     if cur["state"] == "done" and cur.get("slug"):
@@ -1850,14 +1880,23 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, recipes.schedule(m.group(1), str(b.get("datum") or ""), str(b.get("typ") or ""), portions))
                 except shopping.Error as e:
                     return self.send(502, {"error": str(e)})
-            if p.startswith(("/api/schrank", "/api/barcode", "/api/friedhof")):
+            if p.startswith(("/api/schrank", "/api/barcode", "/api/friedhof", "/api/einraeumen")):
                 try:
                     if p == "/api/schrank":  # {name, menge, einheit, kategorie, notiz, haltbar_bis}
                         return self.send(200, pantry.add(b.get("name"), b.get("menge"), b.get("einheit") or "", b.get("kategorie"), b.get("notiz") or "",
-                                                         b.get("haltbar_bis")))
+                                                         b.get("haltbar_bis"), b.get("ort"), bool(b.get("ca"))))
+                    m = re.fullmatch(r"/api/schrank/(\d+)/ort", p)
+                    if m:  # freeze, thaw, put elsewhere: {ort, haltbar_bis, menge, neu}
+                        return self.send(200, pantry.move(int(m.group(1)), b))
                     m = re.fullmatch(r"/api/schrank/(\d+)", p)
                     if m:  # {menge, einheit, leer, notiz, haltbar_bis | chargen}
                         return self.send(200, pantry.change(int(m.group(1)), b))
+                    if p == "/api/schrank/check":  # {ort}: looked through
+                        return self.send(200, stockcheck.done(b.get("ort")))
+                    if p == "/api/einraeumen":  # {quelle, posten, weg, nr}
+                        return self.send(200, putaway.put_away(b))
+                    if p == "/api/einraeumen/verwerfen":  # {quelle: bring | bon, nie}
+                        return self.send(200, putaway.drop(b))
                     if p == "/api/friedhof":  # {quelle, id, menge, haltbar_bis} or by hand {quelle: hand, name, menge, einheit, haltbar_bis}
                         return self.send(200, graveyard.bury(b))
                     m = re.fullmatch(r"/api/friedhof/(\d+)/zurueck", p)
@@ -1881,7 +1920,8 @@ class H(BaseHTTPRequestHandler):
                         return self.send(200, pantry.check_purchases(shopping.bring_state, force=True) or {"gebucht": []})
                     if p == "/api/barcode":  # {code, zutat, menge, einheit, aktion: rein|leer|merken, kategorie, produkt, marke}
                         return self.send(200, pantry.book_barcode(b.get("code"), b.get("zutat"), b.get("menge"), b.get("einheit"),
-                                                                     b.get("aktion") or "merken", b.get("kategorie"), b.get("produkt") or "", b.get("marke") or "", b.get("haltbar_bis")))
+                                                                     b.get("aktion") or "merken", b.get("kategorie"), b.get("produkt") or "", b.get("marke") or "", b.get("haltbar_bis"),
+                                                                     b.get("ort"), bool(b.get("ca"))))
                 except (store.Error, ValueError) as e:
                     return self.send(400, {"error": str(e)})
                 except shopping.Error as e:
@@ -1983,6 +2023,8 @@ class H(BaseHTTPRequestHandler):
                         return self.send(400, {"error": "name und anzahl > 0"})
                     f.setdefault("eingefroren", now()[:10])
                     f["geaendert"] = now()
+                    if isinstance(b.get("id"), int) and b["id"] > 0 and not con.execute("SELECT 1 FROM vorrat WHERE id=?", (b["id"],)).fetchone():
+                        f["id"] = b["id"]  # undo: plan entries still point to it
                     con.execute(f"INSERT INTO vorrat({','.join(f)}) VALUES({','.join('?' * len(f))})", tuple(f.values()))
                     return self.send(200, freezer.overview(con))
                 m = re.fullmatch(r"/api/vorrat/(\d+)", p)
@@ -2504,6 +2546,8 @@ def init_household():
     freezer.init()
     integrations.init()
     pantry.init()
+    places.init()
+    putaway.init()
     graveyard.init()
     ai.init()
     household.init()

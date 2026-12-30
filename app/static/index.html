@@ -409,7 +409,10 @@ ul.ing li.sub { border: 0; padding-top: 12px; font-weight: 700; font-size: 13px;
 .item.done .nm b, .item.done .qty { text-decoration: line-through; color: var(--muted); }
 .shopbar { padding: 8px 16px 14px; }
 .shopbar .btn { width: 100%; font-size: 16px; }
-.shopbar .btn + .muted { text-align: center; margin-top: 6px; }
+.shopbar .row2 { display: flex; gap: 8px; margin: 8px 0 0; }
+.shopbar .row2 .btn { flex: 1; min-width: 0; padding-left: 8px; padding-right: 8px; }
+.shopbar .row2:first-child { margin: 0; }
+.shopbar .row2 + .muted, .shopbar .btn + .muted { text-align: center; margin-top: 6px; }
 .muted { color: var(--muted); font-size: 13px; }
 
 /* Saved list */
@@ -488,6 +491,21 @@ header h1 { cursor: pointer; }
 .hcard .btn { width: 100%; }
 .hexp .hmeal { cursor: pointer; }
 .hexp > p { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
+#pantry > .ptabs { margin: 0 0 10px; gap: 5px; }
+.ptabs button { padding: 6px 0 7px; font-size: 12px; min-width: 0; }
+.ptabs i { display: block; font-style: normal; font-size: 18px; line-height: 1.25; }
+#where .pick { margin: 4px 0; }
+#where .pick button { padding: 7px 10px; }
+.vrow.pa { flex-wrap: wrap; }
+.vrow.pa.off .n { opacity: .55; }
+.vrow.pa .form { width: 100%; }
+.vrow.gone .n { opacity: .5; text-decoration: line-through; }
+.paw { display: flex; gap: 4px; }
+.paw button { border: 0; background: var(--chip); width: 38px; height: 38px; border-radius: 10px; font-size: 18px; filter: grayscale(1); opacity: .55; }
+.paw button.on { background: var(--accent); filter: none; opacity: 1; }
+.pabar { position: sticky; bottom: 0; background: var(--card); padding: 8px 0; }
+.prow { display: flex; gap: 6px; margin: 0 0 8px; }
+.prow .btn { margin: 0; padding-left: 14px; padding-right: 14px; white-space: nowrap; }
 .gstat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
 .gstat > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }
 .gstat b { display: block; font-size: 26px; }
@@ -1563,7 +1581,7 @@ const PLUS_DO = {
   prep: () => { show('week'); wpSheet(); },
   freeze: () => { show('pantry'); setPtab('freezer'); pickSheet('freeze'); },
   cup: () => { show('pantry'); setPtab('cupboard');
-    $('#sheetIn').innerHTML = `<h3>${t('plus.cup')}</h3>${mrow('scanStart()', '📷', t('plus.scan'), t('plus.scanInfo'))}${mrow('cupboardEdit(0)', '✏️', t('plus.type'), t('plus.typeInfo'))}
+    $('#sheetIn').innerHTML = `<h3>${t('plus.cup')}</h3>${mrow(`scanStart('')`, '📷', t('plus.scan'), t('plus.scanInfo'))}${mrow('cupboardEdit(0)', '✏️', t('plus.type'), t('plus.typeInfo'))}
       <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
     $('#sheet').classList.add('on'); },
   blocks: () => show('blocks'),
@@ -1875,7 +1893,8 @@ async function refreshStatus() {
     if (PTAB === 'ideas' && $('#v-pantry').classList.contains('on')) loadIdeas(); else KI = null;
   }
   if (prevFi && fi.state !== prevFi) {
-    if (fi.state === 'done') { toast(t('photo.done', { name: fi.name || t('status.recipe') })); RECIPES = null; if ($('#v-recipes').classList.contains('on')) loadRecipes(); }
+    if (fi.state === 'done' && fi.art === 'bon') { loadExp(); if ($('#sheet').classList.contains('on')) toast(t('bon.ready')); else paOpen('bon'); }
+    else if (fi.state === 'done') { toast(t('photo.done', { name: fi.name || t('status.recipe') })); RECIPES = null; if ($('#v-recipes').classList.contains('on')) loadRecipes(); }
     if (fi.state === 'failed') photoFailSheet(fi);
   }
   const wp = status.wochenplan?.state, li = status.linkimport || {};
@@ -1976,21 +1995,22 @@ function renderLinkBar() {
   const li = status.linkimport || {}, on = li.state === 'requested' || li.state === 'running', el = $('#linkBar'); if (!el) return;
   const ph = kiBusy(status.fotoimport);
   el.classList.toggle('on', on || ph);
-  $('#linkTxt').textContent = on ? t('link.importing', { what: li.url ? li.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : t('link.theRecipe') }) : ph ? t(status.fotoimport.art === 'teller' ? 'dish.reading' : 'photo.reading') : '';
+  $('#linkTxt').textContent = on ? t('link.importing', { what: li.url ? li.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : t('link.theRecipe') }) : ph ? t((PHOTO_KEY[status.fotoimport.art] || 'photo') + '.reading') : '';
 }
 // ----- Recipe from a photo or screenshot: images shrunk in the browser, the AI job photo creates the recipe -----
-let PHOTOS = [], PHOTO_ART = 'rezept';  // rezept: photo of a recipe; teller: photo of a served dish, the AI searches a recipe for it
+let PHOTOS = [], PHOTO_ART = 'rezept';  // rezept: photo of a recipe; teller: photo of a served dish, the AI searches a recipe for it; bon: a receipt (#114)
+const PHOTO_KEY = { rezept: 'photo', teller: 'dish', bon: 'bon' };  // texts
 function photoSheet(art) {
   if (AI_PROVIDER === 'off') return toast(t('photo.aiOff'));
   if (kiBusy(status.fotoimport)) return toast(t('photo.busy'));
-  PHOTOS = []; PHOTO_ART = art === 'teller' ? 'teller' : 'rezept';
-  const d = PHOTO_ART === 'teller';
-  $('#sheetIn').innerHTML = `<h3>${t(d ? 'dish.heading' : 'photo.heading')}</h3><p class="muted">${t(d ? 'dish.info' : 'photo.info')}</p>
+  PHOTOS = []; PHOTO_ART = ['teller', 'bon'].includes(art) ? art : 'rezept';
+  const k = PHOTO_KEY[PHOTO_ART], d = k === 'dish';
+  $('#sheetIn').innerHTML = `<h3>${t(k + '.heading')}</h3><p class="muted">${t(k + '.info')}</p>
     <input id="phFiles" type="file" accept="image/*" multiple style="display:none" onchange="photoPick(this.files);this.value=''">
     <div id="phPrev" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"></div>
     <div class="row2" style="margin-bottom:8px"><button class="btn ghost" onclick="$('#phFiles').click()">${t('photo.choose')}</button></div>
-    <div class="form"><label>${t('common.noteOptional')}<input id="phHint" placeholder="${t(d ? 'dish.hintPh' : 'photo.hintPh')}"></label></div>
-    <div class="row2"><button class="btn" id="phGo" onclick="photoStart()">${t(d ? 'dish.start' : 'photo.start')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
+    ${k === 'bon' ? '' : `<div class="form"><label>${t('common.noteOptional')}<input id="phHint" placeholder="${t(d ? 'dish.hintPh' : 'photo.hintPh')}"></label></div>`}
+    <div class="row2"><button class="btn" id="phGo" onclick="photoStart()">${t(k + '.start')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`;
   $('#sheet').classList.add('on');
 }
 async function photoShrink(file) {  // → JPEG data URL, longest side at most 2048 px (fits every provider's image limit)
@@ -2019,18 +2039,19 @@ function photoPreview() {
 async function photoStart() {
   if (!PHOTOS.length) return toast(t('photo.none'));
   $('#phGo').disabled = true;
-  const r = await api('fotoimport', { bilder: PHOTOS.map(d => ({ daten: d })), hinweis: $('#phHint').value, art: PHOTO_ART }).catch(offline);
+  const r = await api('fotoimport', { bilder: PHOTOS.map(d => ({ daten: d })), hinweis: $('#phHint') ? $('#phHint').value : '', art: PHOTO_ART }).catch(offline);
   $('#phGo').disabled = false;
   if (r.error) return toast(r.error);
-  PHOTOS = []; closeSheet(); toast(t(PHOTO_ART === 'teller' ? 'dish.started' : 'photo.started')); status.fotoimport = r; renderLinkBar();
+  PHOTOS = []; closeSheet(); toast(t(PHOTO_KEY[PHOTO_ART] + '.started')); status.fotoimport = r; renderLinkBar();
 }
 function photoFailText(fi) {
   return fi.grund === 'vision' ? t('photo.noVision') : fi.grund === 'kein_rezept' ? t('photo.noRecipe') + (fi.note ? ' ' + jobNote(fi.note) : '')
+    : fi.grund === 'kein_bon' ? t('bon.none') + (fi.note ? ' ' + jobNote(fi.note) : '')
     : fi.grund === 'kein_gericht' ? t('dish.noDish') + (fi.note ? ' ' + jobNote(fi.note) : '') : t('photo.failed', { note: jobNote(fi.note) });
 }
 function photoFailSheet(fi) {
   if ($('#sheet').classList.contains('on')) return toast(photoFailText(fi));
-  $('#sheetIn').innerHTML = `<h3>${t(fi.art === 'teller' ? 'dish.heading' : 'photo.heading')}</h3><p>${esc(photoFailText(fi))}</p>
+  $('#sheetIn').innerHTML = `<h3>${t((PHOTO_KEY[fi.art] || 'photo') + '.heading')}</h3><p>${esc(photoFailText(fi))}</p>
     <div class="row2"><button class="btn" onclick="closeSheet()">OK</button></div>`;
   $('#sheet').classList.add('on');
 }
@@ -3534,16 +3555,17 @@ async function loadFreezer(quiet) {
 }
 function shelfLife(v) {
   if (!v.haltbar_bis) return ['', ''];
-  const days = Math.round((dObj(v.haltbar_bis) - dObj(isoD(new Date()))) / 864e5);
-  return days < 0 ? ['bad', t('freezer.expired')] : days <= EXP.tage ? ['warn', days === 0 ? t('freezer.useToday') : t('freezer.daysLeft', { n: days })] : ['', t('freezer.until', { date: ddy(v.haltbar_bis) })];
+  const days = Math.round((dObj(v.haltbar_bis) - dObj(isoD(new Date()))) / 864e5), ca = v.ca ? 'ca. ' : '';  // ca: only estimated
+  return days < 0 ? v.ca ? ['warn', t('mhd.look')] : ['bad', t('freezer.expired')]
+    : days <= (v.ort === 'kuehl' ? EXP.tage_kuehl : EXP.tage) ? ['warn', days === 0 ? t('freezer.useToday') : t('freezer.daysLeft', { n: days > 1 ? ca + days : days })] : ['', t('freezer.until', { date: ca + ddy(v.haltbar_bis) })];
 }
 // ----- Best before (#113): what runs out in cupboard, freezer and blocks (start page, badge), and typing a date quickly -----
-let EXP = { tage: 14, posten: [], friedhof: 0 }, EXPALL = false;
+let EXP = { tage: 14, tage_kuehl: 2, posten: [], friedhof: 0 }, EXPALL = false;
 const expList = () => EXP.posten.filter(x => x.quelle !== 'block' || areaOn('blocks'));
 async function loadExp() {
   if (!areaOn('pantry')) return;
   const r = await fetch('api/haltbarkeit').then(json).catch(() => null); if (!r || !r.posten) return;
-  const changed = JSON.stringify(r) !== JSON.stringify(EXP), n = (EXP = r, expList().filter(x => x.tage <= r.tage).length);
+  const changed = JSON.stringify(r) !== JSON.stringify(EXP), n = (EXP = r, expList().filter(x => x.bald).length);
   $('#npantry').innerHTML = n ? `<span class="badge">${n}</span>` : '';
   document.querySelectorAll('.gravelink').forEach(el => { el.outerHTML = graveLink(); });
   if (changed && HOME && $('#v-home').classList.contains('on')) renderHome();
@@ -3554,12 +3576,13 @@ async function expOpen(source, id, until) {  // from the start page: what happen
   const [cls, txt] = shelfLife(e), eat = source === 'block' ? `fbEat(${id})` : `fzMeal(${id})`;
   fbSheet(`<h3>${esc(e.name)}</h3><p><span class="tag ${cls}">${txt}</span> <small class="muted">${ddy(until)}</small></p>
     ${source === 'schrank' ? mrow(`packUsed(${id},'${until}')`, '✅', t('mhd.usedUp'), t('mhd.usedUpInfo')) : mrow(eat, '🍽️', t('mhd.eat'), t('mhd.eatInfo'))}
+    ${source === 'schrank' && e.ort === 'kuehl' ? mrow(`moveSheet(${id},'tk','${until}')`, '🧊', t('place.freeze'), t('place.freezeInfo')) : ''}
     ${mrow(`burySheet('${source}',${id},'${until}')`, '🪦', t('grave.bury'), t('grave.buryInfo'))}
     ${source === 'block' ? '' : mrow(source === 'schrank' ? `cupboardEdit(${id})` : `editFreezer(${id})`, '✏️', t('mhd.change'), t('mhd.changeInfo'))}
     <div class="row2"><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`);
 }
 async function packUsed(id, until) {
-  const x = CUPBOARD.schrank.find(y => y.id === id), p = x && x.chargen.find(y => y.haltbar_bis === until); if (!p) return closeSheet();
+  const x = CUPBOARD.schrank.find(y => y.id === id), p = x && x.chargen.find(y => (y.haltbar_bis || '') === until); if (!p) return closeSheet();
   const rest = x.chargen.filter(y => y !== p);
   const r = await api('schrank/' + id, !rest.length ? { leer: true } : { menge: x.menge == null ? null : x.menge - p.menge, chargen: rest.map(y => ({ haltbar_bis: y.haltbar_bis || '', menge: y.menge })) }).catch(offline);
   if (r.error) return toast(r.error);
@@ -3603,7 +3626,7 @@ async function revive(id) {
   const r = await api(`friedhof/${id}/zurueck`, {}).catch(offline); if (r.error) return toast(r.error);
   $('#utoast').classList.remove('on'); toast(t('cupboard.undoneToast')); stockChanged(); return true;
 }
-const graveLink = () => `<p class="hset gravelink">${EXP.friedhof ? `<a href="#" onclick="graveSheet();return false">🪦 ${t('grave.title')} (${EXP.friedhof})</a>` : ''}</p>`;
+const graveLink = () => `<p class="hset gravelink">${areaOn('pantry') && PTAB !== 'blocks' ? `<a href="#" onclick="checkOpen('${stockTab() || 'tk'}');return false">🔎 ${t('check.link')}</a>${EXP.friedhof ? ' · ' : ''}` : ''}${EXP.friedhof ? `<a href="#" onclick="graveSheet();return false">🪦 ${t('grave.title')} (${EXP.friedhof})</a>` : ''}</p>`;
 const longAgo = n => n < 60 ? t('grave.days', { n }) : n < 730 ? t('grave.months', { n: Math.round(n / 30.4) }) : t('grave.years', { n: Math.floor(n / 365.25) });
 async function graveSheet() {
   const r = await fetch('api/friedhof').then(json).catch(offline); if (r.error) return toast(r.error);
@@ -3620,11 +3643,122 @@ function stoneSheet(id, name, hand) {
   fbSheet(`<h3>🪦 ${esc(name)}</h3><p class="muted">${t(hand ? 'grave.removeInfo' : 'grave.reviveInfo')}</p>
     <div class="row2"><button class="btn" onclick="revive(${id}).then(ok=>ok&&graveSheet())">${t(hand ? 'grave.remove' : 'grave.revive')}</button><button class="btn ghost" onclick="graveSheet()">${t('common.back')}</button></div>`);
 }
+// ----- Putting the shopping away (#114): ticked list, fresh things from Bring, a photographed receipt. Tap the place, then book it all at once -----
+let PA = null;
+const receiptBtn = small => areaOn('pantry') && AI_PROVIDER !== 'off' ? `<button class="btn ghost" onclick="photoSheet('bon')" aria-label="${t('bon.heading')}">${small ? '🧾' : t('bon.btn')}</button>` : '';
+async function paOpen(source) {
+  if (source === 'liste') { await syncShop(); if (shopQueue().length) return toast(t('common.unreachable')); }
+  const r = await fetch('api/einraeumen').then(json).catch(offline); if (r.error) return toast(r.error);
+  PA = { source, weg: r.liste_weg, nr: newCid(), open: -1, bring: r.mit_bring, lines: r[source].map(x => ({ ...x, ask: x.grund === 'unbekannt' || x.sicher === false, kept: x.grund === 'hatte' || x.grund === 'gebucht' })) };
+  if (source === 'liste' && !areaOn('pantry')) { PA.lines = []; return paDo(); }  // no pantry: only empties the list
+  if (!PA.lines.length && source !== 'liste') { loadExp(); return toast(t('pa.nothing')); }
+  for (const x of PA.lines) x.group = x.ask ? 0 : x.kept ? 9 : ['kuehl', 'schrank', 'tk'].indexOf(x.ort) + 1;
+  PA.lines.sort((a, b) => a.group - b.group); PA.open = PA.lines.findIndex(x => x.sicher === false);
+  paDraw();
+}
+const paUntil = x => x.until !== undefined ? x.until : (x.ort && x.haltbar[x.ort]) || '';
+function paDraw(keep) {
+  const n = PA.lines.filter(x => x.ort).length, kept = PA.lines.filter(x => x.kept && !x.ort).length; let last = null;
+  const row = (x, i) => {
+    const until = paUntil(x), head = x.group === last ? '' : `<div class="sec">${x.group === 0 ? t('pa.check') : x.group === 9 ? t(PA.source === 'bon' ? 'pa.booked' : 'pa.had') : PLACE_ICON[['kuehl', 'schrank', 'tk'][x.group - 1]] + ' ' + t('place.' + ['kuehl', 'schrank', 'tk'][x.group - 1])}</div>`; last = x.group;
+    const units = CUPBOARD_UNITS.concat('kg', 'l', ''), list = units.includes(x.einheit) ? units : units.concat(x.einheit);
+    return head + `<div class="vrow pa ${x.ort ? '' : 'off'}"><div class="n" onclick="PA.open=PA.open===${i}?-1:${i};paDraw(true)"><b>${esc(x.name)}</b><small>${[x.menge == null ? '' : `${fbNum(x.menge)} ${esc(unit(x.einheit))}`, until ? t('freezer.until', { date: (x.until === undefined ? 'ca. ' : '') + ddy(until) }) : '', x.text ? `🧾 ${esc(x.text)}` : ''].filter(Boolean).join(' · ') || t('pa.edit')}</small></div>
+      <div class="paw">${['kuehl', 'schrank', 'tk'].map(p => `<button class="${x.ort === p ? 'on' : ''}" aria-label="${t('place.' + p)}" onclick="paPlace(${i},'${p}')">${PLACE_ICON[p]}</button>`).join('')}</div>
+      ${PA.open === i ? `<div class="form"><label>${t(x.sicher === false ? 'pa.whatIs' : 'cupboard.what')}<input value="${esc(x.name)}" list="scSuggest" oninput="cupboardSuggest(this.value)" onchange="paName(${i},this.value)" autocomplete="off"></label>
+        <div class="two"><label>${t('pa.amount')}<input inputmode="decimal" value="${x.menge == null ? '' : String(x.menge).replace('.', LANG === 'de' ? ',' : '.')}" onchange="paSet(${i},'menge',this.value)"></label><label>${t('cupboard.unit')}<select onchange="paSet(${i},'einheit',this.value)">${unitOptions(list, x.einheit)}</select></label></div>
+        <label>${t('mhd.label')}${mhdInput('paUntil', until).replace('mhdShow(this, true)', `mhdShow(this, true);paDate(${i},this)`)}</label></div>` : ''}</div>`;
+  };
+  fbSheet(`<h3>${t(PA.source === 'bon' ? 'bon.heading' : 'pa.heading')}</h3><p class="muted">${t(PA.lines.length ? 'pa.info' : 'pa.allThere')}</p><datalist id="scSuggest"></datalist>
+    ${kept > 1 && PA.source === 'liste' ? `<div class="row2"><button class="hbtn" onclick="paAll()">${t('pa.all')}</button></div>` : ''}
+    ${PA.lines.map(row).join('')}
+    <div class="row2 pabar"><button class="btn" id="paGo" onclick="paDo()">${n ? t('pa.go', { n }) : PA.source === 'liste' ? t('pa.clear') : t('pa.none')}</button><button class="btn ghost" onclick="closeSheet()">${t(PA.source === 'liste' ? 'common.cancel' : 'pa.later')}</button></div>
+    ${PA.source === 'bring' ? `<p class="hset"><a href="#" onclick="paDrop(true);return false">${t('pa.never')}</a></p>` : PA.source === 'bon' ? `<p class="hset"><a href="#" onclick="paDrop(false);return false">${t('bon.drop')}</a></p>` : ''}`, keep);
+}
+function paPlace(i, p) { const x = PA.lines[i]; x.ort = x.ort === p ? '' : p; paDraw(true); }  // the same place again: not put away
+function paAll() { for (const x of PA.lines) if (x.kept && !x.ort) x.ort = x.vorschlag; paDraw(true); }
+function paSet(i, k, v) {
+  if (k === 'menge') { v = v.trim() ? parseFloat(v.replace(',', '.')) : null; if (v !== null && !(v > 0)) { toast(t('place.howMuch')); return paDraw(true); } }
+  PA.lines[i][k] = v; paDraw(true);
+}
+function paDate(i, el) { const iso = mhdParse(el.value); if (iso !== null) { PA.lines[i].until = iso; paDraw(true); } }
+async function paName(i, v) {  // another ingredient: where it goes and how long it keeps, too
+  const x = PA.lines[i], pa = PA; v = v.trim(); if (!v || v === x.name) return;
+  const r = await fetch('api/schrank/vorschlag?name=' + encodeURIComponent(v)).then(json).catch(offline); if (PA !== pa) return;
+  Object.assign(x, { name: v, kategorie: '', sicher: true }); if (!r.error) { x.haltbar = r.haltbar; x.vorschlag = r.ort || 'schrank'; x.ort = r.ort || x.ort; }
+  paDraw(true);
+}
+async function paDo() {
+  const pa = PA, act = document.activeElement; if (act && act.closest && act.closest('.pa')) { act.blur(); await new Promise(ok => setTimeout(ok, 0)); }
+  if ($('#paGo')) $('#paGo').disabled = true;
+  const posten = pa.lines.map(x => ({ id: x.id, name: x.name, menge: x.menge, einheit: x.einheit, kategorie: x.kategorie, ort: x.ort, text: x.text || '', ...(x.until === undefined ? {} : { haltbar_bis: x.until, ca: false }) }));
+  const r = await api('einraeumen', { quelle: pa.source, posten, weg: pa.weg, nr: pa.nr }).catch(offline);
+  if (r.error) { if ($('#paGo')) $('#paGo').disabled = false; return toast(r.error); }
+  closeSheet(); paAfter();
+  if (r.buchung) undoToast(r.anzahl ? t('pa.booked2', { n: r.anzahl }) : t(pa.source === 'liste' ? 'pa.cleared' : 'pa.dropped'), async () => { await undoBooking(r.buchung); paAfter(); });
+  else toast(t('pa.nothing'));
+}
+function paAfter() { stockChanged(); if ($('#v-shop').classList.contains('on')) loadShop(); else SHOP = null; }
+async function paDrop(never) {
+  const r = await api('einraeumen/verwerfen', { quelle: PA.source, nie: never }).catch(offline); if (r.error) return toast(r.error);
+  closeSheet(); loadExp(); toast(t(never ? 'pa.neverDone' : 'pa.dropped'));
+}
+// ----- A regular look into fridge, cupboard and freezer (#114) -----
+let CHECK = null;
+async function checkOpen(place) {
+  const [r] = await Promise.all([fetch('api/schrank/check?ort=' + place).then(json).catch(offline), CUPBOARD || stockGet(), FREEZER.length || loadFreezer(true)]);
+  if (r.error) return toast(r.error);
+  if (!r.posten.length) return toast(t('check.empty'));
+  CHECK = r; checkDraw();
+}
+function checkDraw(keep) {
+  fbSheet(`<h3>${PLACE_ICON[CHECK.ort]} ${t('check.heading.' + CHECK.ort)}</h3><p class="muted">${t('check.info')}</p>
+    ${CHECK.posten.map((x, i) => `<div class="vrow ${x.weg ? 'gone' : ''}"><div class="n"><b>${esc(x.name)}</b><small>${[x.menge == null ? '' : x.quelle === 'vorrat' ? fzAmt(x.menge, x.einheit) : `${fbNum(x.menge)} ${esc(unit(x.einheit))}`, x.haltbar_bis ? t('freezer.until', { date: ddy(x.haltbar_bis) }) : ''].filter(Boolean).join(' · ')}</small></div>
+      ${x.weg ? `<button class="hbtn" onclick="checkBack(${i})">↶</button>` : `<button class="hbtn" onclick="checkGone(${i},false)">${t('place.empty')}</button><button class="hbtn" aria-label="${t('grave.bury')}" onclick="checkGone(${i},true)">🪦</button>`}</div>`).join('')}
+    <div class="row2 pabar"><button class="btn" onclick="checkDone()">${t('check.done')}</button><button class="btn ghost" onclick="closeSheet()">${t('pa.later')}</button></div>`, keep);
+}
+async function checkGone(i, bury) {  // at once, with ↶ in the row
+  const x = CHECK.posten[i]; if (x.busy) return; x.busy = true;
+  const back = [];
+  try {
+    if (bury) {
+      if (!CUPBOARD) await stockGet();  // the one before took it along
+      const row = x.quelle === 'schrank' && CUPBOARD && CUPBOARD.schrank.find(y => y.id === x.id);
+      for (const p of row ? row.chargen : [{ haltbar_bis: x.haltbar_bis }]) {
+        const r = await api('friedhof', { quelle: x.quelle, id: x.id, haltbar_bis: p.haltbar_bis || '' }).catch(offline); if (r.error) { toast(r.error); break; }
+        back.unshift(() => api(`friedhof/${r.id}/zurueck`, {}));
+      }
+    } else if (x.quelle === 'schrank') {
+      const r = await api('schrank/' + x.id, { leer: true }).catch(offline); if (r.error) toast(r.error); else back.push(() => api('schrank/rueckgaengig', { buchung: r.buchung }));
+    } else {
+      const f = FREEZER.find(y => y.id === x.id), r = await api('vorrat/' + x.id, { anzahl: 0 }).catch(offline);
+      if (r.error) toast(r.error); else back.push(() => api('vorrat', { id: f.id, name: f.name, anzahl: f.anzahl, einheit: f.einheit, kategorie: f.kategorie, eingefroren: f.eingefroren, haltbar_bis: f.haltbar_bis, notiz: f.notiz, recipe_slug: f.recipe_slug }));
+    }
+  } finally { x.busy = false; }
+  if (back.length) { x.weg = back; stockChanged(); }
+  checkDraw(true);
+}
+async function checkBack(i) {
+  const x = CHECK.posten[i]; if (x.busy) return; x.busy = true;
+  for (const f of x.weg) { const r = await f().catch(offline); if (r.error) { toast(r.error); break; } }
+  x.busy = false; x.weg = null; await stockChanged(); await stockGet();
+  const now = x.quelle === 'schrank' && CUPBOARD && !CUPBOARD.schrank.some(y => y.id === x.id) && CUPBOARD.schrank.find(y => y.name === x.name && y.ort === CHECK.ort); if (now) x.id = now.id;  // back in a new row
+  checkDraw(true);
+}
+async function checkDone() {
+  const r = await api('schrank/check', { ort: CHECK.ort }).catch(offline); if (r.error) return toast(r.error);
+  closeSheet(); loadExp(); toast(t('check.thanks'));
+}
+function homeStock() {  // to put away and to look through
+  if (!areaOn('pantry')) return '';
+  const e = EXP.einraeumen || {}, rows = [...(e.bon ? [mrow("paOpen('bon')", '🧾', t('bon.heading'), t('pa.waits', { n: e.bon }))] : []), ...(e.bring ? [mrow("paOpen('bring')", '🛍️', t('pa.fromBring'), t('pa.waits', { n: e.bring }))] : []),
+    ...(EXP.check || []).map(x => mrow(`checkOpen('${x.ort}')`, PLACE_ICON[x.ort], t('check.heading.' + x.ort), t('check.waits', { n: x.anzahl })))];
+  return rows.length ? `<div class="hcard hstock"><h4>${t('pa.card')}</h4>${rows.join('')}</div>` : '';
+}
 function homeExp() {  // expired, then month by month
   const l = areaOn('pantry') ? expList() : []; if (!l.length) return '';
   const now = isoD(new Date()).slice(0, 7), show = EXPALL ? l : l.slice(0, 5);
   const head = x => x.tage < 0 ? t('mhd.expired') : x.haltbar_bis.slice(0, 7) === now ? t('mhd.thisMonth') : t('mhd.inMonth', { month: dObj(x.haltbar_bis).toLocaleDateString(LANG === 'de' ? 'de-DE' : 'en-GB', { month: 'long' }) });
-  const what = x => x.quelle === 'block' ? `🧱 ${fbNum(x.menge)} ${t('fb.unit', { n: fbNum(x.menge) })}` : x.quelle === 'vorrat' ? '🧊 ' + fzAmt(x.menge, x.einheit) : '🥫 ' + (x.menge == null ? t('pantry.cupboard').replace(/^[^\p{L}]+/u, '') : `${fbNum(x.menge)} ${esc(unit(x.einheit))}`);
+  const what = x => x.quelle === 'block' ? `🧱 ${fbNum(x.menge)} ${t('fb.unit', { n: fbNum(x.menge) })}` : x.quelle === 'vorrat' ? '🧊 ' + fzAmt(x.menge, x.einheit) : PLACE_ICON[x.ort] + ' ' + (x.menge == null ? t('place.' + x.ort) : `${fbNum(x.menge)} ${esc(unit(x.einheit))}`);
   let last = '';
   return `<div class="hcard hexp"><h4>${t('mhd.card')}</h4>${show.map(x => {
     const h = head(x), [cls, txt] = shelfLife(x), sec = h === last ? '' : `<p class="muted">${h}</p>`; last = h;
@@ -3652,7 +3786,8 @@ function mhdParse(s) {
   const end = new Date(y, m, 0).getDate();
   return y < 2000 || y > 2099 || m < 1 || m > 12 || d > end || (g.length === 3 && !d) ? null : `${y}-${String(m).padStart(2, '0')}-${String(d || end).padStart(2, '0')}`;
 }
-const mhdInput = (id, iso) => `<input id="${id}" inputmode="numeric" autocomplete="off" value="${!iso ? '' : LANG === 'de' ? iso.split('-').reverse().join('.') : iso}" placeholder="${t('mhd.ph')}" oninput="mhdShow(this)" onchange="mhdShow(this, true)"><small></small>`;
+const dateText = iso => !iso ? '' : LANG === 'de' ? iso.split('-').reverse().join('.') : iso;
+const mhdInput = (id, iso) => `<input id="${id}" inputmode="numeric" autocomplete="off" value="${dateText(iso)}" placeholder="${t('mhd.ph')}" oninput="mhdShow(this)" onchange="mhdShow(this, true)"><small></small>`;
 function mhdShow(el, done) {
   const iso = mhdParse(el.value);
   const old = $('#buryNew'); if (old) old.hidden = !iso || iso >= isoD(new Date());
@@ -3665,15 +3800,18 @@ function mhdRead(sel) {  // null = not a date: says so
 function renderFreezer() {
   loadExp();
   if (!$('#v-pantry').classList.contains('on') && $('#pantry').innerHTML) return;
-  if (PTAB === 'cupboard') return renderCupboard();
+  if (stockTab()) return renderCupboard();
   if (PTAB === 'ideas') return renderIdeas();
   if (PTAB === 'blocks') { if (areaOn('blocks')) return renderStock(); PTAB = 'freezer'; }
-  const head = ptabsHtml() + `<div class="row2" style="margin:0 0 8px"><button class="btn" onclick="editFreezer()">${t('freezer.add')}</button></div>`;
-  if (!FREEZER.length) { $('#pantry').innerHTML = head + `<div class="empty" style="position:static;padding-top:40px"><div class="big">🧊</div>
+  const head = ptabsHtml() + `<div class="row2 prow"><button class="btn" onclick="editFreezer()">${t('freezer.add')}</button>
+    <button class="btn ghost" onclick="cupboardEdit(0,'tk')">${t('place.bought')}</button><button class="btn ghost" onclick="scanStart('tk')" aria-label="${t('plus.scan')}">📷</button></div>`;
+  if (!CUPBOARD) stockGet().then(ok => { if (ok && PTAB === 'freezer') renderFreezer(); });
+  const raw = CUPBOARD ? CUPBOARD.schrank.filter(x => x.ort === 'tk') : [];  // ingredients: bought frozen or frozen later
+  if (!FREEZER.length && !raw.length) { $('#pantry').innerHTML = head + `<div class="empty" style="position:static;padding-top:40px"><div class="big">🧊</div>
     <h3>${t('freezer.empty')}</h3><p>${t('freezer.emptyInfo')}</p></div>` + graveLink(); return; }
   const groups = {};
   for (const v of FREEZER) (groups[v.kategorie] ||= []).push(v);
-  $('#pantry').innerHTML = head + `<p class="hintp">${t('freezer.hint')}</p>` +
+  $('#pantry').innerHTML = head + (FREEZER.length ? `<p class="hintp">${t('freezer.hint')}</p>` : '') +
     FREEZER_CATS.filter(k => groups[k]).map(k => `<div class="sec">${t('freezer.cat.' + k)}</div>` + groups[k].map(v => {
       const [cls, txt] = shelfLife(v);
       return `<div class="vrow"><div class="n" onclick="fzMeal(${v.id})" style="cursor:pointer"><b>${esc(v.name)}</b>
@@ -3681,7 +3819,7 @@ function renderFreezer() {
         ${v.notiz ? `<small style="display:block">${esc(v.notiz)}</small>` : ''}</div>
         <div class="step"><button onclick="stepFreezer(${v.id},-1)">−</button><span>${fbNum(v.anzahl)}<small>${esc(unit(v.einheit))}</small></span>
         <button onclick="stepFreezer(${v.id},1)">+</button></div></div>`;
-    }).join('')).join('') + graveLink();
+    }).join('')).join('') + (raw.length ? `<div class="sec">${t('place.raw')}</div>` + raw.map(stockRow).join('') : '') + graveLink();
 }
 async function stepFreezer(id, delta) {
   const r = await api(`vorrat/${id}`, { delta });
@@ -3794,47 +3932,93 @@ function fzStepDraw() { $('#yzFz').innerHTML = `<div class="yzrow"><span class="
 function fzStep(d) { YZF.on = false; YZF.n = Math.max(0, Math.min(YZF.v.anzahl, YZF.n + d * .5)); fzStepDraw(); }
 const fzBody = () => !YZF || !$('#yzFz') ? {} : YZF.linked ? { vorrat_n: YZF.n } : YZF.n ? { vorrat_id: YZF.v.id, vorrat_n: YZF.n } : {};
 // ----- Cupboard: shelf-stable stock with amounts, bought via Bring, deducted when cooking, barcode -----
-let PTAB = (() => { try { const v = localStorage.getItem('ft-vtab'); return ['ideas', 'blocks'].includes(v) ? v : ['schrank', 'cupboard'].includes(v) ? 'cupboard' : 'freezer'; } catch (e) { return 'freezer'; } })();
+let PTAB = (() => { try { const v = localStorage.getItem('ft-vtab'); return ['ideas', 'blocks', 'fridge'].includes(v) ? v : ['schrank', 'cupboard'].includes(v) ? 'cupboard' : 'freezer'; } catch (e) { return 'freezer'; } })();
 let CUPBOARD = null, SCAN = null, SCANNED = null, ING_CATS = null;
 const CUPBOARD_UNITS = ['g', 'ml', 'Stück', 'Packung', 'Dose', 'Glas', 'Flasche', 'Tube', 'Knolle', 'Bund'];  // German unit keys of the API
 const unitOptions = (list, sel) => list.map(e => `<option value="${esc(e)}" ${sel === e ? 'selected' : ''}>${esc(unit(e))}</option>`).join('');
 const catOptions = list => list.map(k => `<option value="${esc(k)}">${esc(cat(k))}</option>`).join('');
 function ptabsHtml() {
-  return `<div class="meals" style="margin:0 0 10px"><button class="${PTAB === 'freezer' ? 'on' : ''}" onclick="setPtab('freezer')">${fbTab(t('pantry.freezer'))}</button>
-    ${areaOn('blocks') ? `<button class="${PTAB === 'blocks' ? 'on' : ''}" onclick="setPtab('blocks')">${t('nav.blocks')}</button>` : ''}
-    <button class="${PTAB === 'cupboard' ? 'on' : ''}" onclick="setPtab('cupboard')">${fbTab(t('pantry.cupboard'))}</button>
-    <button class="${PTAB === 'ideas' ? 'on' : ''}" onclick="setPtab('ideas')">${areaOn('blocks') ? t('pantry.ideasShort') : t('pantry.ideas')}</button></div>`;
+  return `<div class="meals ptabs">${[['fridge', '🥛'], ['freezer', '🧊'], ...(areaOn('blocks') ? [['blocks', '🧱']] : []), ['cupboard', '🥫'], ['ideas', '🍳']].map(([k, icon]) =>
+    `<button class="${PTAB === k ? 'on' : ''}" onclick="setPtab('${k}')"><i>${icon}</i>${k === 'blocks' ? t('nav.blocks') : t('ptab.' + k)}</button>`).join('')}</div>`;
 }
-const fbTab = x => areaOn('blocks') ? x.replace(/^[^\p{L}]+/u, '') : x;  // four tabs: without the icons they fit a phone
-function setPtab(tab) { PTAB = tab; try { localStorage.setItem('ft-vtab', tab); } catch (e) {} if (tab === 'cupboard') loadCupboard(); else if (tab === 'ideas') loadIdeas(); else if (FREEZER) renderFreezer(); else loadFreezer(); }
+const PLACE_ICON = { kuehl: '🥛', schrank: '🥫', tk: '🧊' };
+const stockTab = () => PTAB === 'fridge' ? 'kuehl' : PTAB === 'cupboard' ? 'schrank' : '';  // the place this tab shows
+function setPtab(tab) { PTAB = tab; try { localStorage.setItem('ft-vtab', tab); } catch (e) {} if (stockTab()) loadCupboard(); else if (tab === 'ideas') loadIdeas(); else if (FREEZER) renderFreezer(); else loadFreezer(); }
 async function loadCupboard() {
   if (!CUPBOARD) $('#pantry').innerHTML = ptabsHtml() + `<div class="foot">${t('cupboard.loading')}</div>`;
-  const r = await fetch('api/schrank').then(x => x.json()).catch(() => null);
-  if (!r || r.error) { $('#pantry').innerHTML = ptabsHtml() + `<div class="foot">${t('cupboard.unavailable')}</div>`; return; }
-  CUPBOARD = r; if (PTAB === 'cupboard') renderCupboard();
+  if (!await stockGet()) { $('#pantry').innerHTML = ptabsHtml() + `<div class="foot">${t('cupboard.unavailable')}</div>`; return; }
+  if (stockTab()) renderCupboard(); else if (PTAB === 'freezer' && FREEZER) renderFreezer();
 }
+async function stockGet() { const r = await fetch('api/schrank').then(json).catch(() => null); if (r && !r.error) CUPBOARD = r; return !!r && !r.error; }
 function mhdTags(x) {  // one tag per pack with a date
   const l = x.chargen.filter(p => p.haltbar_bis);
-  return `<div class="mhds">${l.map(p => { const [cls, txt] = shelfLife(p); return `<span class="tag ${cls}">${x.chargen.length > 1 && p.menge != null ? esc(units(p.text)) + ' ' : ''}${txt}${cls === 'bad' ? ' ' + ddy(p.haltbar_bis) : ''}</span>`; }).join('') || `<small>${t('mhd.add')}</small>`}</div>`;
+  return `<div class="mhds">${l.map(p => { const [cls, txt] = shelfLife({ ...p, ort: x.ort }); return `<span class="tag ${cls}">${x.chargen.length > 1 && p.menge != null ? esc(units(p.text)) + ' ' : ''}${txt}${cls === 'bad' ? ' ' + ddy(p.haltbar_bis) : ''}</span>`; }).join('') || `<small>${t('mhd.add')}</small>`}</div>`;
 }
 function renderCupboard() {
   if (!CUPBOARD) return loadCupboard();
-  const s = CUPBOARD, groups = {};
-  for (const x of s.schrank) (groups[x.kategorie] ||= []).push(x);
-  const head = ptabsHtml() + `<div class="row2" style="margin:0 0 8px;gap:8px"><button class="btn" onclick="scanStart()">${t('cupboard.scan')}</button>
-    <button class="btn ghost" onclick="cupboardEdit()">${t('cupboard.add')}</button></div>`;
-  const list = s.schrank.length ? Object.keys(groups).sort().map(k => `<div class="sec">${esc(cat(k))}</div>` + groups[k].map(x =>
-    `<div class="vrow" onclick="cupboardEdit(${x.id})"><div class="n"><b>${esc(x.name)}</b>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ''}${mhdTags(x)}</div>
-      <div class="qty" style="font-weight:600">${esc(units(x.text))}</div></div>`).join('')).join('') :
-    `<div class="empty" style="position:static;padding-top:30px"><div class="big">🥫</div><h3>${t('cupboard.empty')}</h3>
-      <p>${t('cupboard.emptyInfo')}</p></div>`;
-  const onTheWay = s.unterwegs.length ? `<div class="sec">${t('cupboard.onTheWay')}</div><p class="hintp">${t('cupboard.onTheWayInfo')}
+  const s = CUPBOARD, place = stockTab(), fridge = place === 'kuehl', rows = s.schrank.filter(x => x.ort === place), groups = {};
+  for (const x of rows) (groups[fridge ? '' : x.kategorie] ||= []).push(x);
+  if (fridge) rows.length && groups[''].sort((a, b) => (a.haltbar_bis || '9') < (b.haltbar_bis || '9') ? -1 : 1);  // what has to go first
+  const head = ptabsHtml() + `<div class="row2 prow"><button class="btn" onclick="scanStart('')">${t('cupboard.scan')}</button>
+    ${receiptBtn(true)} <button class="btn ghost" onclick="cupboardEdit(0,'${place}')">${t('cupboard.add')}</button></div>`;
+  const list = rows.length ? Object.keys(groups).sort().map(k => (fridge ? '' : `<div class="sec">${esc(cat(k))}</div>`) + groups[k].map(stockRow).join('')).join('') :
+    `<div class="empty" style="position:static;padding-top:30px"><div class="big">${PLACE_ICON[place]}</div><h3>${t(fridge ? 'place.fridgeEmpty' : 'cupboard.empty')}</h3>
+      <p>${t(fridge ? 'place.fridgeEmptyInfo' : 'cupboard.emptyInfo')}</p></div>`;
+  const onTheWay = !fridge && s.unterwegs.length ? `<div class="sec">${t('cupboard.onTheWay')}</div><p class="hintp">${t('cupboard.onTheWayInfo')}
     <a href="#" onclick="checkPurchases();return false">${t('cupboard.checkNow')}</a></p>` + s.unterwegs.map(u => `<div class="vrow"><div class="n"><b>${esc(u.name)}</b></div>
       <div class="qty">${esc([u.menge ? fbNum(u.menge) : '', unit(u.einheit)].filter(Boolean).join(' '))}</div></div>`).join('') : '';
   const bookings = s.buchungen.length ? `<div class="sec">${t('cupboard.recent')}</div>` + s.buchungen.map(b => `<div class="vrow"><div class="n"><small style="white-space:normal">${esc(srv(b.text))}</small></div>
       ${b.rueckgaengig ? `<small class="muted">${t('cupboard.undone')}</small>` : `<button class="hbtn" onclick="undoBooking(${b.id})">↶</button>`}</div>`).join('') : '';
   $('#pantry').innerHTML = head + list + onTheWay + bookings + graveLink() +
-    `<div class="foot">${t('cupboard.foot1', { cats: esc(s.kategorien.map(cat).join(', ')) })}<br>${t('cupboard.foot2')}</div>`;
+    `<div class="foot">${t(fridge ? 'place.fridgeFoot' : 'cupboard.foot')}</div>`;
+}
+function stockRow(x) {  // one row of the pantry; in the fridge with „empty“, one tap for the pack that has to go first
+  return `<div class="vrow" onclick="cupboardEdit(${x.id})"><div class="n"><b>${esc(x.name)}</b>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ''}${mhdTags(x)}</div>
+    <div class="qty" style="font-weight:600">${esc(units(x.text))}</div>${x.ort === 'kuehl' ? `<button class="hbtn" onclick="event.stopPropagation();packUsed(${x.id},${jsq(x.haltbar_bis || '')})">${t('place.empty')}</button>` : ''}</div>`;
+}
+// ----- Where something goes: fridge, cupboard, freezer (#114). WH: the choice in the open sheet with its rough dates -----
+let WH = null;
+const wherePick = js => `<div class="pick">${['kuehl', 'schrank', 'tk'].map(p => `<button type="button" data-p="${p}" onclick="${js}('${p}')">${PLACE_ICON[p]} ${t('place.' + p)}</button>`).join('')}</div>`;
+const whereHtml = () => `<div id="where"><small class="muted">${t('place.where')}</small>${wherePick('whereSet')}<small class="muted" id="whNote"></small></div>`;
+function whereStart(input, place, sug) { WH = { input, ort: '', est: '', sug, fixed: !!place }; const p = place || (sug && sug.ort) || whereTab(); if (p) whereSet(p, !!place); }
+const whereTab = () => $('#v-pantry').classList.contains('on') ? stockTab() : '';  // no idea: the tab that is open
+function whereSet(place, fixed = true) {  // the rough date follows until a real one is typed
+  const el = $(WH.input), est = (WH.sug && WH.sug.haltbar && WH.sug.haltbar[place]) || '', free = !el.value || mhdParse(el.value) === WH.est;
+  Object.assign(WH, { ort: place, fixed: WH.fixed || fixed });
+  document.querySelectorAll('#where button').forEach(b => b.classList.toggle('on', b.dataset.p === place));
+  if (free) { WH.est = est; el.value = dateText(est); mhdShow(el); }
+  $('#whNote').textContent = WH.est && mhdParse(el.value) === WH.est ? t('place.rough') : '';
+}
+async function whereName(name) {  // another ingredient: ask again where it belongs
+  name = name.trim(); if (name.length < 2) return;
+  const r = await fetch('api/schrank/vorschlag?name=' + encodeURIComponent(name)).then(json).catch(() => null); if (!r || r.error || !WH || !$('#where')) return;
+  WH.sug = r; whereSet(WH.fixed ? WH.ort : r.ort || whereTab() || 'schrank', WH.fixed);
+}
+const whereRead = until => ({ ort: (WH && WH.ort) || null, haltbar_bis: until, ca: !!(WH && until && until === WH.est) });
+let MOVE = null;
+async function moveSheet(id, place, until) {  // freeze, thaw or put somewhere else
+  const x = CUPBOARD.schrank.find(y => y.id === id); if (!x || x.ort === place) return;
+  const sug = await fetch(`api/schrank/vorschlag?name=${encodeURIComponent(x.name)}&kategorie=${encodeURIComponent(x.kategorie)}`).then(json).catch(offline); if (sug.error) return toast(sug.error);
+  MOVE = { x, place, sug, i: until ? Math.max(0, x.chargen.findIndex(p => p.haltbar_bis === until)) : 0 }; moveDraw();
+}
+function moveDraw() {
+  const { x, place, sug, i } = MOVE, p = x.chargen[i], late = p.haltbar_bis && p.haltbar_bis < isoD(new Date());
+  MOVE.est = place === 'schrank' ? p.haltbar_bis || '' : place === 'tk' ? late ? '' : sug.haltbar.tk : x.ort === 'tk' ? sug.auftauen : sug.haltbar.kuehl;
+  const title = t(place === 'tk' ? 'place.freeze' : x.ort === 'tk' && place === 'kuehl' ? 'place.thaw' : 'place.move');
+  fbSheet(`<h3>${PLACE_ICON[place]} ${esc(x.name)}</h3>
+    ${x.chargen.length > 1 ? `<p class="muted" style="margin-bottom:0">${t('grave.which')}</p><div class="pick">${x.chargen.map((y, k) => `<button class="${k === i ? 'on' : ''}" onclick="MOVE.i=${k};moveDraw()">${esc(units(y.text))}, ${y.haltbar_bis ? t('freezer.until', { date: ddy(y.haltbar_bis) }) : t('grave.noDate')}</button>`).join('')}</div>` : ''}
+    ${late && place === 'tk' ? `<p class="muted">${t('place.late', { date: ddy(p.haltbar_bis) })}</p>` : ''}
+    <div class="form">${p.menge == null ? '' : `<label>${t('grave.amount', { unit: esc(unit(x.einheit)) })}<input id="mvN" inputmode="decimal" value="${String(Math.round(p.menge * 100) / 100).replace('.', ',')}"></label>`}
+      <label>${t('place.keeps')}${mhdInput('mvUntil', MOVE.est)}</label></div>${place !== 'schrank' && MOVE.est ? `<p class="muted" style="font-size:13px">${t('place.rough')}</p>` : ''}
+    <div class="row2"><button class="btn" onclick="moveDo()">${title}</button><button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>`);
+  mhdShow($('#mvUntil'));
+}
+async function moveDo() {
+  const { x, place, i, est } = MOVE, p = x.chargen[i], n = $('#mvN') ? parseFloat($('#mvN').value.replace(',', '.')) : null, until = mhdRead('#mvUntil'); if (until === null) return;
+  if (n !== null && !(n > 0)) return toast(t('place.howMuch'));
+  const r = await api(`schrank/${x.id}/ort`, { ort: place, haltbar_bis: p.haltbar_bis || '', menge: n === null || n >= Math.round(p.menge * 100) / 100 ? null : n, ...(until === est ? {} : { neu: until }) }).catch(offline);
+  if (r.error) return toast(r.error);
+  closeSheet(); stockChanged(); undoToast(t(place === 'tk' ? 'place.frozen' : 'place.moved', { name: x.name, place: t('place.' + place) }), r.buchung);
 }
 // ----- What can I cook with what is there: own recipes by stock, AI ideas (job pantry) -----
 let IDEAS = null, KI = null;
@@ -3846,7 +4030,7 @@ async function loadIdeas() {
   IDEAS = r; KI = k && !k.error ? k : null;
   if (PTAB === 'ideas' && $('#v-pantry').classList.contains('on')) renderIdeas();
 }
-function ideaStock(z) { return `<span class="mtag" style="margin:2px 4px 0 0">${z.quelle === 'vorrat' ? '❄️ ' : ''}${esc(z.name)}${z.bald ? ' ⏳' : ''}</span>`; }
+function ideaStock(z) { return `<span class="mtag" style="margin:2px 4px 0 0">${z.ort === 'tk' ? '❄️ ' : ''}${esc(z.name)}${z.bald ? ' ⏳' : ''}</span>`; }
 function ideaRow(x, reason) {
   const miss = x.fehlt.concat(x.knapp);
   return `<div class="row" style="align-items:flex-start">
@@ -3887,7 +4071,7 @@ function renderIdeas() {
   const list = r.rezepte.length ? `<div class="sec">${t('ideas.ownHead')}</div><p class="hintp">${t('ideas.intro')}</p>` + r.rezepte.map(x => ideaRow(x)).join('')
     : `<div class="empty" style="position:static;padding-top:24px"><div class="big">🍳</div><p>${r.vorrat ? t('ideas.none') : t('ideas.emptyStock')}</p></div>`;
   $('#pantry').innerHTML = ptabsHtml() + ideasAiHtml() +
-    (soon.length ? `<div class="sec">${t('ideas.soonHead')}</div><p class="hintp">${soon.map(s => `${s.quelle === 'vorrat' ? '❄️ ' : ''}${esc(s.name)}${s.haltbar_bis ? ' (' + ddy(s.haltbar_bis) + ')' : ''}`).join(', ')}</p>` : '') + list;
+    (soon.length ? `<div class="sec">${t('ideas.soonHead')}</div><p class="hintp">${soon.map(s => `${s.ort === 'tk' ? '❄️ ' : ''}${esc(s.name)}${s.haltbar_bis ? ' (' + ddy(s.haltbar_bis) + ')' : ''}`).join(', ')}</p>` : '') + list;
 }
 async function ideasAsk() {
   const r = await api('kochideen', { wunsch: ($('#kiWish') || {}).value || '' }).catch(offline);
@@ -3919,7 +4103,7 @@ async function undoBooking(ids) {
     const r = await api('schrank/rueckgaengig', { buchung: id }).catch(offline);
     if (r.error) return toast(r.error);
   }
-  toast(t('cupboard.undoneToast')); $('#utoast').classList.remove('on'); CUPBOARD = null; loadExp(); if (PTAB === 'cupboard' && $('#v-pantry').classList.contains('on')) loadCupboard();
+  toast(t('cupboard.undoneToast')); $('#utoast').classList.remove('on'); stockChanged();
 }
 function undoToast(text, ids) {  // hint with ↶, stays 8 s; ids: cupboard bookings or a function that undoes
   const el = $('#utoast'); el.querySelector('span').textContent = text;
@@ -3944,17 +4128,18 @@ function packGone(i) {
   if (p.menge != null && !isNaN(n)) $('#scAmount').value = String(Math.max(0, Math.round((n - p.menge) * 100) / 100)).replace('.', ',');
   $('#scPacks').innerHTML = packsHtml();
 }
-async function cupboardEdit(id) {
+async function cupboardEdit(id, place) {
   const x = id ? CUPBOARD.schrank.find(y => y.id === id) : null, cats = await ingCats();
   if (id && !x) return loadCupboard();
   PACKS = x && x.chargen.length > 1 ? { x, list: x.chargen.map(p => ({ ...p })), changed: false } : null;
   const unitList = CUPBOARD_UNITS.includes(x && x.einheit) || !x ? CUPBOARD_UNITS : [x.einheit, ...CUPBOARD_UNITS];
   $('#sheetIn').innerHTML = `<h3>${x ? esc(x.name) : t('cupboard.intoHeading')}</h3><div class="form">
-    ${x ? '' : `<label>${t('cupboard.what')}<input id="scName" list="scSuggest" placeholder="${t('cupboard.whatPh')}" oninput="cupboardSuggest(this.value)" autocomplete="off"></label><datalist id="scSuggest"></datalist>`}
+    ${x ? '' : `<label>${t('cupboard.what')}<input id="scName" list="scSuggest" placeholder="${t('cupboard.whatPh')}" oninput="cupboardSuggest(this.value)" onchange="whereName(this.value)" autocomplete="off"></label><datalist id="scSuggest"></datalist>`}
     <div class="two"><label>${t('cupboard.amount')}<input id="scAmount" inputmode="decimal" value="${x && x.menge != null ? String(Math.round(x.menge * 100) / 100).replace('.', ',') : ''}"></label>
       <label>${t('cupboard.unit')}<select id="scUnit">${unitOptions(unitList, x ? x.einheit : 'g')}</select></label></div>
     ${x ? '' : `<label>${t('cupboard.cat')}<select id="scCat"><option value="">${t('cupboard.auto')}</option>${catOptions(cats)}</select></label>`}
     ${PACKS ? `<div><small class="muted">${t('mhd.packs')}</small><div id="scPacks">${packsHtml()}</div></div>` : `<label>${t('mhd.label')}${mhdInput('scUntil', x && x.haltbar_bis)}</label>`}
+    ${x ? `<div id="where"><small class="muted">${t('place.where')}</small>${wherePick(`moveSheet.bind(null,${x.id})`)}</div>` : whereHtml()}
     ${x && x.haltbar_bis && x.haltbar_bis < isoD(new Date()) ? `<p class="muted" style="margin:0;font-size:13px">${t('mhd.stillGood')}</p>` : ''}
     <label>${t('cupboard.note')}<input id="scNote" value="${esc(x ? x.notiz : '')}" placeholder="${t('cupboard.notePh')}"></label></div>
     <div class="row2"><button class="btn" onclick="cupboardSave(${x ? x.id : 0})">${t('common.save')}</button>
@@ -3962,6 +4147,7 @@ async function cupboardEdit(id) {
       <button class="btn ghost" onclick="closeSheet()">${t('common.cancel')}</button></div>
     ${x ? `<p style="margin-top:14px"><a href="#" class="muted" onclick="burySheet('schrank',${x.id});return false">🪦 ${t('grave.bury')}</a></p>` : ''}`;
   $('#sheet').classList.add('on');
+  if (x) document.querySelector(`#where [data-p="${x.ort}"]`).classList.add('on'); else whereStart('#scUntil', place);
 }
 async function cupboardSuggest(text) {
   if (text.length < 2) return;
@@ -3978,10 +4164,10 @@ async function cupboardSave(id, empty) {
     if (PACKS.changed) until.chargen = PACKS.list.map(p => ({ haltbar_bis: p.haltbar_bis || '', menge: p.menge == null ? null : p.menge * f }));
   } else if (!empty) { until.haltbar_bis = mhdRead('#scUntil'); if (until.haltbar_bis === null) return; }
   const r = id ? await api('schrank/' + id, { menge: menge === '' ? null : menge, einheit, leer: !!empty, notiz, ...until }).catch(offline)
-    : await api('schrank', { name: $('#scName').value.trim(), menge: menge === '' ? null : menge, einheit, kategorie: $('#scCat').value || null, notiz, ...until }).catch(offline);
+    : await api('schrank', { name: $('#scName').value.trim(), menge: menge === '' ? null : menge, einheit, kategorie: $('#scCat').value || null, notiz, ...whereRead(until.haltbar_bis) }).catch(offline);
   if (r.error) return toast(r.error);
   closeSheet(); toast(empty ? t('cupboard.removed') : t('common.saved')); loadExp();
-  if ($('#v-pantry').classList.contains('on')) loadCupboard(); else CUPBOARD = null;
+  if ($('#v-pantry').classList.contains('on') && PTAB !== 'ideas') loadCupboard(); else CUPBOARD = null;
 }
 // Barcode: live camera with ZXing (HTTPS only), product data from Open Food Facts through the server
 function loadZxing() {
@@ -3989,7 +4175,9 @@ function loadZxing() {
     const s = document.createElement('script'); s.src = 'zxing.min.js'; s.onload = ok; s.onerror = () => fail(new Error(t('scan.noScanner'))); document.head.appendChild(s);
   });
 }
-async function scanStart() {
+let SCAN_TO = '';  // the place chosen before scanning (freezer tab), otherwise the guess of the server
+async function scanStart(place) {
+  if (place !== undefined) SCAN_TO = place;
   const secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
   $('#sheetIn').innerHTML = `<h3>${t('scan.heading')}</h3>
     ${secure ? `<div class="scanbox"><video id="scanVid" playsinline muted autoplay></video><div class="scanframe"></div></div><p class="muted">${t('scan.frameInfo')}</p>` :
@@ -4065,24 +4253,25 @@ async function scanResult(code) {
   $('#sheetIn').innerHTML = `<h3>${esc(r.produkt || t('scan.unknown'))}</h3>
     <p class="muted">${[esc(r.marke), r.bekannt ? t('scan.known') : r.gefunden ? t('scan.found') : t('scan.notFound')].filter(Boolean).join(' · ')}</p>
     ${r.im_schrank.length ? `<p>${t('scan.inCupboard', { list: `<b>${r.im_schrank.map(x => esc(units(x.text))).join(', ')}</b>` })}</p>` : ''}
-    <div class="form"><label>${t('scan.ing')}<input id="sbIng" list="scSuggest" value="${esc(r.zutat || '')}" oninput="cupboardSuggest(this.value)" autocomplete="off"></label><datalist id="scSuggest"></datalist>
+    <div class="form"><label>${t('scan.ing')}<input id="sbIng" list="scSuggest" value="${esc(r.zutat || '')}" oninput="cupboardSuggest(this.value)" onchange="whereName(this.value)" autocomplete="off"></label><datalist id="scSuggest"></datalist>
       <div class="two"><label>${t('scan.packContent')}<input id="sbAmount" inputmode="decimal" value="${r.menge ? String(r.menge).replace('.', ',') : ''}" placeholder="${t('scan.packPh')}"></label>
         <label>${t('cupboard.unit')}<select id="sbUnit">${unitOptions(unitList, r.einheit || 'Packung')}</select></label></div>
       ${r.kategorie === 'Sonstiges' ? `<label>${t('cupboard.cat')}<select id="sbCat"><option value="">${esc(cat('Sonstiges'))}</option>${catOptions(cats)}</select></label>` : ''}
-      <label>${t('mhd.label')}${mhdInput('sbUntil')}</label></div>
+      ${whereHtml()}<label>${t('mhd.label')}${mhdInput('sbUntil')}</label></div>
     <div class="row2" style="flex-direction:column"><button class="btn" onclick="scanBook('rein')">${t('scan.addBtn')}</button>
       <button class="btn ghost" id="buryNew" hidden onclick="buryNew(true)">🪦 ${t('grave.buryNew')}</button>
       <button class="btn ghost" onclick="scanBook('leer')">${t('scan.emptyBtn')}</button>
       <div class="row2" style="margin:0"><button class="btn ghost" onclick="scanStart()">${t('scan.keepScanning')}</button><button class="btn ghost" onclick="closeSheet()">${t('common.close')}</button></div></div>`;
+  whereStart('#sbUntil', SCAN_TO, r);
 }
 async function scanBook(action) {  // action of the API: rein = into the cupboard, leer = pack is empty
   const r = SCANNED, ing = $('#sbIng').value.trim(); if (!ing) return toast(t('scan.whichIng'));
   const until = action === 'rein' ? mhdRead('#sbUntil') : ''; if (until === null) return;
   const res = await api('barcode', { code: r.code, zutat: ing, menge: ($('#sbAmount').value || '').replace(',', '.'), einheit: $('#sbUnit').value, aktion: action,
-    kategorie: $('#sbCat') ? $('#sbCat').value || null : null, produkt: r.produkt, marke: r.marke, haltbar_bis: until }).catch(offline);
+    kategorie: $('#sbCat') ? $('#sbCat').value || null : null, produkt: r.produkt, marke: r.marke, ...(action === 'rein' ? whereRead(until) : {}) }).catch(offline);
   if (res.error) return toast(res.error);
-  toast(t(action === 'rein' ? 'scan.inToast' : 'scan.outToast', { ing })); CUPBOARD = null; loadExp();
-  scanStart(); if (PTAB === 'cupboard') loadCupboard();
+  toast(t(action === 'rein' ? 'scan.inToast' : 'scan.outToast', { ing, place: t('place.' + ((WH && WH.ort) || 'schrank')) })); stockChanged();
+  scanStart();
 }
 let FSLUG = '';
 const FREEZER_UNITS = ['Portion', 'Stück', 'Box', 'Beutel'];  // German unit keys of the API
@@ -4209,19 +4398,20 @@ function renderShopList() {
   }
   if (!items.length) {
     $('#shop').innerHTML = `<div class="empty" style="position:static;padding-top:40px"><div class="big">🧺</div><h3>${t('shop.empty')}</h3>
-      <p>${t('shop.emptyInfo')}</p></div>` + shopNetHtml() + shopAddHtml() + alwaysHtml(r.immer);
+      <p>${t('shop.emptyInfo')}</p>${receiptBtn()}</div>` + shopNetHtml() + shopAddHtml() + alwaysHtml(r.immer);
     $('#shopBar').innerHTML = ''; return;
   }
   const groups = {};
   for (const i of items) (groups[i.kategorie] ||= []).push(i);
-  $('#shop').innerHTML = shopNetHtml() + shopAddHtml() + `<p class="hintp" style="margin:4px 2px 10px">${t('shop.tapInfo')}</p>` +
+  $('#shop').innerHTML = shopNetHtml() + shopAddHtml() + `<p class="hintp" style="margin:4px 2px 10px">${t(r.zugang && r.zugang.bring ? 'shop.tapInfo' : 'shop.tapBuy')}</p>` +
     Object.entries(groups).map(([k, list]) => `<div class="sec">${esc(cat(k))}</div>` + list.map(i => `
       <div class="item ${i.checked ? 'done' : ''}" onclick="toggleItem(${jsq(i.id)})">
         <div class="box">${i.checked ? '✓' : ''}</div>
-        <div class="nm"><b>${esc(i.name)}</b>${i.pending ? ` <span title="${t('shop.waitingItem')}">⏳</span>` : ''}${i.im_schrank ? `<small>${t('shop.inCupboard', { what: esc(units(i.schrank)) })}</small>` : i.checked ? `<small>${t('shop.gotIt')}</small>` : (i.note ? `<small>${esc(srv(i.note))}</small>` : '')}</div>
+        <div class="nm"><b>${esc(i.name)}</b>${i.pending ? ` <span title="${t('shop.waitingItem')}">⏳</span>` : ''}${i.im_schrank ? `<small>${t('shop.inCupboard', { what: esc(units(i.schrank)) })}</small>` : i.vorrat && !i.checked ? `<small>${t('shop.inCupboard', { what: esc(units(i.vorrat)) })}</small>` : i.checked ? `<small>${t('shop.gotIt')}</small>` : (i.note ? `<small>${esc(srv(i.note))}</small>` : '')}</div>
         <div class="qty">${esc(units(i.menge))}</div></div>`).join('')).join('') + alwaysHtml(r.immer);
-  const ok = r.zugang && r.zugang.bring && !SHOPQ.offline;
-  $('#shopBar').innerHTML = `<button class="btn" ${open.length && ok ? '' : 'disabled'} onclick="askBring()">${t('shop.sendBtn', { n: open.length })}</button>
+  const bring = !!(r.zugang && r.zugang.bring), ok = bring && !SHOPQ.offline, ticked = items.length - open.length;
+  $('#shopBar').innerHTML = `${bring ? `<button class="btn" ${open.length && ok ? '' : 'disabled'} onclick="askBring()">${t('shop.sendBtn', { n: open.length })}</button>` : ''}
+    <div class="row2"><button class="btn ${bring ? 'ghost' : ''}" ${ticked && !SHOPQ.offline ? '' : 'disabled'} onclick="paOpen('liste')">${t('pa.done')}</button>${receiptBtn()}</div>
     ${ok ? '' : `<div class="muted">${t('shop.notConnected')} <a href="#" onclick="openSettings('connSheet');return false">${t('shop.connLink')}</a></div>`}`;
 }
 function alwaysHtml(im) {
@@ -4424,7 +4614,10 @@ async function notifSheet() {
     ${exp && !exp.error ? `<p class="muted" style="font-size:13px;margin-top:16px">${t('mhd.info')}</p>
     <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" ${exp.on ? 'checked' : ''} onchange="expSet({ on: this.checked })" style="width:24px;height:24px;margin:0;flex:none">${t('mhd.switch')}</label>
     <div class="yzrow"><input type="number" inputmode="numeric" min="0" max="365" value="${exp.days}" aria-label="${t('mhd.days')}" onchange="expSet({ days: Math.max(0, Math.min(365, parseInt(this.value) || 0)) })" style="width:84px"><span style="flex:1">${t('mhd.days')}</span>
-      <input type="time" value="${esc(exp.time)}" aria-label="${t('thaw.time')}" onchange="this.value && expSet({ time: this.value })" style="width:auto"></div>` : ''}
+      <input type="time" value="${esc(exp.time)}" aria-label="${t('thaw.time')}" onchange="this.value && expSet({ time: this.value })" style="width:auto"></div>
+    <p class="muted" style="font-size:13px;margin-top:16px">${t('check.setInfo')}</p>
+    ${['kuehl', 'schrank', 'tk'].map(p => `<div class="yzrow"><span style="flex:1">${PLACE_ICON[p]} ${t('check.every.' + p)}</span><input type="number" inputmode="numeric" min="0" max="365" value="${exp.check[p]}" aria-label="${t('check.every.' + p)}" onchange="expSet({ check: { ${p}: Math.max(0, Math.min(365, parseInt(this.value) || 0)) } })" style="width:84px"><span>${t('check.days')}</span></div>`).join('')}
+    <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:16px"><input type="checkbox" ${exp.ask ? 'checked' : ''} onchange="expSet({ ask: this.checked })" style="width:24px;height:24px;margin:0;flex:none">${t('pa.askSwitch')}</label>` : ''}
     ${thaw.channels ? '' : `<p class="muted" style="font-size:13px">${t('thaw.noChannel')}</p>`}` : ''}
     <div class="row2">${on ? `<button class="btn" onclick="pushTest()">${t('push.test')}</button>` : ''}<button class="btn ghost" onclick="settingsSheet()">${t('common.back')}</button></div>`;
   $('#sheet').classList.add('on');
@@ -4619,7 +4812,7 @@ function renderHome() {
   const jobs = homeJobs().map(j => `<div class="refill-bar on hjob"><div class="spin"></div><span>${j[1]}</span></div>`).join('');
   if (w1.error) { el.innerHTML = head + jobs + `<div class="foot">${t('week.unavailable')}<br>${esc(w1.error)}</div>`; return; }
   const today = w1.heute, tm = dObj(today); tm.setDate(tm.getDate() + 1);
-  const cards = [homeDay(today, t('home.today'), t('home.nothingToday')), homeNut(), homeDay(isoD(tm), t('home.tomorrow'), t('home.nothingTomorrow')), homeExp()].filter(Boolean);
+  const cards = [homeStock(), homeDay(today, t('home.today'), t('home.nothingToday')), homeNut(), homeDay(isoD(tm), t('home.tomorrow'), t('home.nothingTomorrow')), homeExp()].filter(Boolean);
   if (mp) {  // next meal prep day, with the button into meal prep mode once the schedule exists
     const a = mp.ablauf, st = mp.status || {}, busy = busyJob(st) && st.datum === mp.tag;
     cards.push(`<div class="hcard"><h4>${t('home.mealprep')} <small>${weekday(mp.tag)} ${dd(mp.tag)} · ${homeWhen(mp.tag, today)}</small></h4>

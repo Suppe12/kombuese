@@ -72,7 +72,7 @@ class PantryTest(ServerTestCase):
         items = {i["name"]: i for i in self.ok(self.admin.get("/api/einkauf"))["items"]}
         self.assertFalse(items["Linsen"]["checked"])
         self.assertEqual(items["Linsen"]["menge"], "150 g")
-        self.assertIn("100 g im Schrank", items["Linsen"]["note"])
+        self.assertIn("100 g im Vorrat", items["Linsen"]["note"])
 
     def test_validation(self):
         self.assertEqual(self.admin.post("/api/schrank", {"name": " "}).status, 400)

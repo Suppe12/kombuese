@@ -58,7 +58,7 @@ PROMPTS = {  # job → (description, [(argument, description, required)])
     "prep": ("Build the meal prep sequence for a prep day.", [("datum", "prep day, YYYY-MM-DD", True), ("wish", WISH, False)]),
     "pantry": ("Suggest 3-5 dishes from what is in the cupboard and freezer (own recipes first, otherwise new swipe cards).",
                [("wish", WISH, False)]),
-    "photo": ("Create a recipe from the photos or screenshots of the waiting photo import (tool read_photos).",
+    "photo": ("Create a recipe from the photos or screenshots of the waiting photo import, or read the photographed receipt (tool read_photos).",
               [("hint", "hint from the household (optional)", False)]),
 }
 PROMPTS["reheat"] = ("Add reheating tips (microwave watt and minutes) to the recipes that have none.", [])
@@ -103,12 +103,12 @@ def render(job, args, web=False):
         params["bilder_via"] = "tool"
         st = jobs._meta("fotoimport", {}) or {}
         params["bilder"] = st.get("bilder") or []
-        params["art"] = st.get("art") or "rezept"  # teller: a photo of a served dish, the worker searches its recipe
+        params["art"] = st.get("art") or "rezept"  # teller: a served dish, the worker searches its recipe; bon: a receipt
     if job == "week" and not params.get("start"):
         today = datetime.now().date()
         params["start"] = str(today + timedelta(days=7 - today.weekday()))
     system, task = jobs.prompts(job, params, _settings(web))
-    return jobs.TASKS["dish" if jobs.is_dish(job, params) else job][0], system + "\n\n" + task
+    return jobs.TASKS[jobs.task_key(job, params)][0], system + "\n\n" + task
 
 
 def _call(name, params, web):

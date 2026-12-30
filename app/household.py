@@ -6,6 +6,8 @@ description  free text for the AI runs: people, office days, shopping and prep d
 people       number of people the household cooks for (servings); null = the number of members (households.py)
 microwave_watt  power of the household's microwave: reheating times are converted to it (reheat.py), default 800
 thaw_reminder, thaw_time  message in the evening about tomorrow's meals from the freezer (thaw.py), default on at 19:00
+stock_check  days between two looks into fridge, cupboard and freezer (stockcheck.py), 0 = never
+putaway_ask  ask where fresh things go after shopping with Bring (putaway.py), default on
 expiry_reminder, expiry_days, expiry_time  message before something in the pantry expires (expiry.py), default on, 14 days
              before, at 10:00. expiry_days also decides what the app marks as „soon“
 
@@ -20,6 +22,7 @@ import store
 LANGS = ("de", "en")
 THAW_TIME = "19:00"
 EXPIRY_TIME, EXPIRY_DAYS = "10:00", 14
+STOCK_CHECK = {"kuehl": 7, "schrank": 90, "tk": 90}  # days
 NAMES = {"de": "German", "en": "English"}
 LEFTOVER = {"de": "Rest", "en": "Leftovers"}  # title prefix of leftover entries in the plan ("Rest: Chili")
 
@@ -53,6 +56,8 @@ def get():  # read every time: admin.py demo or a restore may change it from ano
             "microwave_watt": _watt(h.get("microwave_watt")),
             "thaw_reminder": h.get("thaw_reminder") is not False, "thaw_time": clock_time(h.get("thaw_time")) or THAW_TIME,
             "expiry_reminder": h.get("expiry_reminder") is not False, "expiry_time": clock_time(h.get("expiry_time")) or EXPIRY_TIME,
+            "putaway_ask": h.get("putaway_ask") is not False,
+            "stock_check": {**STOCK_CHECK, **{k: v for k, v in (h.get("stock_check") or {}).items() if k in STOCK_CHECK and lead_days(v) is not None}},
             "expiry_days": EXPIRY_DAYS if lead_days(h.get("expiry_days")) is None else h["expiry_days"],
             "pool": h.get("pool") is not False}  # takes part in the recipe pool when the operator switched it on (#71)
 
@@ -107,6 +112,10 @@ def save(b):
         h["expiry_time"] = b["expiry_time"]
     if lead_days(b.get("expiry_days")) is not None:
         h["expiry_days"] = b["expiry_days"]
+    if "putaway_ask" in b:
+        h["putaway_ask"] = b["putaway_ask"] is not False
+    if isinstance(b.get("stock_check"), dict):
+        h["stock_check"] = {k: v for k, v in b["stock_check"].items() if k in STOCK_CHECK and lead_days(v) is not None}
     if "pool" in b:
         h["pool"] = b["pool"] is not False
     with store.con() as c:

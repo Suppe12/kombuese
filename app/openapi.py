@@ -75,7 +75,7 @@ An unknown route answers 404 `{"error": "unknown"}` (`"unbekannt"` in a German h
 ## Naming
 
 Paths and JSON fields are German and stay stable (`rezepte` = recipes, `zutaten` = ingredients, `einkauf` = shopping,
-`schrank` = cupboard, `vorrat` = freezer, `woche` = week). The app's own pages and static files (`/`, `/login`,
+`schrank` = ingredients in fridge, cupboard and freezer, `vorrat` = cooked dishes in the freezer, `woche` = week). The app's own pages and static files (`/`, `/login`,
 `/sw.js`, `/i18n.js`, icons, …) are not part of the API and not listed here.
 """
 
@@ -121,6 +121,7 @@ def nullable(schema):
 
 
 DATE = s("Date YYYY-MM-DD", format="date")
+ORT = s("Place: fridge, cupboard or freezer", enum=["kuehl", "schrank", "tk"])
 MEAL_TYPE = s("Meal of the day", enum=["breakfast", "lunch", "dinner", "side", "snack"])
 CARD_MEAL = s("haupt = lunch/dinner, fruehstueck = breakfast", enum=["haupt", "fruehstueck"])
 NUTRIENTS = obj({"kcal": nullable(n()), "protein": nullable(n()), "fett": nullable(n()), "kh": nullable(n("Carbohydrates"))})
@@ -207,11 +208,13 @@ SCHEMAS = {
     "ShoppingItem": obj({
         "id": s(), "checked": b(), "name": s(), "menge": s("Amount and unit as text"), "note": s(), "kategorie": s(),
         "rezepte": arr(s("Recipes the item is for")), "menge_zahl": nullable(n()), "einheit": s(), "schrank": nullable(s()),
-        "im_schrank": b("Ticked because the pantry has it")}),
-    "PantryItem": obj({"id": i(), "name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": s(), "notiz": s(),
+        "im_schrank": b("Ticked because the pantry has it"),
+        "vorrat": s("What the pantry has of a line that was typed by hand")}),
+    "PantryItem": obj({"id": i(), "name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": s(), "notiz": s(), "ort": ORT,
                        "text": s("Amount as text"), "haltbar_bis": nullable(s("Best before of the oldest pack, YYYY-MM-DD")),
                        "chargen": arr(ref("PantryPack"), "The packs by date; together they are the amount, a rest without a date comes last")}),
-    "PantryPack": obj({"haltbar_bis": nullable(s("YYYY-MM-DD")), "menge": nullable(n("In the unit of the item")), "text": s("Amount as text")}),
+    "PantryPack": obj({"haltbar_bis": nullable(s("YYYY-MM-DD")), "menge": nullable(n("In the unit of the item")), "text": s("Amount as text"),
+                       "ca": b("The date is only estimated")}),
     "FreezerItem": obj({
         "id": i(), "name": s(), "anzahl": n(), "einheit": s("e.g. Portion"),
         "kategorie": s(enum=["fruehstueck", "haupt", "sonstiges"]), "eingefroren": nullable(DATE), "haltbar_bis": nullable(DATE),
@@ -442,11 +445,13 @@ post("/api/household/sharing", "households", "Switch the recipe pool or the own 
 THAW = obj({"on": b(), "time": s("HH:MM, local time of the server (`TZ`)"), "channels": i("Channels that are set up; without one nothing is sent")})
 get("/api/household/thaw", "households", "Thaw reminder of this household", ok=THAW)
 EXPIRY = obj({"on": b(), "days": i("Days before the date, 0 to 365"), "time": s("HH:MM, local time of the server (`TZ`)"),
-              "channels": i("Channels that are set up; without one nothing is sent")})
+              "channels": i("Channels that are set up; without one nothing is sent"),
+              "ask": b("Ask where fresh things go after shopping with Bring!"), "check": obj({k: i() for k in ("kuehl", "schrank", "tk")})})
 get("/api/household/expiry", "households", "Reminder before something in the pantry expires", ok=EXPIRY)
 post("/api/household/expiry", "households", "Set the reminder: every member may (signed in in the app, not with a token)",
      desc="One message per pack, `days` before its date, over all channels. `days` also decides what the app marks as running out soon.",
-     body=obj({"on": b(), "days": i(), "time": s("HH:MM")}), example={"on": True, "days": 14, "time": "10:00"}, ok=EXPIRY)
+     body=obj({"on": b(), "days": i(), "time": s("HH:MM"), "ask": b(), "check": obj({k: i() for k in ("kuehl", "schrank", "tk")})}),
+     example={"on": True, "days": 14, "time": "10:00"}, ok=EXPIRY)
 post("/api/household/thaw", "households", "Switch the thaw reminder or set its time: every member may (signed in in the app, not with a token)",
      desc="One message in the evening when the week plan takes something out of the freezer tomorrow.",
      body=obj({"on": b(), "time": s("HH:MM")}), example={"on": True, "time": "19:00"}, ok=THAW)
@@ -546,15 +551,18 @@ post("/api/linkimport/state", "AI jobs", "State of the link import (from the run
      body=obj({"state": s(enum=["running", "done", "failed"]), "note": s(), "slug": s("The new recipe"), "name": s()}, ["state"]),
      example={"state": "done", "slug": "chili-con-carne", "name": "Chili con Carne"}, ok=STATE)
 get("/api/fotoimport", "recipes", "State of the recipe from a photo",
-    ok=obj({"state": s(), "grund": s("On failure: vision (model cannot read images), kein_rezept or kein_gericht"), "bilder": arr(obj()),
-            "art": s("rezept or teller"), "slug": s(), "name": s(), "note": s()}))
+    ok=obj({"state": s(), "grund": s("On failure: vision (model cannot read images), kein_rezept, kein_gericht or kein_bon"), "bilder": arr(obj()),
+            "art": s("rezept, teller or bon"), "slug": s(), "name": s(), "note": s()}))
 post("/api/fotoimport", "recipes", "Recipe from photos: queue the AI job",
      desc="1–6 images, 5 MB each, base64 or data URL. 409 while one waits or runs. art teller: the images show a served dish; "
           "the AI recognises it, searches the web for a matching recipe and uses the photo as the recipe photo.",
      body=obj({"bilder": arr(obj({"daten": s("base64 or data URL")}), minItems=1, maxItems=6), "hinweis": s(),
-               "art": s("rezept (default): photos of a recipe; teller: photos of a served dish", enum=["rezept", "teller"])}, ["bilder"]),
+               "art": s("rezept (default): photos of a recipe; teller: photos of a served dish; bon: a shopping receipt, see /api/einraeumen", enum=["rezept", "teller", "bon"])}, ["bilder"]),
      example={"bilder": [{"daten": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}]},
      ok=STATE, errors=(409, 413))
+post("/api/fotoimport/bon", "AI jobs", "What is on the photographed receipt (from the run); ends the job",
+     body=obj({"posten": arr(obj({"text": s("The line as printed"), "name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": nullable(s()), "sicher": b()}, ["name"]))}, ["posten"]),
+     example={"posten": [{"text": "JA! HMI 3,5%", "name": "Milch", "menge": 1, "einheit": "l", "sicher": True}]}, ok=obj({"ok": b(), "posten": i()}), errors=(409,))
 get("/api/fotoimport/bild/{nr}", "recipes", "One image of the photo import (only while the job waits or runs)", ok_type="image/*",
     ok=s(contentMediaType="image/*"), errors=(404,))
 post("/api/fotoimport/bild", "AI jobs", "Use an image of the photo import as the recipe photo",
@@ -562,7 +570,7 @@ post("/api/fotoimport/bild", "AI jobs", "Use an image of the photo import as the
      ok=obj({"ok": b(), "bild": s()}), errors=(404,))
 post("/api/fotoimport/abbrechen", "recipes", "Drop a waiting photo import", body=obj(), example={}, ok=OK, errors=(409,))
 post("/api/fotoimport/state", "AI jobs", "State of the photo import (from the run)",
-     desc="`note` starting with NO_IMAGE, NO_RECIPE or NO_DISH sets `grund`.",
+     desc="`note` starting with NO_IMAGE, NO_RECIPE, NO_DISH or NO_RECEIPT sets `grund`.",
      body=obj({"state": s(), "note": s(), "slug": s(), "name": s()}), example={"state": "failed", "note": "NO_RECIPE: not a recipe"}, ok=STATE)
 get("/rezept/{slug}/druck", "recipes", "Print view of a recipe (HTML)",
     query=[("portionen", n(), "Servings"), ("drucken", s(), "1 = open the print dialog"), ("pdf", s(), "1 = layout for the PDF"),
@@ -728,20 +736,47 @@ post("/api/einkauf/immer", "shopping", "„Always at home“ list: add or remove
 
 # ================= pantry =================
 MHD = nullable(s("Best before: YYYY-MM-DD, or YYYY-MM for the end of the month; empty = none"))
-get("/api/schrank", "pantry", "Cupboard, last bookings, items on their way",
+get("/api/schrank", "pantry", "Ingredients in fridge, cupboard and freezer (`ort`), last bookings, items on their way",
     ok=obj({"schrank": arr(ref("PantryItem")), "buchungen": arr(obj()), "unterwegs": arr(obj()), "kategorien": arr(s()),
             "haltbar_namen": arr(s())}))
-post("/api/schrank", "pantry", "Add to the cupboard",
-     body=obj({"name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": s(), "notiz": s(), "haltbar_bis": MHD}, ["name"]),
+post("/api/schrank", "pantry", "Add an ingredient to the pantry",
+     desc="Without `ort` the app guesses the place. Without `haltbar_bis` fridge and freezer get a rough date, empty = none.",
+     body=obj({"name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": s(), "notiz": s(), "haltbar_bis": MHD,
+               "ort": ORT, "ca": b("The date is only estimated")}, ["name"]),
      example={"name": "Reis", "menge": 1, "einheit": "kg"}, ok=obj())
 post("/api/schrank/{pantry_id}", "pantry", "Change an amount or mark as empty",
      desc="Fields that are missing stay as they are. `haltbar_bis` is the date for everything, `chargen` sets one per pack.",
      body=obj({"menge": nullable(n()), "einheit": s(), "leer": b(), "notiz": s(), "haltbar_bis": MHD,
                "chargen": arr(obj({"haltbar_bis": MHD, "menge": nullable(n())}))}), example={"menge": 500, "einheit": "g"}, ok=obj())
+get("/api/schrank/vorschlag", "pantry", "Where an ingredient belongs and roughly how long it keeps there",
+    query=[("name", s(), "Ingredient"), ("kategorie", s(), "Its category, if known")],
+    ok=obj({"ort": s("kuehl, schrank or tk; empty = no idea"), "haltbar": obj({k: nullable(DATE) for k in ("kuehl", "schrank", "tk")}), "auftauen": nullable(DATE)}))
+post("/api/schrank/{pantry_id}/ort", "pantry", "Move an ingredient: freeze, thaw or another place",
+     desc="`haltbar_bis` says which pack, `menge` how much of it (missing = all). Its date is estimated for the new place unless `neu` sets one.",
+     body=obj({"ort": ORT, "haltbar_bis": MHD, "menge": nullable(n()), "neu": MHD, "ca": b()}, ["ort"]), example={"ort": "tk", "haltbar_bis": "2027-01-04"}, ok=obj())
+get("/api/schrank/check", "pantry", "A look into one place: what was not touched for a while or is past its date", query=[("ort", ORT, "Place")],
+    ok=obj({"ort": ORT, "zuletzt": nullable(DATE), "posten": arr(obj({"quelle": s(enum=["schrank", "vorrat"]), "id": i(), "name": s(), "menge": nullable(n()),
+            "einheit": s(), "haltbar_bis": nullable(DATE), "seit": nullable(DATE), "alt": b("Not touched for the interval of the place")}))}))
+post("/api/schrank/check", "pantry", "This place was looked through", body=obj({"ort": ORT}, ["ort"]), example={"ort": "kuehl"}, ok=OK)
+PUT_AWAY = obj({"id": i(), "name": s(), "menge": nullable(n()), "einheit": s(), "kategorie": s(), "ort": s("Guess; empty = not put away"), "vorschlag": ORT,
+                "grund": s("hatte = perhaps not bought, gebucht = put away already, unbekannt = no idea where it goes"),
+                "haltbar": obj({k: nullable(DATE) for k in ("kuehl", "schrank", "tk")}), "text": s("Only bon: the line of the receipt"), "sicher": b("Only bon")})
+get("/api/einraeumen", "pantry", "What was bought and waits to be put away",
+    ok=obj({"liste": arr(PUT_AWAY, "Ticked on the shopping list"), "liste_weg": arr(i(), "All ticked lines, also what was at home"), "bring": arr(PUT_AWAY, "Fresh things ticked off in Bring!"),
+            "bon": arr(PUT_AWAY, "From the photo of a receipt"), "mit_bring": b()}))
+post("/api/einraeumen", "pantry", "Put it away: one booking, undone with /api/schrank/rueckgaengig",
+     desc="Lines that are gone meanwhile are skipped. `weg`: ids of the shopping list to remove as well. The same `nr` books only once.",
+     body=obj({"quelle": s(enum=["liste", "bring", "bon"]), "nr": s(), "weg": arr(i()), "posten": arr(obj({"id": i(), "name": s(), "menge": nullable(n()), "einheit": s(),
+               "kategorie": s(), "ort": s("kuehl, schrank or tk; empty = not put away"), "haltbar_bis": MHD, "ca": b(), "text": s()}, ["id", "name"]))}, ["quelle", "posten"]),
+     example={"quelle": "liste", "posten": []}, ok=obj({"ok": b(), "buchung": nullable(i()), "anzahl": i()}))
+post("/api/einraeumen/verwerfen", "pantry", "Do not put it away", body=obj({"quelle": s(enum=["bring", "bon"]), "nie": b("Do not ask again after shopping with Bring!")}, ["quelle"]),
+     example={"quelle": "bon"}, ok=OK)
 get("/api/haltbarkeit", "pantry", "What runs out: expired, within the lead time or this month",
     ok=obj({"tage": i("Lead time of the household"), "posten": arr(obj({
         "quelle": s("Cupboard, freezer or frozen blocks", enum=["schrank", "vorrat", "block"]), "id": i(), "name": s(), "menge": nullable(n()), "einheit": s(),
-        "haltbar_bis": DATE, "tage": i("Days left, negative = expired")})), "friedhof": i("How much was thrown away so far")}))
+        "haltbar_bis": DATE, "tage": i("Days left, negative = expired"), "ort": ORT, "ca": b("Only estimated"), "bald": b("Within the lead time")})),
+            "tage_kuehl": i("Lead time for the fridge"), "friedhof": i("How much was thrown away so far"),
+            "einraeumen": obj({"bring": i(), "bon": i()}), "check": arr(obj({"ort": ORT, "anzahl": i()}), "Places that are due for a look")}))
 get("/api/friedhof", "pantry", "Food graveyard: what was thrown away, the latest first, with statistics",
     ok=obj({"steine": arr(obj({"id": i(), "am": DATE, "name": s(), "menge": nullable(n()), "einheit": s(),
                                "quelle": s("hand = never was in the pantry", enum=["schrank", "vorrat", "block", "hand"]), "haltbar_bis": nullable(s("YYYY-MM-DD")),

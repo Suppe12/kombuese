@@ -206,7 +206,7 @@ class ReminderTest(Base):
     def test_settings(self):
         m, _ = self.member()
         get = lambda: self.ok(m.get("/api/household/expiry"))  # noqa: E731
-        self.assertEqual(get(), {"on": True, "days": 14, "time": "10:00", "channels": 0})
+        self.assertEqual(get(), {"on": True, "days": 14, "time": "10:00", "channels": 0, "ask": True, "check": {"kuehl": 7, "schrank": 90, "tk": 90}})
         for bad in ({"days": -1}, {"days": 366}, {"days": "7"}, {"days": True}, {"days": None}, {"time": "25:00"}):
             self.assertEqual(m.post("/api/household/expiry", bad).status, 400, bad)
         self.ok(m.post("/api/household/expiry", {"days": 30, "time": "18:00"}))
@@ -225,13 +225,15 @@ class ReminderTest(Base):
 
     def test_text(self):
         code = ("import sys, datetime; sys.path[0] = sys.argv[1]\nimport household, expiry\nT = datetime.date(2026, 12, 29)\n"
-                "x = lambda n, q, d: {'name': n, 'quelle': q, 'haltbar_bis': d}\n"
-                "l = [x('Linsen', 'schrank', '2027-01-12'), x('Chili', 'vorrat', '2026-12-31'), x('Reis', 'block', '2027-09-30')]\n"
-                "for lang in ('de', 'en'):\n    household.language = lambda: lang\n    print(expiry.text(l, T)); print(expiry.text([l[0]] * 12, T)[-25 - (lang == 'en'):])")
+                "x = lambda n, q, d, o='tk': {'name': n, 'quelle': q, 'haltbar_bis': d, 'ort': o, 'ca': o == 'kuehl'}\n"
+                "l = [x('Linsen', 'schrank', '2027-01-12', 'schrank'), x('Chili', 'vorrat', '2026-12-31'), x('Reis', 'block', '2027-09-30')]\n"
+                "for lang in ('de', 'en'):\n    household.language = lambda: lang\n    print(expiry.text(l, T)); print(expiry.text([l[0]] * 12, T)[-25 - (lang == 'en'):])\n    print(expiry.text([x('Hack', 'schrank', '2026-12-30', 'kuehl')], T))")
         r = subprocess.run([sys.executable, "-X", "utf8", "-c", code, APP], capture_output=True, encoding="utf-8", timeout=60, env={**os.environ, **self.server.env})
         self.assertEqual(r.stdout.splitlines(), [
             "Läuft bald ab: Linsen (bis 12.1.), Chili (Gefrierschrank, bis 31.12.), Reis (Blöcke, bis 30.9.2027).", "bis 12.1.) und 2 weitere.",
-            "Use up soon: Linsen (until 12 Jan), Chili (freezer, until 31 Dec), Reis (blocks, until 30 Sep 2027).", "(until 12 Jan) and 2 more."], r.stderr)
+            "Läuft bald ab: Hack (Kühlschrank, bis ca. 30.12.).",
+            "Use up soon: Linsen (until 12 Jan), Chili (freezer, until 31 Dec), Reis (blocks, until 30 Sep 2027).", "(until 12 Jan) and 2 more.",
+            "Use up soon: Hack (fridge, until ca. 30 Dec)."], r.stderr)
 
     def test_households_apart(self):
         h = self.ok(self.admin.post("/api/households", {"name": "Zweite", "language": "en"}))

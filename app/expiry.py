@@ -10,6 +10,8 @@ from datetime import date, datetime
 import household
 import notify
 import pantry
+import places
+import stockcheck
 import store
 import thaw
 from store import Error
@@ -19,7 +21,8 @@ MAX_NAMES = 10  # in one message
 
 def settings():
     h = household.get()
-    return {"on": h["expiry_reminder"], "days": h["expiry_days"], "time": h["expiry_time"], "channels": len(notify.channels())}
+    return {"on": h["expiry_reminder"], "days": h["expiry_days"], "time": h["expiry_time"], "channels": len(notify.channels()),
+            "ask": h["putaway_ask"], "check": h["stock_check"]}
 
 
 def save(b):
@@ -27,25 +30,27 @@ def save(b):
         raise Error("Ungültige Uhrzeit")
     if "days" in b and household.lead_days(b["days"]) is None:
         raise Error("Ungültiger Wert: days")
-    household.save({k: b[f] for f, k in (("on", "expiry_reminder"), ("days", "expiry_days"), ("time", "expiry_time")) if f in b})
+    household.save({k: b[f] for f, k in (("on", "expiry_reminder"), ("days", "expiry_days"), ("time", "expiry_time"), ("ask", "putaway_ask")) if f in b})
+    if "check" in b:
+        stockcheck.save(b["check"])
     return settings()
 
 
 def items(today=None):
-    """Everything with a date, the earliest first: [{quelle: schrank | vorrat | block, id, name, menge, einheit, haltbar_bis, tage}].
-    tage: days left, negative = expired."""
+    """Everything with a date, the earliest first: [{quelle: schrank | vorrat | block, ort: kuehl | schrank | tk, id, name, menge,
+    einheit, haltbar_bis, ca, tage}]. tage: days left, negative = expired. ca: the date is only estimated."""
     today, out = today or date.today(), []
 
-    def take(source, r, n, unit, until):
+    def take(source, r, n, unit, until, place="tk", rough=False):
         try:
             days = (date.fromisoformat(until) - today).days
         except (TypeError, ValueError):
             return
-        out.append({"quelle": source, "id": r["id"], "name": r["name"], "menge": n, "einheit": unit, "haltbar_bis": until, "tage": days})
+        out.append({"quelle": source, "ort": place, "ca": rough, "id": r["id"], "name": r["name"], "menge": n, "einheit": unit, "haltbar_bis": until, "tage": days})
     with store.con() as c:
         for r in c.execute("SELECT * FROM schrank"):
             for d, n in json.loads(r["mhd"] or "[]"):
-                take("schrank", r, n, r["einheit"], d)
+                take("schrank", r, n, r["einheit"], d, r["ort"], d in json.loads(r["ca"]))
         for r in c.execute("SELECT * FROM vorrat WHERE anzahl > 0"):
             take("vorrat", r, r["anzahl"], r["einheit"], r["haltbar_bis"])
         for r in c.execute("SELECT * FROM block WHERE n > 0"):
@@ -54,10 +59,12 @@ def items(today=None):
 
 
 def soon(today=None):
-    """For the start page: expired, within the lead time, or this month."""
+    """For the start page: expired, within the lead time (tage, in the fridge tage_kuehl), or this month. bald: not only this month."""
     today = today or date.today()
     days = household.get()["expiry_days"]
-    return {"tage": days, "posten": [x for x in items(today) if x["tage"] <= days or x["haltbar_bis"][:7] == str(today)[:7]]}
+    found = [{**x, "bald": x["tage"] <= places.lead(x["ort"], days)} for x in items(today)]
+    return {"tage": days, "tage_kuehl": places.lead("kuehl", days),
+            "posten": [x for x in found if x["bald"] or x["ort"] != "kuehl" and x["haltbar_bis"][:7] == str(today)[:7]]}
 
 
 def _day(iso, today, en):
@@ -70,8 +77,8 @@ def _day(iso, today, en):
 
 def text(found, today):
     en = household.language() == "en"
-    where = {"schrank": "", "vorrat": "freezer, " if en else "Gefrierschrank, ", "block": "blocks, " if en else "Blöcke, "}
-    names = [f"{x['name']} ({where[x['quelle']]}{'until' if en else 'bis'} {_day(x['haltbar_bis'], today, en)})" for x in found[:MAX_NAMES]]
+    where = {"schrank": "", "kuehl": "fridge, " if en else "Kühlschrank, ", "tk": "freezer, " if en else "Gefrierschrank, ", "block": "blocks, " if en else "Blöcke, "}
+    names = [f"{x['name']} ({where['block' if x['quelle'] == 'block' else x['ort']]}{'until' if en else 'bis'} {'ca. ' if x['ca'] else ''}{_day(x['haltbar_bis'], today, en)})" for x in found[:MAX_NAMES]]
     more = len(found) - len(names)
     out = ("Use up soon: " if en else "Läuft bald ab: ") + ", ".join(names)
     return out + ((f" and {more} more" if en else f" und {more} weitere") if more else "") + "."
@@ -99,7 +106,7 @@ def tick(now=None):
     key = lambda x: f"{x['quelle']}{x['id']}:{x['haltbar_bis']}"  # noqa: E731  a new date is reported again
     everything = items(today)
     done = set(st.get("gemeldet") or []) & {key(x) for x in everything}  # forget what is gone
-    found = [x for x in everything if 0 <= x["tage"] <= h["expiry_days"] and key(x) not in done]
+    found = [x for x in everything if 0 <= x["tage"] <= places.lead(x["ort"], h["expiry_days"]) and key(x) not in done]
     _state({"tag": str(today), "gemeldet": sorted(done | {key(x) for x in found})})  # first, so nothing goes out twice
     if not found:
         return None

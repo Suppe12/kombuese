@@ -12,7 +12,15 @@ Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 - Neu: **Haltbarkeit im Vorrat.** Zu allem im Schrank kannst du das MHD eintragen, auch gleich beim Scannen. Es reicht, „0327“ für Ende März 2027 zu tippen. Mehrere Packungen haben ihr eigenes Datum, die älteste wird zuerst verbraucht
 - Die Startseite zeigt, was abgelaufen ist und was diesen Monat oder bald abläuft, aus Schrank, Gefrierschrank und Blöcken. 14 Tage vorher kommt eine Nachricht. Vorlauf, Uhrzeit und Schalter stehen unter ⚙️ → Benachrichtigungen
 - Neu: **🪦 Lebensmittelfriedhof.** Was du wegwirfst, bekommt einen Grabstein, aus Schrank, Gefrierschrank und Blöcken und auch gleich beim Scannen. Dazu steht, wie viel es dieses Jahr war, was am häufigsten dort landet und was am längsten vergessen wurde. Der Friedhof steht unten im Vorrat, sobald dort etwas liegt, und Versehentliches lässt sich zurückholen
-- „Was koche ich?“ nimmt jetzt auch aus dem Schrank zuerst, was bald abläuft
+- Neu: **Kühlschrank im Vorrat.** Was zuerst weg muss, steht oben, und ein Tipp auf „leer“ nimmt es raus. Steht kein Datum drauf, schätzt die Kombüse, wie lange es hält (mit „ca.“), und meldet sich 2 Tage vorher
+- Neu: **Nachträglich einfrieren.** Schaffst du das Hackfleisch nicht rechtzeitig, frierst du es ganz oder zum Teil ein, und die Haltbarkeit passt sich an. Auftauen geht genauso
+- Gekaufte Tiefkühlware und Eingefrorenes stehen jetzt auch im Gefrierschrank, unter „Zutaten“. Der Barcode-Scanner ist an allen drei Orten dabei und schlägt den Platz gleich vor
+- Die Einkaufsliste rechnet ab, was in Kühlschrank, Schrank und Gefrierschrank liegt. Abgelaufenes zählt nicht mehr mit
+- Neu: **Einkauf fertig.** Ein Tipp, und alles Abgehakte steht vorsortiert nach Kühlschrank, Schrank und Gefrierschrank da. Kurz korrigieren, bestätigen, die Liste ist leer. Mit „Zurück“ ist alles wieder wie vorher
+- Neu: **🧾 Kassenzettel.** Foto machen, die KI liest ihn und füllt dieselbe Ansicht. Was sie nicht sicher erkennt, fragt sie und merkt es sich für den nächsten Einkauf. Preise bleiben außen vor, das Foto wird danach gelöscht
+- Mit Bring wartet Frisches nach dem Einkauf auf der Startseite aufs Einräumen. Haltbares landet weiter von selbst im Schrank
+- Neu: **Vorrat durchsehen.** Alle 7 Tage für den Kühlschrank und alle 90 Tage für Schrank und Gefrierschrank fragt die Startseite, ob noch alles da ist. Die Abstände stehen unter ⚙️ → Benachrichtigungen
+- „Was koche ich?“ nimmt jetzt zuerst, was im Kühlschrank liegt oder bald abläuft
 - „Rückgängig“ nach dem Essen legt die Portion zurück in den Gefrierschrank, bisher war sie weg
 - Blöcke: Der Hinweis „Passt für deine Blöcke“ fehlte auf einem neuen Gerät auf der ersten Karte
 

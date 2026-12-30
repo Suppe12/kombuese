@@ -613,8 +613,8 @@ def _note(notes, needed_note=None):
     return "; ".join(([needed_note] if needed_note else []) + rest)[:200]
 
 
-def _recalculate(c, iid):
-    """Quantity, unit and note of a recipe line from the raw need, minus the pantry:
+def _recalculate(c, iid, needs):
+    """Quantity, unit and note of a recipe line from the raw need, minus what the pantry has to spare (needs: planned_needs):
         if the pantry covers it, the line is checked as „im Schrank“; if it covers part of it, only the rest is listed.
         If the user set or removed the check mark by hand (manuell), it stays."""
     import pantry  # late import, pantry imports store
@@ -623,15 +623,17 @@ def _recalculate(c, iid):
     parts, name = raw["teile"], it["name"]
     amount, e, needed = _to_buy(parts, name)
     have, have_text, covered = 0, "", False
-    if parts and pantry.shelf_stable(name, it["kategorie"]):
+    if parts:
         b, f0 = base_unit(parts[0]["e"], name)
         total = sum(t["m"] * base_unit(t["e"], name)[1] for t in parts)
-        have, have_text = pantry.stock_for(c, name, parts[0]["e"])
+        have, have_text = pantry.stock_for(c, name, parts[0]["e"], sum(n for r, n in needs.get((name.lower(), b), []) if r not in {t.get("r") for t in parts}))
         if have is None or (total > 0 and have >= total - 1e-6):
             covered = True
         elif have and total > 0:
             amount, e, _ = _to_buy([{"m": (total - have) / f0, "e": parts[0]["e"]}], name)
-            needed = f"gebraucht {fmt_number(total)}{'' if b == 'stk' else ' ' + (b if b in ('g', 'ml') else parts[0]['e'])}, {have_text} im Schrank"
+            needed = f"gebraucht {fmt_number(total)}{'' if b == 'stk' else ' ' + (b if b in ('g', 'ml') else parts[0]['e'])}, {have_text} im Vorrat"
+        elif have_text:  # reserved for other dishes, or fresh and nobody knows how much
+            needed = "; ".join(x for x in (needed, f"{have_text} im Vorrat") if x)
     checked = it["checked"] if it["manuell"] else (1 if covered else 0)
     c.execute("UPDATE einkauf SET menge=?, einheit=?, notiz=?, checked=?, schrank=?, geaendert=? WHERE id=?",
               (amount, e, _note(raw["notizen"], needed), checked, have_text if (covered or have) else "", now(), iid))
@@ -639,9 +641,11 @@ def _recalculate(c, iid):
 
 def reconcile():
     """Recalculate the recipe lines of the list against the current pantry (when the shopping page opens)."""
+    import pantry  # late import, pantry imports store
     with lock, con() as c:
+        needs = pantry.planned_needs(c)
         for r in c.execute("SELECT id FROM einkauf WHERE roh IS NOT NULL").fetchall():
-            _recalculate(c, r["id"])
+            _recalculate(c, r["id"], needs)
 
 
 def add_to_list(recipe_factors, always, only=None):
@@ -649,6 +653,7 @@ def add_to_list(recipe_factors, always, only=None):
         ingredient with a matching unit into one line (also with what is already there) and round once. Checked lines and
         lines entered by hand stay untouched. only: set of ingredient names in lower case, the rest is left out (only what
         is missing in the pantry)."""
+    import pantry  # late import, pantry imports store
     names = {n.lower() for n in always.get("namen") or []}
     cats = {k.lower() for k in always.get("kategorien") or []}
     skipped = new = 0
@@ -688,8 +693,9 @@ def add_to_list(recipe_factors, always, only=None):
                     open_rows[key] = iid
                     new += 1
                 changed.add(iid)
+        needs = pantry.planned_needs(c)
         for iid in changed:
-            _recalculate(c, iid)
+            _recalculate(c, iid, needs)
     return {"zeilen_neu": new, "weggelassen": skipped, "fehler": errors}
 
 
@@ -698,11 +704,13 @@ def _quantity_text(amount, e):
 
 
 def shopping_list():
+    import pantry  # late import, pantry imports store
     with con() as c:
         rows = c.execute("SELECT * FROM einkauf").fetchall()
+        there = {r["id"]: pantry.stock_for(c, r["name"], r["einheit"])[1] for r in rows if not r["roh"]}  # by hand: only a hint
     items = [{"id": str(r["id"]), "checked": bool(r["checked"]), "name": r["name"], "menge": _quantity_text(r["menge"], r["einheit"]),
               "note": r["notiz"], "kategorie": r["kategorie"], "rezepte": sorted({t.get("r") for t in json.loads(r["roh"])["teile"]} - {None, ""})
-              if r["roh"] else [], "menge_zahl": r["menge"], "einheit": r["einheit"], "schrank": r["schrank"],
+              if r["roh"] else [], "menge_zahl": r["menge"], "einheit": r["einheit"], "schrank": r["schrank"], "vorrat": there.get(r["id"], ""),
               "im_schrank": bool(r["checked"] and not r["manuell"] and r["schrank"])} for r in rows]
     items.sort(key=lambda x: (x["kategorie"].lower(), x["name"].lower()))
     return {"items": items}

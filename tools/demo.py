@@ -205,6 +205,10 @@ def fill(lang="en", public=False, images=True, out=print):
         for i, (name, amount, unit) in enumerate(cupboard):
             pantry.add(name, amount, unit, until=day(until[i]) if i in until else None)
         pantry.add(cupboard[1][0], 500, "g", until=day(420))  # a second pack with its own date
+        for name, amount, unit, until, place in ((L("Minced beef", "Hackfleisch"), 500, "g", 1, "kuehl"), (L("Milk", "Milch"), 1, "l", 5, "kuehl"),
+                                                 (L("Greek yogurt", "Griechischer Joghurt"), 500, "g", 12, "kuehl"), (L("Butter", "Butter"), 250, "g", 38, "kuehl"),
+                                                 (L("Frozen peas", "TK-Erbsen"), 750, "g", 240, "tk"), (L("Salmon", "Lachs"), 2, "Stück", 70, "tk")):
+            pantry.add(name, amount, unit, until=day(until), place=place, rough=True)
         for name, amount, unit, until, buried in ((n("chickpea", L("coconut", "Kokos")), 1, "Dose", -1130, -9), (L("Yeast", "Trockenhefe"), 2, "Packung", -400, -9),
                                                   (n("chickpea", L("coconut", "Kokos")), 2, "Dose", -140, -75)):
             gid = graveyard.bury({"quelle": "hand", "name": name, "menge": amount, "einheit": unit, "haltbar_bis": day(until)})["id"]

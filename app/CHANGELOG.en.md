@@ -12,7 +12,15 @@ Newest first. The app shows the version at the bottom, tap it to open this list.
 - New: **Best-before dates in the pantry.** Add the date to anything in the cupboard, right when you scan it, too. Typing "0327" is enough for the end of March 2027. Several packs keep their own dates, the oldest is used up first
 - The start page shows what is past its date and what expires this month or soon, from cupboard, freezer and blocks. A message comes 14 days ahead. Lead time, time of day and switch are under ⚙️ → Notifications
 - New: **🪦 Food graveyard.** What you throw away gets a gravestone, from cupboard, freezer and blocks and right when you scan it, too. It shows how much it was this year, what ends up there most often and what was forgotten the longest. You find it at the bottom of the pantry once something rests there, and mistakes can be brought back
-- "What to cook?" now also uses up what expires soon in the cupboard first
+- New: **the fridge is part of the pantry.** What has to go first is at the top, and one tap on "empty" takes it out. Without a date on the pack Kombüse estimates how long it keeps (marked "ca.") and tells you 2 days ahead
+- New: **freeze it later.** If you will not get to the minced meat in time, freeze all or some of it and its date adapts. Thawing works the same way
+- Frozen food you bought and what you froze yourself now also show up in the freezer, under "Ingredients". The barcode scanner is there in all three places and suggests where a pack goes
+- The shopping list takes off what is in the fridge, the cupboard and the freezer. What is past its date no longer counts
+- New: **Shopping done.** One tap and everything you ticked is sorted into fridge, cupboard and freezer. Correct it if needed, confirm, and the list is empty. "Undo" brings everything back
+- New: **🧾 Receipt.** Take a photo, the AI reads it and fills the same view. What it is not sure about it asks, and remembers for the next time. Prices are left out, the photo is deleted afterwards
+- With Bring, fresh things wait on the start page to be put away after shopping. Shelf-stable things still go to the cupboard by themselves
+- New: **Look through the pantry.** Every 7 days for the fridge and every 90 days for cupboard and freezer, the start page asks whether everything is still there. The intervals are under ⚙️ → Notifications
+- "What to cook?" now takes first what is in the fridge or expires soon
 - "Undo" after eating puts the serving back into the freezer, before it was lost
 - Dates in the English app are now written like "25 Mar" instead of "25.3."
 - Blocks: the hint "Suits your blocks" was missing on the first card on a new device
