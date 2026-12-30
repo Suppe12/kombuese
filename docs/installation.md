@@ -35,9 +35,9 @@ The example uses the image from GitHub, `ghcr.io/suppe12/kombuese:2`. The same i
 
 ## Unraid
 
-There is a [template for Community Apps](https://github.com/Suppe12/unraid-templates). If the **Apps** tab does not find
-*kombuese* yet, the catalog has not picked it up. The data goes to `/mnt/user/appdata/kombuese`; the PDF and Whisper
-containers are optional and have to be added separately.
+Search for *kombuese* in the **Apps** tab ([catalog](https://ca.unraid.net/apps?q=kombuese), [template](https://github.com/Suppe12/unraid-templates)).
+The data goes to `/mnt/user/appdata/kombuese`; the PDF and Whisper containers are optional and have to be added
+separately.
 
 ## Without Docker
 

@@ -97,7 +97,7 @@ Where to get it, the same version everywhere:
 
 - **GitHub:** `ghcr.io/suppe12/kombuese:2`, as in the example
 - **Docker Hub:** [`suppe12/kombuese:2`](https://hub.docker.com/r/suppe12/kombuese)
-- **Unraid:** [template for Community Apps](https://github.com/Suppe12/unraid-templates)
+- **Unraid:** search for *kombuese* in the **Apps** tab ([catalog](https://ca.unraid.net/apps?q=kombuese))
 
 ## Documentation
 
