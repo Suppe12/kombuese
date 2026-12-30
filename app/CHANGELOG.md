@@ -2,7 +2,7 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
-## Noch nicht veröffentlicht
+## 2.2.0 – 2026-12-30
 - Neu: Gefrierschrank, Wochenplan und Essen gehören jetzt zusammen. Tippe im Vorrat auf etwas Eingefrorenes und trag es gleich als gegessen ein (auch in Yazio) oder leg es auf einen Tag. Eingeplante Portionen sind reserviert, der Vorrat zeigt „2 eingeplant“
 - Neu: Die Woche lässt sich von Hand planen. Jeder Tag hat ein **＋**, zur Auswahl stehen deine Rezepte und was im Gefrierschrank liegt
 - Planst du ein Gericht ein, das schon eingefroren ist, fragt die Kombüse, ob es aus dem Gefrierschrank kommt oder frisch gekocht wird. Einträge im Plan lassen sich auch später noch verknüpfen
@@ -21,6 +21,7 @@ Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 - Mit Bring wartet Frisches nach dem Einkauf auf der Startseite aufs Einräumen. Haltbares landet weiter von selbst im Schrank
 - Neu: **Vorrat durchsehen.** Alle 7 Tage für den Kühlschrank und alle 90 Tage für Schrank und Gefrierschrank fragt die Startseite, ob noch alles da ist. Die Abstände stehen unter ⚙️ → Benachrichtigungen
 - „Was koche ich?“ nimmt jetzt zuerst, was im Kühlschrank liegt oder bald abläuft
+- Nach diesem Update zeigt eine kurze Tour einmal pro Konto, was neu ist. Du findest sie danach unter ⚙️ → Über
 - „Rückgängig“ nach dem Essen legt die Portion zurück in den Gefrierschrank, bisher war sie weg
 - Blöcke: Der Hinweis „Passt für deine Blöcke“ fehlte auf einem neuen Gerät auf der ersten Karte
 

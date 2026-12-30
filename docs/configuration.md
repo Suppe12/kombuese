@@ -113,7 +113,8 @@ count for household 1.
 ⚙️ Settings → Connections, each with a test button. Credentials are stored encrypted and never sent back to the browser.
 
 - **Bring!** (shopping list): e-mail, password, optionally part of the list name. The shopping list is sent to Bring!;
-  items ticked off there move into the cupboard.
+  shelf-stable items ticked off there move into the cupboard, fresh and frozen ones wait on the home page until you say
+  where they go (switch: ⚙️ → Notifications).
 - **Yazio** (food diary): e-mail and password. "Eaten" in the week view logs a meal with its nutrition.
 - **Telegram:** bot token (from @BotFather) and chat ID. **ntfy:** server, topic, optional access token.
   Notifications go to all set up channels; scripts and AI runs use `POST /api/notify {"text": "…", "title": "…"}`.
@@ -124,6 +125,18 @@ When the week plan takes something out of the freezer tomorrow, one message come
 channel that is set up. It is on by default at 19:00; every member can change the time or switch it off for the
 household under ⚙️ Settings → Notifications. The time is the server's local time, set with `TZ` (default
 `Europe/Berlin`). What is planned after the message brings no second one. No AI is involved.
+
+### Reminders for the pantry
+
+All of them are under ⚙️ Settings → Notifications, apply to the household and need no AI:
+
+- **Before something runs out:** one message at 10:00, by default 14 days ahead (2 days for the fridge), through every
+  channel that is set up. Every pack is reported once. The lead time also decides what the app marks as "soon".
+- **Look through the pantry:** the home page asks every 7 days for the fridge and every 90 days for cupboard and freezer
+  whether everything is still there. It lists only what was not touched since; 0 switches a place off.
+- **Put fresh things away after shopping with Bring!:** off means only shelf-stable items are booked.
+
+Dates marked "ca." are estimates from the kind of food, for when the pack has none. Rely on your senses, not on them.
 
 ### Notifications on your devices (Web Push)
 

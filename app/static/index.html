@@ -3662,7 +3662,7 @@ function paDraw(keep) {
   const row = (x, i) => {
     const until = paUntil(x), head = x.group === last ? '' : `<div class="sec">${x.group === 0 ? t('pa.check') : x.group === 9 ? t(PA.source === 'bon' ? 'pa.booked' : 'pa.had') : PLACE_ICON[['kuehl', 'schrank', 'tk'][x.group - 1]] + ' ' + t('place.' + ['kuehl', 'schrank', 'tk'][x.group - 1])}</div>`; last = x.group;
     const units = CUPBOARD_UNITS.concat('kg', 'l', ''), list = units.includes(x.einheit) ? units : units.concat(x.einheit);
-    return head + `<div class="vrow pa ${x.ort ? '' : 'off'}"><div class="n" onclick="PA.open=PA.open===${i}?-1:${i};paDraw(true)"><b>${esc(x.name)}</b><small>${[x.menge == null ? '' : `${fbNum(x.menge)} ${esc(unit(x.einheit))}`, until ? t('freezer.until', { date: (x.until === undefined ? 'ca. ' : '') + ddy(until) }) : '', x.text ? `🧾 ${esc(x.text)}` : ''].filter(Boolean).join(' · ') || t('pa.edit')}</small></div>
+    return head + `<div class="vrow pa ${x.ort ? '' : 'off'}"><div class="n" onclick="PA.open=PA.open===${i}?-1:${i};paDraw(true)"><b>${esc(x.name)}</b><small>${[x.menge == null ? '' : `${fbNum(x.menge)} ${esc(unit(x.einheit, x.menge))}`, until ? t('freezer.until', { date: (x.until === undefined ? 'ca. ' : '') + ddy(until) }) : '', x.text ? `🧾 ${esc(x.text)}` : ''].filter(Boolean).join(' · ') || t('pa.edit')}</small></div>
       <div class="paw">${['kuehl', 'schrank', 'tk'].map(p => `<button class="${x.ort === p ? 'on' : ''}" aria-label="${t('place.' + p)}" onclick="paPlace(${i},'${p}')">${PLACE_ICON[p]}</button>`).join('')}</div>
       ${PA.open === i ? `<div class="form"><label>${t(x.sicher === false ? 'pa.whatIs' : 'cupboard.what')}<input value="${esc(x.name)}" list="scSuggest" oninput="cupboardSuggest(this.value)" onchange="paName(${i},this.value)" autocomplete="off"></label>
         <div class="two"><label>${t('pa.amount')}<input inputmode="decimal" value="${x.menge == null ? '' : String(x.menge).replace('.', LANG === 'de' ? ',' : '.')}" onchange="paSet(${i},'menge',this.value)"></label><label>${t('cupboard.unit')}<select onchange="paSet(${i},'einheit',this.value)">${unitOptions(list, x.einheit)}</select></label></div>
@@ -3712,7 +3712,7 @@ async function checkOpen(place) {
 }
 function checkDraw(keep) {
   fbSheet(`<h3>${PLACE_ICON[CHECK.ort]} ${t('check.heading.' + CHECK.ort)}</h3><p class="muted">${t('check.info')}</p>
-    ${CHECK.posten.map((x, i) => `<div class="vrow ${x.weg ? 'gone' : ''}"><div class="n"><b>${esc(x.name)}</b><small>${[x.menge == null ? '' : x.quelle === 'vorrat' ? fzAmt(x.menge, x.einheit) : `${fbNum(x.menge)} ${esc(unit(x.einheit))}`, x.haltbar_bis ? t('freezer.until', { date: ddy(x.haltbar_bis) }) : ''].filter(Boolean).join(' · ')}</small></div>
+    ${CHECK.posten.map((x, i) => `<div class="vrow ${x.weg ? 'gone' : ''}"><div class="n"><b>${esc(x.name)}</b><small>${[x.menge == null ? '' : x.quelle === 'vorrat' ? fzAmt(x.menge, x.einheit) : `${fbNum(x.menge)} ${esc(unit(x.einheit, x.menge))}`, x.haltbar_bis ? t('freezer.until', { date: ddy(x.haltbar_bis) }) : ''].filter(Boolean).join(' · ')}</small></div>
       ${x.weg ? `<button class="hbtn" onclick="checkBack(${i})">↶</button>` : `<button class="hbtn" onclick="checkGone(${i},false)">${t('place.empty')}</button><button class="hbtn" aria-label="${t('grave.bury')}" onclick="checkGone(${i},true)">🪦</button>`}</div>`).join('')}
     <div class="row2 pabar"><button class="btn" onclick="checkDone()">${t('check.done')}</button><button class="btn ghost" onclick="closeSheet()">${t('pa.later')}</button></div>`, keep);
 }
@@ -3758,7 +3758,7 @@ function homeExp() {  // expired, then month by month
   const l = areaOn('pantry') ? expList() : []; if (!l.length) return '';
   const now = isoD(new Date()).slice(0, 7), show = EXPALL ? l : l.slice(0, 5);
   const head = x => x.tage < 0 ? t('mhd.expired') : x.haltbar_bis.slice(0, 7) === now ? t('mhd.thisMonth') : t('mhd.inMonth', { month: dObj(x.haltbar_bis).toLocaleDateString(LANG === 'de' ? 'de-DE' : 'en-GB', { month: 'long' }) });
-  const what = x => x.quelle === 'block' ? `🧱 ${fbNum(x.menge)} ${t('fb.unit', { n: fbNum(x.menge) })}` : x.quelle === 'vorrat' ? '🧊 ' + fzAmt(x.menge, x.einheit) : PLACE_ICON[x.ort] + ' ' + (x.menge == null ? t('place.' + x.ort) : `${fbNum(x.menge)} ${esc(unit(x.einheit))}`);
+  const what = x => x.quelle === 'block' ? `🧱 ${fbNum(x.menge)} ${t('fb.unit', { n: fbNum(x.menge) })}` : x.quelle === 'vorrat' ? '🧊 ' + fzAmt(x.menge, x.einheit) : PLACE_ICON[x.ort] + ' ' + (x.menge == null ? t('place.' + x.ort) : `${fbNum(x.menge)} ${esc(unit(x.einheit, x.menge))}`);
   let last = '';
   return `<div class="hcard hexp"><h4>${t('mhd.card')}</h4>${show.map(x => {
     const h = head(x), [cls, txt] = shelfLife(x), sec = h === last ? '' : `<p class="muted">${h}</p>`; last = h;
@@ -3827,7 +3827,7 @@ async function stepFreezer(id, delta) {
   FREEZER = r; renderFreezer();
 }
 // ----- Freezer, week and eating (#110): portions are planned or eaten right from the freezer -----
-const fzAmt = (n, e) => e === 'Portion' ? t('fz.portions', { n: fbNum(n) }) : `${fbNum(n)} ${esc(unit(e))}`;
+const fzAmt = (n, e) => e === 'Portion' ? t('fz.portions', { n: fbNum(n) }) : `${fbNum(n)} ${esc(unit(e, n))}`;
 const fzClamp = (n, max) => Math.max(Math.min(.5, max), Math.min(max, Math.round(n * 2) / 2));
 const fzOf = (slug, name) => (FREEZER || []).filter(v => (slug && v.recipe_slug === slug) || v.name.toLowerCase() === String(name || '').toLowerCase());
 function fzFor(e, sure) {  // what in the freezer belongs to a plan entry; sure: only the same dish, otherwise everything that is free as a last choice
@@ -3967,7 +3967,7 @@ function renderCupboard() {
   const onTheWay = !fridge && s.unterwegs.length ? `<div class="sec">${t('cupboard.onTheWay')}</div><p class="hintp">${t('cupboard.onTheWayInfo')}
     <a href="#" onclick="checkPurchases();return false">${t('cupboard.checkNow')}</a></p>` + s.unterwegs.map(u => `<div class="vrow"><div class="n"><b>${esc(u.name)}</b></div>
       <div class="qty">${esc([u.menge ? fbNum(u.menge) : '', unit(u.einheit)].filter(Boolean).join(' '))}</div></div>`).join('') : '';
-  const bookings = s.buchungen.length ? `<div class="sec">${t('cupboard.recent')}</div>` + s.buchungen.map(b => `<div class="vrow"><div class="n"><small style="white-space:normal">${esc(srv(b.text))}</small></div>
+  const bookings = s.buchungen.length ? `<div class="sec">${t('cupboard.recent')}</div>` + s.buchungen.map(b => `<div class="vrow"><div class="n"><small style="white-space:normal">${esc(units(srv(b.text)))}</small></div>
       ${b.rueckgaengig ? `<small class="muted">${t('cupboard.undone')}</small>` : `<button class="hbtn" onclick="undoBooking(${b.id})">↶</button>`}</div>`).join('') : '';
   $('#pantry').innerHTML = head + list + onTheWay + bookings + graveLink() +
     `<div class="foot">${t(fridge ? 'place.fridgeFoot' : 'cupboard.foot')}</div>`;
@@ -4958,15 +4958,24 @@ function tourSteps(members) {
 }
 // What a big update changed: once for accounts that knew the app before (ME.news_tour), again under ⚙️ → About
 function newsSteps() {
-  return [
+  const open = ((ME && ME.news_tour) || 'stock').split(','), pantry = areaOn('pantry');
+  const steps = [
     { title: t('news.title'), text: t('news.intro') },
+    ...(!open.includes('stock') ? [] : [
+      pantry && { el: '#pantry .ptabs', alt: '#t-pantry', view: 'pantry', title: t('news.stockTitle'), text: t('news.stock') + (inBar('pantry') ? '' : ' ' + t('tour.viaTile')) },
+      pantry && { el: '#shopBar .btn', alt: '#t-shop', view: 'shop', title: t('news.awayTitle'), text: t('news.away') + (AI_PROVIDER === 'off' ? '' : ' ' + t('news.awayAi')) },
+      { el: '#t-week', view: 'week', title: t('news.weekTitle'), text: t('news.week') },
+      { el: '#setBtn', view: 'home', title: t('news.remindTitle'), text: t('news.remind') },
+    ]),
+    { title: t('tour.doneTitle'), text: t('news.done') },
+  ].filter(Boolean);
+  if (open.includes('bar')) steps.splice(1, 0,  // 2.0.0
     { el: '#plusBtn', tap: true, view: 'home', title: t('tour.plusTitle'), text: t('news.plus') },
     { el: '#plus .plusmenu', alt: '#plusBtn', menu: true, view: 'home', title: t('tour.menuTitle'), text: t('tour.menu') },
     { el: '#bnav', view: 'home', title: t('news.barTitle'), text: t('news.bar') },
     { el: '#t-recipes', view: 'recipes', title: t('news.stepsTitle'), text: t('news.steps') },
-    { el: '#setBtn', view: 'home', title: t('news.blocksTitle'), text: t('news.blocks'), blocks: true },
-    { title: t('tour.doneTitle'), text: t('news.done') },
-  ];
+    { el: '#setBtn', view: 'home', title: t('news.blocksTitle'), text: t('news.blocks'), blocks: true });
+  return steps;
 }
 async function tourStart(kind) {
   ME = ME || await fetch('api/me').then(x => x.json()).catch(() => null);

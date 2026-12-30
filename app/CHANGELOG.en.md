@@ -2,7 +2,7 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
-## Unreleased
+## 2.2.0 – 2026-12-30
 - New: freezer, week plan and eating belong together now. Tap something frozen in the pantry and log it as eaten right away (in Yazio too) or put it on a day. Planned servings are reserved, the pantry shows "2 planned"
 - New: plan the week by hand. Every day has a **＋** with your recipes and what is in the freezer
 - When you plan a dish that is in the freezer already, Kombüse asks whether it comes from there or is cooked fresh. Entries on the plan can be linked later, too
@@ -21,6 +21,7 @@ Newest first. The app shows the version at the bottom, tap it to open this list.
 - With Bring, fresh things wait on the start page to be put away after shopping. Shelf-stable things still go to the cupboard by themselves
 - New: **Look through the pantry.** Every 7 days for the fridge and every 90 days for cupboard and freezer, the start page asks whether everything is still there. The intervals are under ⚙️ → Notifications
 - "What to cook?" now takes first what is in the fridge or expires soon
+- After this update a short tour shows once per account what is new. You find it later under ⚙️ → About
 - "Undo" after eating puts the serving back into the freezer, before it was lost
 - Dates in the English app are now written like "25 Mar" instead of "25.3."
 - Blocks: the hint "Suits your blocks" was missing on the first card on a new device

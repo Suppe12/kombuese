@@ -92,7 +92,7 @@ class UpdateTest(unittest.TestCase):
         srv.proc.wait(10)
         srv._log.close()
         db = sqlite3.connect(os.path.join(srv.data, "food-tinder.db"))
-        for c in ("nav", "news_tour", "motd_seen"):
+        for c in ("nav", "news_tour", "motd_seen", "news_last"):
             db.execute(f"ALTER TABLE users DROP COLUMN {c}")
         db.commit()
         db.close()
@@ -105,12 +105,52 @@ class UpdateTest(unittest.TestCase):
         six = ["home", "deck", "recipes", "week", "pantry", "shop"]
         self.assertEqual([len(got[n]["nav"]["bar"]) for n in (ADMIN[0], "halb", "neu")], [6, 6, 4])
         self.assertEqual(got[ADMIN[0]]["nav"], {"bar": six, "off": ["blocks"]})
-        self.assertEqual([got[n]["news_tour"] for n in (ADMIN[0], "halb", "neu")], ["bar", None, None], "never both tours")
+        self.assertEqual([got[n]["news_tour"] for n in (ADMIN[0], "halb", "neu")], ["bar,stock", None, None], "never both tours")
         admin = srv.client()
         admin.login(*ADMIN)
         self.assertEqual(admin.post("/api/me/tour", {"tour": "news"}).status, 200)
         me = admin.get("/api/me").json()
         self.assertEqual((me["news_tour"], me["tour_seen"]), (None, True), "seen on every device")
+
+    def test_accounts_from_2_1(self):
+        """The next "what changed" tour: once for who knows the app, behind one that still waits, never for new accounts."""
+        srv = Server().start()
+        self.addCleanup(srv.stop)
+        admin = srv.client()
+        admin.post("/auth/setup", {"username": ADMIN[0], "password": ADMIN[1]})
+        for n in ("wartet", "halb"):
+            self.assertEqual(admin.post("/api/users", {"username": n, "password": PW, "role": "member"}).status, 200)
+
+        def restart(*sql):
+            srv.proc.terminate()
+            srv.proc.wait(10)
+            srv._log.close()
+            db = sqlite3.connect(os.path.join(srv.data, "food-tinder.db"))
+            for q in sql:
+                db.execute(q)
+            db.commit()
+            db.close()
+            srv.start()
+
+        def news(name, pw=PW):
+            c = srv.client()
+            c.login(name, pw)
+            return c.get("/api/me").json()["news_tour"]
+
+        for name, pw in (ADMIN, ("wartet", PW)):
+            c = srv.client()
+            c.login(name, pw)
+            c.post("/api/me/tour", {"seen": True})
+        restart("ALTER TABLE users DROP COLUMN news_last", "UPDATE users SET news_tour='bar' WHERE username='wartet'")
+        self.assertEqual([news(*ADMIN), news("wartet"), news("halb")], ["stock", "bar,stock", None])
+        c = srv.client()
+        c.login(*ADMIN)
+        c.post("/api/me/tour", {"tour": "news"})
+        c = srv.client()
+        c.login("halb", PW)
+        c.post("/api/me/tour", {"seen": True})  # the first tour, with the new version already
+        restart()
+        self.assertEqual([news(*ADMIN), news("wartet"), news("halb")], [None, "bar,stock", None], "only once, not after every restart")
 
 
 if __name__ == "__main__":

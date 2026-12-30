@@ -70,9 +70,9 @@ TEXTS.de = {
   'tour.week': "Der Wochenplan: welches Gericht an welchem Tag. Mit ＋ an einem Tag planst du selbst, aus deinen Rezepten oder aus dem Gefrierschrank.",
   'tour.weekAi': "Die KI kann euch auch eine ganze Woche aus euren Rezepten vorschlagen. Nimmst du den Vorschlag an, stehen die Zutaten auf der Einkaufsliste.",
   'tour.shopTitle': "🛒 Einkauf",
-  'tour.shop': "Die Einkaufsliste für alle im Haushalt, nach Abteilungen sortiert. Im Laden einfach abhaken, das klappt auch ohne Netz.",
+  'tour.shop': "Die Einkaufsliste für alle im Haushalt, nach Abteilungen sortiert. Im Laden einfach abhaken, das klappt auch ohne Netz. Mit „Einkauf fertig“ räumst du danach alles in den Vorrat.",
   'tour.pantryTitle': "🧊 Vorrat",
-  'tour.pantry': "Gefrierschrank und Schrank: was da ist und wie lange es hält. Tippe auf etwas Eingefrorenes, um es zu essen oder einzuplanen. Unter ⚙️ → Benachrichtigungen lässt du dich abends ans Auftauen erinnern. Unter „Was koche ich?“ stehen Rezepte, für die du schon fast alles da hast.",
+  'tour.pantry': "Kühlschrank, Gefrierschrank und Schrank: was da ist und wie lange es hält. Tippe auf etwas, um es zu essen, einzufrieren oder das Datum zu ändern. Die Kombüse erinnert dich, bevor etwas abläuft oder auftauen muss. Unter „Was koche ich?“ stehen Rezepte, für die du schon fast alles da hast.",
   'tour.settingsTitle': "⚙️ Einstellungen",
   'tour.settingsMember': "Hier stellst du Sprache, Hell oder Dunkel und Mitteilungen für dieses Gerät ein und findest dein Konto. Den Haushalt richtet euer Admin ein.",
   'tour.settingsAdmin': "Hier stellst du Sprache, Hell oder Dunkel und Mitteilungen für dieses Gerät ein. Als Admin richtest du hier auch den Haushalt ein: Mitglieder einladen, KI, Verbindungen wie Bring! und Backups.",
@@ -83,6 +83,15 @@ TEXTS.de = {
   'tour.againInfo': "Zeigt noch mal, wo was ist",
   'news.title': "Es hat sich einiges geändert ✨",
   'news.intro': "Die Kombüse hat ein großes Update bekommen. In ein paar kurzen Schritten siehst du, was neu ist.",
+  'news.stockTitle': "🧊 Der ganze Vorrat",
+  'news.stock': "Kühlschrank, Gefrierschrank und Schrank stehen jetzt getrennt da, mit Haltbarkeit. Was bald weg muss, frierst du mit einem Tipp ein. Was du wegwirfst, bekommt einen Grabstein auf dem Lebensmittelfriedhof 🪦.",
+  'news.awayTitle': "🧺 Einkauf fertig",
+  'news.away': "Hake beim Einkaufen ab. Danach räumst du mit einem Tipp alles in Kühlschrank, Schrank und Gefrierschrank ein, der Platz ist schon vorgeschlagen.",
+  'news.awayAi': "Oder du fotografierst den Kassenzettel.",
+  'news.weekTitle': "📅 Woche und heute",
+  'news.week': "Mit dem ＋ an einem Tag planst du selbst, auch aus dem Gefrierschrank. Ist für heute nichts geplant, schlägt dir die Startseite mit „Was essen wir heute?“ drei Gerichte vor.",
+  'news.remindTitle': "🔔 Erinnerungen",
+  'news.remind': "Die Kombüse meldet sich, wenn etwas bald abläuft oder abends etwas auftauen muss. Zeiten und Schalter stehen unter ⚙️ → Benachrichtigungen, dort richtest du die Nachrichten auch für dieses Gerät ein.",
   'news.plus': "Neu: Tippe auf das ＋ in der Mitte der Leiste, wenn du etwas eintragen willst.",
   'news.barTitle': "Deine Leiste",
   'news.bar': "Hier steht alles, was du kennst. Neu ist, dass du die Leiste selbst zusammenstellst: Unter ⚙️ → „Leiste und Startseite“ kommt jeder Bereich in die Leiste oder als Kachel auf die Startseite.",
@@ -1705,9 +1714,9 @@ TEXTS.en = {
   'tour.week': "The meal plan: which dish on which day. Tap ＋ on a day to plan it yourself, from your recipes or from the freezer.",
   'tour.weekAi': "The AI can also suggest a whole week from your recipes. Accept it and the ingredients are on the shopping list.",
   'tour.shopTitle': "🛒 Shopping",
-  'tour.shop': "The shopping list for everyone in the household, sorted by aisle. Tick things off in the shop, even without a connection.",
+  'tour.shop': "The shopping list for everyone in the household, sorted by aisle. Tick things off in the shop, even without a connection. “Shopping done” then puts everything into the pantry.",
   'tour.pantryTitle': "🧊 Pantry",
-  'tour.pantry': "Freezer and cupboard: what you have and how long it keeps. Tap something frozen to eat or plan it. Under ⚙️ → Notifications you can be reminded in the evening to thaw it. “What to cook?” shows recipes you already have almost everything for.",
+  'tour.pantry': "Fridge, freezer and cupboard: what is there and how long it keeps. Tap something to eat it, freeze it or change its date. Kombüse reminds you before something runs out or has to thaw. “What to cook?” shows recipes you already have almost everything for.",
   'tour.settingsTitle': "⚙️ Settings",
   'tour.settingsMember': "Language, light or dark and notifications for this device, and your account. Your admin sets up the household.",
   'tour.settingsAdmin': "Language, light or dark and notifications for this device. As an admin you also set up the household here: invite members, AI, connections such as Bring! and backups.",
@@ -1718,6 +1727,15 @@ TEXTS.en = {
   'tour.againInfo': "Shows again where everything is",
   'news.title': "Quite a few things have changed ✨",
   'news.intro': "Kombüse got a big update. A few short steps show you what is new.",
+  'news.stockTitle': "🧊 Your whole pantry",
+  'news.stock': "Fridge, freezer and cupboard now have their own lists, with best-before dates. What has to go soon you freeze with one tap. What you throw away gets a stone in the food graveyard 🪦.",
+  'news.awayTitle': "🧺 Shopping done",
+  'news.away': "Tick things off while you shop. Afterwards one tap puts everything into the fridge, the cupboard and the freezer, with the place already suggested.",
+  'news.awayAi': "Or take a photo of the receipt.",
+  'news.weekTitle': "📅 Week and today",
+  'news.week': "The ＋ on a day lets you plan it yourself, from the freezer too. When nothing is planned for today, the home page suggests three dishes with “What do we eat today?”.",
+  'news.remindTitle': "🔔 Reminders",
+  'news.remind': "Kombüse tells you when something runs out soon and in the evening when something has to thaw. Times and switches are under ⚙️ → Notifications, where you also switch on messages for this device.",
   'news.plus': "New: tap the ＋ in the middle of the bar whenever you want to add something.",
   'news.barTitle': "Your bar",
   'news.bar': "Everything you know is still here. What is new: you put the bar together yourself. Under ⚙️ → “Bar and home page” every area goes into the bar or onto the home page as a tile.",
@@ -3292,7 +3310,7 @@ TEXTS.en = {
     "Flasche": "bottle", "Glas": "jar", "Gläser": "jars", "Tube": "tube", "Zweig": "sprig", "Zweige": "sprigs", "Scheibe": "slice",
     "Scheiben": "slices", "Blatt": "leaf", "Handvoll": "handful", "Portion": "serving", "Portionen": "servings", "Tasse": "cup", "Kopf": "head",
     "Stange": "stalk", "Würfel": "cube", "Schuss": "dash", "Spritzer": "splash", "Messerspitze": "pinch", "Stk.": "pc", "Box": "box",
-    "Beutel": "bag", "da": "in stock",
+    "Beutel": "bag", "Flaschen": "bottles", "Boxen": "boxes", "da": "in stock",
   },
   _cats: {
     "Obst & Gemüse": "Fruit & vegetables", "Gewürze": "Spices", "Würzmittel & Saucen": "Condiments & sauces", "Getreide": "Grains & pasta",
@@ -3327,7 +3345,9 @@ function i18nStatic(root = document) {
   for (const a of ['title', 'placeholder', 'aria-label']) root.querySelectorAll(`[data-t-${a}]`).forEach(el => el.setAttribute(a, t(el.getAttribute('data-t-' + a))));
 }
 // Display names of German API keys
-const unit = u => TEXTS[LANG]._units[u] ?? u;
+const UNIT_MANY = { "Packung": "Packungen", "Dose": "Dosen", "Glas": "Gläser", "Flasche": "Flaschen", "Box": "Boxen", "Scheibe": "Scheiben", "Zehe": "Zehen",
+  "Knolle": "Knollen", "Zweig": "Zweige", "Prise": "Prisen" };
+const unit = (u, n) => { if (n > 1 && UNIT_MANY[u]) u = UNIT_MANY[u]; return TEXTS[LANG]._units[u] ?? u; };
 const cat = k => TEXTS[LANG]._cats[k] ?? k;
 const rcat = k => TEXTS[LANG]._rcats[k] ?? k;
 const mealType = k => ('mealType.' + k) in TEXTS.en ? t('mealType.' + k) : k;

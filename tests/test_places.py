@@ -70,6 +70,9 @@ class PlacesTest(ServerTestCase):
         self.assertEqual(self.packs("Milch", "kuehl"), [(day(3), 1, False), (day(7), 1, True)])
         self.add("Zwiebel", 1, "kg", ort="kuehl", haltbar_bis="")
         self.assertEqual(self.packs("Zwiebel", "kuehl"), [(None, 1, False)])
+        for name, most in (("Buttermilch", 10), ("Rosenkohl", 7), ("Bärlauch", 7)):  # not as long as butter, cabbage, leek
+            keeps = self.ok(self.admin.get("/api/schrank/vorschlag?name=" + __import__("urllib.parse").parse.quote(name)))["haltbar"]["kuehl"]
+            self.assertLessEqual(keeps, day(most), name)
         self.sql("DELETE FROM schrank")
         self.add("Zwiebel", 2, "kg")
         self.assertIn(("Zwiebel", "kuehl"), self.rows(), "the household keeps them there")

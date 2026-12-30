@@ -97,7 +97,12 @@ def init():
             for col in ("nav", "news_tour", "motd_seen"):
                 c.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT")
             c.execute("UPDATE users SET nav=? WHERE last_login IS NOT NULL", (json.dumps(NAV_BEFORE),))
-            c.execute("UPDATE users SET news_tour=? WHERE tour_seen IS NOT NULL", (NEWS_TOUR,))
+            c.execute("UPDATE users SET news_tour='bar' WHERE tour_seen IS NOT NULL")
+        if "news_last" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+            c.execute("ALTER TABLE users ADD COLUMN news_last TEXT")
+        # A later "what changed" tour: once for everybody who knows the app already, behind one that is still waiting ("bar,stock")
+        c.execute("""UPDATE users SET news_tour=CASE WHEN COALESCE(news_tour,'')='' THEN ?1 ELSE news_tour || ',' || ?1 END, news_last=?1
+                     WHERE tour_seen IS NOT NULL AND COALESCE(news_last,'')<>?1""", (NEWS_TOUR,))
 
 
 # ---------- passwords ----------
@@ -213,12 +218,13 @@ def tour_seen(uid):
 def set_tour_seen(uid, seen=True):
     """The guided tour was finished or skipped (seen=False: show it again on the next start)."""
     with store.lock, store.con() as c:
-        c.execute("UPDATE users SET tour_seen=? WHERE id=?", (now() if seen else None, uid))
+        # the first tour explains the news too
+        c.execute("UPDATE users SET tour_seen=?, news_last=? WHERE id=?", (now() if seen else None, NEWS_TOUR, uid))
     return {"ok": True, "tour_seen": bool(seen)}
 
 
 def news_tour(uid):
-    """Name of the "what changed" tour this account still has to see, or None."""
+    """Names of the "what changed" tours this account still has to see ("bar,stock"), or None."""
     with store.con() as c:
         r = c.execute("SELECT news_tour FROM users WHERE id=?", (uid,)).fetchone()
     return (r and r["news_tour"]) or None
@@ -235,7 +241,7 @@ AREAS = ("home", "deck", "recipes", "week", "pantry", "blocks", "shop")  # in th
 NAV_NEW = {"bar": ["home", "recipes", "week", "shop"], "off": ["blocks"]}  # new accounts; neither bar nor off = tile on the start page
 NAV_BEFORE = {"bar": ["home", "deck", "recipes", "week", "pantry", "shop"], "off": ["blocks"]}  # the fixed bar before 2.0
 CAN_BE_OFF = ("deck", "pantry", "blocks")
-NEWS_TOUR = "bar"  # name of the current "what changed" tour (index.html), a later one gets another name
+NEWS_TOUR = "stock"  # name of the current "what changed" tour (newsSteps in index.html), a later one gets another name
 
 
 def _nav(v):

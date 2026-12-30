@@ -24,7 +24,7 @@ for (const phone of [true, false]) {
   const v = async (n, s, ms = 1500) => { await js(s); await w(ms); await shot(p + n); };
   await v('home', `show('home')`); if (phone) await v('plus', `plusMenu(true)`, 700); if (phone) await js(`plusMenu(false)`);
   await v('discover', `show('deck')`); await v('recipes', `show('recipes')`); await v('week', `show('week')`);
-  await v('shopping', `show('shop')`); await v('pantry', `PTAB='freezer'; show('pantry')`);
+  await v('shopping', `show('shop')`); await v('pantry', `PTAB='fridge'; show('pantry')`); if (phone) await v('graveyard', `await graveSheet()`, 700); await js(`closeSheet()`);
   await v('recipe', `await openRecipe(RECIPES.find(r=>/goulash/i.test(r.name)).slug)`); await js(`closeRecipe()`); await w(400);
   await v('mealprep', `show('week'); await new Promise(r=>setTimeout(r,800)); await prepStart(); PREP.i=${phone ? 2 : 5}; renderPrep()`); await go('');
   await v('settings', phone ? `await openSettings()` : `await openSettings('householdSheet')`); await go('');

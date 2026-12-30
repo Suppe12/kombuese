@@ -1,7 +1,7 @@
 # Kombüse
 
 A self-hosted kitchen app for one household: discover dishes by swiping, keep your recipes, plan the week,
-cook step by step, track your freezer and cupboard, and turn it all into a shopping list – with an AI that learns
+cook step by step, track fridge, freezer and cupboard, and turn it all into a shopping list – with an AI that learns
 what you like, using Claude, a local model or your own agent.
 
 **The name:** *Kombüse* [kɔmˈbyːzə], roughly “kom-BÜ-zuh”, is German for a ship's galley, the small kitchen on board.
@@ -20,7 +20,7 @@ The *ü* sounds like the *u* in French *tu*; without umlauts it is written *komb
 <img src="docs/screenshots/desktop-week.webp" alt="Week plan on the desktop" width="820">
 
 More: [recipes](docs/screenshots/desktop-recipes.webp), [a recipe](docs/screenshots/phone-recipe.webp),
-[shopping list](docs/screenshots/phone-shopping.webp), [pantry](docs/screenshots/phone-pantry.webp),
+[shopping list](docs/screenshots/phone-shopping.webp), [pantry](docs/screenshots/phone-pantry.webp), [food graveyard](docs/screenshots/phone-graveyard.webp),
 [blocks](docs/screenshots/phone-blocks.webp), [the ＋ menu](docs/screenshots/phone-plus.webp),
 [settings](docs/screenshots/desktop-settings.webp) – all with the demo data below.
 
@@ -54,9 +54,12 @@ The demo only fills an installation without accounts; to start over, stop the co
   home and a quick favourite, without AI; a **thaw reminder** the evening before when tomorrow's meal is still frozen
 - **Blocks** (optional): freeze sauces and side dishes in silicone moulds; recipes are converted to your moulds and to
   whole packs, later you combine the blocks to a meal, and Discover finds new dishes for them
-- **Pantry:** freezer with expiry dates, **cupboard** with shelf-stable stock, a **barcode scanner** (Open Food Facts)
-- **Shopping:** one list from all planned recipes, merged and rounded to packs, minus what is in the cupboard;
-  optionally sent to Bring!, where ticked-off items move into the cupboard
+- **Pantry:** **fridge, cupboard and freezer** with best-before dates per pack, a **barcode scanner** (Open Food Facts), a
+  message before something runs out, freezing and thawing with adjusted dates, a regular check whether everything is still
+  there, and a **food graveyard** 🪦 for what was thrown away, with statistics
+- **Shopping:** one list from all planned recipes, merged and rounded to packs, minus what is at home. **Shopping done**
+  sorts what you ticked into fridge, cupboard and freezer in one tap, or the AI reads a **photo of the receipt**.
+  Optionally sent to Bring!, ticked-off items come back into the pantry
 - **AI your way:** Claude via the Anthropic API, any OpenAI-compatible model (OpenAI, Ollama, LM Studio …), or your
   own agent through the built-in **MCP server**; cost limits and a log of every run
 - **Household:** several accounts, sign-in with your own identity provider (OIDC), German and English, backup and
