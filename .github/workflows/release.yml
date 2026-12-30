@@ -25,6 +25,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
         uses: docker/metadata-action@v5
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index  # GitHub shows the description of the index on the package page
         with:
           images: ghcr.io/suppe12/kombuese
           tags: |
@@ -35,6 +37,10 @@ jobs:
           labels: |
             org.opencontainers.image.title=Kombüse
             org.opencontainers.image.licenses=AGPL-3.0-or-later
+          annotations: |
+            org.opencontainers.image.title=Kombüse
+            org.opencontainers.image.description=Self-hosted kitchen app: swipe to discover dishes, recipes, week plan, meal prep, pantry and shopping list, with an AI of your choice
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -42,5 +48,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

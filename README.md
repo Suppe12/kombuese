@@ -70,6 +70,18 @@ The demo only fills an installation without accounts; to start over, stop the co
   middle adds anything from anywhere
 - Optional: log meals to Yazio too, week plan as an iCal feed (e.g. for Home Assistant), notifications via Telegram or ntfy
 
+## How is it different from Mealie or Tandoor?
+
+[Mealie](https://github.com/mealie-recipes/mealie) and [Tandoor](https://github.com/TandoorRecipes/recipes) are great at
+keeping a recipe collection. Kombüse starts one step earlier, with the question “what do we eat?”:
+
+- **Decide together:** everyone swipes, and it's a match when the whole household likes it
+- **Cook once, eat all week:** meal prep mode interleaves several recipes step by step, with timers
+- **Nothing gets forgotten:** leftovers, freezer and pantry flow back into the next plan
+- **AI on your terms:** Claude, a local model, your own agent, or none at all
+
+If you mainly want to archive and search a large recipe collection, Mealie or Tandoor may suit you better.
+
 ## Quick start
 
 ```sh
@@ -100,6 +112,7 @@ New features and how they work, in about a minute each:
 - Barcode scanning: [ZXing](https://github.com/zxing-js/library) (Apache-2.0, see `app/static/zxing-LIZENZ.txt`)
 - API docs: [Swagger UI](https://github.com/swagger-api/swagger-ui) by SmartBear Software (Apache-2.0, see
   `app/static/apidocs/LICENSE` and `NOTICE`)
+- Coding assistant: [Claude](https://claude.com/claude-code)
 - Product data: [Open Food Facts](https://world.openfoodfacts.org) (ODbL)
 - PDF rendering: [Gotenberg](https://gotenberg.dev)
 - Demo photos: Wikimedia Commons authors under CC0, CC BY and CC BY-SA, see [tools/demo/images/CREDITS.md](tools/demo/images/CREDITS.md)
