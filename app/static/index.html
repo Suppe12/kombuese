@@ -2116,7 +2116,7 @@ function renderRecipe(keepScroll) {
   const times = [['recipe.total', r.zeiten.gesamt], ['recipe.prep', r.zeiten.vorbereitung], ['recipe.cook', r.zeiten.kochen]].filter(x => x[1]).map(x => `${t(x[0])} ${timeText(x[1])}`).join(' · ');
   el.innerHTML = `<div class="hero" style="${r.bild ? `background-image:url('${recipeImg(r.id, 'original')}')` : ''}"><button class="back" onclick="history.back()">‹</button></div>
     <div class="body"><h2>${esc(r.name)}</h2>
-      ${times ? `<p class="muted">${esc(times)}</p>` : ''}${r.sprache && r.sprache !== LANG ? `<p class="muted" style="margin-top:-6px">${r.sprache === 'de' ? t('recipe.langDe') : t('recipe.langEn')}</p>` : ''}${r.beschreibung ? `<p>${esc(r.beschreibung)}</p>` : ''}
+      ${times ? `<p class="muted">${esc(times)}</p>` : ''}${r.sprache && r.sprache !== LANG ? `<p class="muted" style="margin-top:-6px">${r.sprache === 'de' ? t('recipe.langDe') : t('recipe.langEn')}</p>` : ''}${r.beschreibung ? `<p>${bold(esc(r.beschreibung))}</p>` : ''}
       <div class="chips">${r.tags.map(x => `<span class="chip">${esc(rcat(x))}</span>`).join('')}</div>
       <div class="rstars">${[1, 2, 3, 4, 5].map(n => `<button class="${(r.bewertung || 0) >= n ? 'on' : ''}" onclick="giveStars('${r.slug}',${n});REC.bewertung=${n};renderRecipe(true)">★</button>`).join('')}
         <span class="muted">${r.bewertung ? '' : t('recipe.notRated')}</span></div>
@@ -2141,7 +2141,7 @@ function renderRecipe(keepScroll) {
         [t('nut.fat'), swapped(n, sw, 'fett'), ' g'], [t('nut.sugar'), n.zucker, ' g'], [t('nut.fiber'), n.ballaststoffe, ' g']].filter(x => x[1] != null)
         .map(x => `<div><b>${Math.round(x[1])}${x[2]}</b><small>${x[0]}</small></div>`).join('')}</div>` : ''}
       ${rhHtml(r.aufwaermen_info)}
-      ${r.notizen.length ? `<div class="sec">${t('recipe.notes')}</div>${r.notizen.map(x => `<div class="note">${x.titel ? `<b>${esc(noteTitle(x.titel))}</b>` : ''}${esc(x.text)}</div>`).join('')}` : ''}</div></div>
+      ${r.notizen.length ? `<div class="sec">${t('recipe.notes')}</div>${r.notizen.map(x => `<div class="note">${x.titel ? `<b>${esc(noteTitle(x.titel))}</b>` : ''}${bold(esc(x.text))}</div>`).join('')}` : ''}</div></div>
       <div class="row2" style="margin-top:14px">${r.quelle ? `<a class="btn ghost" href="${safeUrl(r.quelle)}" target="_blank" rel="noopener">${t('recipe.source')}</a>` : ''}
         <button class="btn ghost" onclick="editRecipe()">${t('recipe.edit')}</button></div>
     </div>`;
@@ -2718,9 +2718,9 @@ function renderPrep() {
   } else {
     const s = a.schritte[i], tm = s.timer && s.timer.length ? s.timer.map(x => ({ sec: Math.round(x.min * 60), label: x.label || `${x.min} min` })) : timersIn(s.text);
     body = `<div class="n">${t('cook.step', { i: i + 1, n })}${s.minuten ? t('mp.about', { min: esc(s.minuten) }) : ''}</div><div class="rcs">${mpChips(s.rezepte)}</div>
-      ${s.titel ? `<h3>${esc(s.titel)}</h3>` : ''}${esc(s.text)}
+      ${s.titel ? `<h3>${esc(s.titel)}</h3>` : ''}${bold(esc(s.text))}
       ${s.zutaten.length ? `<div class="mpi"><div class="h">${t('mp.needNow')}</div>${s.zutaten.map(z => `<div class="z"><i class="dot" style="--c:${mpColor(z.rezept)}"></i><b>${esc(units(z.menge))}</b><span>${esc(z.name)}</span></div>`).join('')}</div>` : ''}
-      ${s.nebenbei ? `<div class="mpaside">⏳ ${esc(s.nebenbei)}</div>` : ''}
+      ${s.nebenbei ? `<div class="mpaside">⏳ ${bold(esc(s.nebenbei))}</div>` : ''}
       ${tm.length ? `<div class="tchips">${tm.map(x => `<button onclick="timerStart(${x.sec},${jsq(x.label)})">${t('cook.startTimer', { label: esc(x.label) })}</button>`).join('')}</div>` : ''}`;
   }
   $('#cook').innerHTML = `<div class="top"><b>${esc(a.titel)}</b><button onclick="mpList()">☰</button><button onclick="mpIngredients()">🥕</button><button onclick="prepEnd()">✕</button></div>
@@ -3524,14 +3524,15 @@ const QTY_UNIT = { gramm: 'g', gram: 'g', grams: 'g', kilo: 'kg', milliliter: 'm
 const qtyUnit = u => { u = (u || '').toLowerCase().replace(/\.$/, ''); return QTY_UNIT[u] || u; }, UNIT_KIND = { g: 'w', kg: 'w', ml: 'v', l: 'v' };
 const nameWords = s => s.toLowerCase().split(/[^a-zäöüßèéêî]+/).filter(x => x.length > 2);
 const sameWord = (a, b) => { const k = Math.max(3, Math.min(a.length, b.length) - 2); return a.slice(0, k) === b.slice(0, k) || (Math.min(a.length, b.length) >= 4 && (a.endsWith(b) || b.endsWith(a) || a.endsWith(b.slice(0, -1)) || b.endsWith(a.slice(0, -1)))); };
-const stepText = (s, r, f) => s.raw ? esc(s.text) : stepHtml(s.text, r, f);
+const bold = h => h.replace(/\*\*(?=\S)(.+?)\*\*/g, '<strong>$1</strong>');  // **bold** in text that is escaped already, like printing.py
+const stepText = (s, r, f) => bold(s.raw ? esc(s.text) : stepHtml(s.text, r, f));
 function stepHtml(text, r, f) {  // r.zutaten with menge; `old` = amount of the recipe where the list was already converted (blocks)
   const ing = r.zutaten.filter(z => z.name && z.menge).map(z => ({ w: nameWords(z.name), u: qtyUnit(z.einheit === 'Stück' ? '' : z.einheit), k: z.old ? z.menge / z.old : f }));
   for (const w of ['wasser', 'water']) ing.push({ w: [w], u: 'ml', k: r.f || f });  // never on the list, but it goes with the rest
   if (!ing.some(z => Math.abs(z.k - 1) > .01)) return esc(text);
   let out = '', at = 0;
   for (const m of text.matchAll(QTY_RE)) {
-    const [all, q1, range, q2, , word] = m, start = m.index, before = text.slice(Math.max(0, start - 14), start).toLowerCase(), u = qtyUnit(word), known = ing.some(z => z.u && (z.u === u || (UNIT_KIND[z.u] && UNIT_KIND[z.u] === UNIT_KIND[u])));
+    const [all, q1, range, q2, , word] = m, start = m.index, before = text.slice(Math.max(0, start - 14), start).replace(/\*/g, '').toLowerCase(), u = qtyUnit(word), known = ing.some(z => z.u && (z.u === u || (UNIT_KIND[z.u] && UNIT_KIND[z.u] === UNIT_KIND[u])));
     if (/(?:\bje|jeweils|\bpro|\bà|\beach|\bper|\bstufe|\bschritt|\bstep|\bmark)\s*$/.test(before)) continue;
     const rest = text.slice(start + (known ? all.length : all.length - (word || '').length)).split(/[.,;:()\n]|\d|\bund\b|\band\b|\bmit\b|\bwith\b|\bin\b/)[0];
     if (/\b(?:pro|je|per|each)\b/i.test(text.slice(start + all.length, start + all.length + 30).split(/[.;,\n]/)[0])) continue;

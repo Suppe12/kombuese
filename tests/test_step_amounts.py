@@ -30,6 +30,12 @@ CASES = [  # step, factor, with the changed numbers in [ ]
     ("Bei 800 W 3 Minuten erwärmen, 2 Mal umrühren.", 2, "Bei 800 W 3 Minuten erwärmen, 2 Mal umrühren."),
     ("500 g Hackfleisch anbraten.", 1, "500 g Hackfleisch anbraten."),
     ("4 Portionen in 4 Boxen füllen, Zwiebeln darüber.", 2, "4 Portionen in 4 Boxen füllen, Zwiebeln darüber."),
+    # **bold**, as in the PDF
+    ("**Wichtig:** Genau **300 g** Reis **12–15 Minuten** garen.", 2, "<strong>Wichtig:</strong> Genau <strong>[600] g</strong> Reis <strong>12–15 Minuten</strong> garen."),
+    ("Die **300 g Reis** kochen.", 1, "Die <strong>300 g Reis</strong> kochen."),
+    ("Je **60 g** Reis anrichten.", 2, "Je <strong>60 g</strong> Reis anrichten."),
+    ("**<img src=x onerror=alert(1)>** dazu.", 1, "<strong>&lt;img src=x onerror=alert(1)&gt;</strong> dazu."),
+    ("2 ** 3 und ein ** offen, 5 * 4.", 1, "2 ** 3 und ein ** offen, 5 * 4."),
 ]
 
 

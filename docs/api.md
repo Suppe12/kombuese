@@ -77,7 +77,7 @@ backups keep working; English aliases may come with a later major version.
 ```
 
 Instead of lists, `zutaten_text`, `schritte_text` and `notizen_text` take the same text as the editor in the app
-(one ingredient per line `menge einheit name; notiz`, blocks separated by an empty line, `## Title` for a heading).
+(one ingredient per line `menge einheit name; notiz`, blocks separated by an empty line, `## Title` for a heading, `**bold**` in the text of steps, notes and description).
 Units are the keys from `GET /api/einheiten` (German, e.g. `EL` = tbsp); English units such as `tbsp`, `tsp`, `cup`
 are recognised in text. `kategorien` uses the fixed keys `Hauptgericht` (lunch/dinner) and `Frühstück` (breakfast).
 Nutrition is per serving.

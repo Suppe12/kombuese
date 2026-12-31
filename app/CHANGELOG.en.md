@@ -5,6 +5,7 @@ Newest first. The app shows the version at the bottom, tap it to open this list.
 ## Unreleased
 - Updated foundation: Python 3.15, Anthropic package 2.25 and yt-dlp 2026.12.12, plus the latest security fixes from Alpine
 - Videos: after an update of Kombüse the newer yt-dlp version is used again. Until now a copy the app had updated earlier stayed active, even when it was older
+- Recipes: bold text is now shown bold in the app too, while cooking, in notes and in meal prep. Until now the asterisks were visible
 
 ## 2.2.1 – 2026-12-30
 - Security: a crafted link to the sign-in page could lead to another website after signing in. Now it always leads into your own Kombüse
