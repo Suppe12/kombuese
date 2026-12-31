@@ -49,8 +49,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # No cache: a cached "apk upgrade" layer would ship old packages and miss Alpine's security fixes
+          pull: true
+          no-cache: true
 
   dockerhub:
     needs: image
