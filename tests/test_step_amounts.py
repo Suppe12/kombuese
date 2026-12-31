@@ -45,9 +45,12 @@ class StepAmountsTest(unittest.TestCase):
         data = json.dumps([{"text": t, "f": f, "zutaten": ING} for t, f, _ in CASES])
         r = subprocess.run(["node", os.path.join(HERE, "step_amounts.js")], input=data, capture_output=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
-        for (text, _, want), got in zip(CASES, json.loads(r.stdout), strict=True):
+        for (text, _, want), got in zip(CASES, json.loads(r.stdout)["steps"], strict=True):
             with self.subTest(text):
                 self.assertEqual(got, want)
+        # A recipe opens for two or as planned, one made only whole (bread) with whole batches
+        self.assertEqual(json.loads(r.stdout)["start"], [20, 20, 40, 12, 2, 3, 1])
+        self.assertEqual(json.loads(r.stdout)["max"], [[20, 1], [110, 1], [200, 20]])  # most servings, step of − and +
 
 
 if __name__ == "__main__":

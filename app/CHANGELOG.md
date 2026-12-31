@@ -6,6 +6,7 @@ Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 - Unterbau erneuert: Python 3.15, Anthropic-Paket 2.25 und yt-dlp 2026.12.12, dazu die neuesten Sicherheitskorrekturen von Alpine
 - Videos: Nach einem Update der Kombüse gilt wieder die neuere yt-dlp-Version. Bisher blieb eine früher selbst aktualisierte Kopie aktiv, auch wenn sie älter war
 - Rezepte: Fett markierter Text wird jetzt auch in der App fett angezeigt, beim Kochen, in Notizen und im Mealprep. Bisher standen dort die Sternchen
+- Rezepte: Ein Tipp auf „Original“ neben den Portionen stellt die Menge des Originalrezepts ein. Was nur als ganzes Rezept zubereitet wird, etwa Brot oder Kuchen, öffnet gleich so, und + und − zählen ganze Brote (1×, 2×, 3×). Rezepte mit mehr als 20 Portionen lassen sich jetzt auch ganz zubereiten
 
 ## 2.2.1 – 2026-12-30
 - Sicherheit: Ein präparierter Link auf die Anmeldeseite konnte nach dem Anmelden auf eine fremde Seite führen. Jetzt geht es immer in die eigene Kombüse

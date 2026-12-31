@@ -1872,7 +1872,7 @@ class H(BaseHTTPRequestHandler):
                 try:
                     if m.group(2) == "sterne":
                         return self.send(200, recipes.rate(m.group(1), b.get("sterne") or 0))
-                    portions = max(0.5, min(20.0, float(b.get("portionen") or 2)))
+                    portions = max(0.5, min(1000.0, float(b.get("portionen") or 2)))
                     if m.group(2) == "einkauf":
                         with db() as con:
                             always = meta_get(con, "immer_da", shopping.ALWAYS_DEFAULT)

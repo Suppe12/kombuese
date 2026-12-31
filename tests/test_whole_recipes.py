@@ -44,6 +44,17 @@ class WholeRecipeTest(ServerTestCase):
         self.assertEqual(self.items()["Haferflocken"]["menge"], "50 g")
         self.clear_list()
 
+    def test_more_than_20_servings_reach_the_list_and_the_plan(self):
+        """A tray of 55 cookies: the original amount used to be cut to 20 servings."""
+        slug = self.ok(self.admin.post("/api/rezepte", {"name": "Plätzchen", "portionen": 55, "zutaten_text": "500 g Dinkelmehl"}))["slug"]
+        self.clear_list()
+        self.ok(self.admin.post(f"/api/rezepte/{slug}/einkauf", {"portionen": 55}))
+        self.assertEqual(self.items()["Dinkelmehl"]["menge"], "500 g")
+        self.clear_list()
+        self.ok(self.admin.post(f"/api/rezepte/{slug}/plan", {"datum": "2031-04-07", "typ": "dinner", "portionen": 55}))
+        entry = next(e for e in self.ok(self.admin.get("/api/woche?start=2031-04-07"))["eintraege"] if (e.get("rezept") or {}).get("slug") == slug)
+        self.assertEqual(entry["scale"], 1)
+
     def test_plan_entry_rounds_up(self):
         pid = self.ok(self.admin.post("/api/plan", {"datum": "2031-03-03", "typ": "breakfast", "slug": self.bread, "scale": 0.25}))["id"]
         entry = next(e for e in self.ok(self.admin.get("/api/woche?start=2031-03-03"))["eintraege"] if e["id"] == pid)

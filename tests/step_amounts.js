@@ -7,4 +7,6 @@ const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 const run = new Function('cases', `const LANG = 'de', esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), fbNum = x => String(Math.round(x * 100) / 100).replace('.', ',');
 ${code}
 return cases.map(c => stepText({ text: c.text, raw: c.raw }, { zutaten: c.zutaten }, c.f).replace(/<\\/?span[^>]*>/g, m => m[1] === '/' ? ']' : '['));`);
-console.log(JSON.stringify(run(cases)));
+const start = new Function(cut('const startServings = ', 'function recServings') + 'return [startServings, maxServings, stepServings];')();
+console.log(JSON.stringify({ steps: run(cases), start: [[20, true], [20, true, 2], [20, true, 21], [6, true, 12], [8, false], [8, false, 3], [undefined, true]].map(([portionen, ganz, n]) => start[0]({ portionen, ganz }, n)),
+  max: [[4], [55], [20, true]].map(([portionen, ganz]) => [start[1]({ portionen, ganz }), start[2]({ portionen, ganz })]) }));

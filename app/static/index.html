@@ -320,6 +320,7 @@ body:has(.tour.on) .plusmenu { animation: none; }  /* the tour measures it right
   box-shadow: 0 2px 8px rgba(0,0,0,.06); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .recipe .acts button i { font-style: normal; font-size: 20px; }
 .recipe .portbar { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.recipe .portbar .orig { border: 0; background: var(--chip); color: var(--ink); border-radius: 999px; padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer; }
 ul.ing { list-style: none; padding: 0; margin: 4px 0 0; }
 ul.ing li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 ul.ing li .q { min-width: 76px; color: var(--accent); font-weight: 600; text-align: right; flex: none; }
@@ -2100,12 +2101,16 @@ async function openRecipe(slug, servings) {
   el.innerHTML = `<div class="foot" style="padding-top:80px">${t('recipe.loading')}</div>`; el.classList.add('on'); el.scrollTop = 0;
   const r = await fetch('api/rezepte/' + encodeURIComponent(slug)).then(json).catch(offline);
   if (r.error) { el.innerHTML = `<div class="foot" style="padding-top:80px">${esc(r.error)}<br><br><button class="btn ghost" onclick="closeRecipe()">${t('common.back')}</button></div>`; return; }
-  REC = r; SERVINGS = servings || 2; renderRecipe();
+  REC = r; SERVINGS = startServings(r, servings); renderRecipe();
   try { history.pushState({ recipe: slug }, ''); } catch (e) {}
 }
 function closeRecipe() { $('#recipe').classList.remove('on'); REC = null; if (BLOCKS && RECIPES && $('#v-blocks').classList.contains('on')) renderBlocks(); }
 window.addEventListener('popstate', () => { if ($('#recipe').classList.contains('on')) closeRecipe(); });
-function recServings(d) { SERVINGS = Math.max(1, Math.min(20, SERVINGS + d)); renderRecipe(true); }
+// Recipes made only whole (bread, cake) open with and count whole batches, like whole() in store.py; the others single servings
+const startServings = (r, n) => r.ganz ? Math.max(1, Math.ceil(Math.round((n || 0) / (r.portionen || 1) * 1000) / 1000)) * (r.portionen || 1) : n || 2;
+const stepServings = r => r.ganz ? r.portionen || 1 : 1, maxServings = r => Math.min(1000, r.ganz ? 10 * (r.portionen || 1) : Math.max(20, 2 * (r.portionen || 1)));  // 1000: limit of the server
+function recServings(d) { const s = stepServings(REC); SERVINGS = Math.max(s, Math.min(maxServings(REC), SERVINGS + d * s)); renderRecipe(true); }
+function recOriginal() { SERVINGS = REC.portionen || 1; renderRecipe(true); }
 const amount = (q, u) => [fmtQ(q), unit(u)].filter(Boolean).join(' ');
 function renderRecipe(keepScroll) {
   const r = REC, f = SERVINGS / (r.portionen || 1), el = $('#recipe'), top = el.scrollTop, n = r.naehrwerte;
@@ -2130,8 +2135,8 @@ function renderRecipe(keepScroll) {
         <button onclick="shareSheet()"><i>🔗</i>${t('recipe.share')}</button>
         <button onclick="bookSheet()"><i>📚</i>${t('recipe.cookbook')}</button></div>
       <div class="rcols"><div class="rc-ing"><div class="sec">${t('recipe.ingredients')}</div>
-      <div class="portbar"><div class="step"><button onclick="recServings(-1)">−</button><span>${SERVINGS}<small>${t('recipe.servings')}</small></span><button onclick="recServings(1)">+</button></div>
-        <span class="muted">${t('recipe.original', { n: r.portionen })} ${r.ertrag && !/^\d+$/.test(r.ertrag) ? '(' + esc(r.ertrag) + ')' : ''}</span></div>
+      <div class="portbar"><div class="step"><button onclick="recServings(-1)">−</button><span>${r.ganz ? `${fbNum(f)}×<small>${fbNum(SERVINGS)} ${t('recipe.servings')}</small>` : `${fbNum(SERVINGS)}<small>${t('recipe.servings')}</small>`}</span><button onclick="recServings(1)">+</button></div>
+        <span class="muted">${SERVINGS === (r.portionen || 1) ? t('recipe.original', { n: fbNum(r.portionen || 1) }) : `<button class="orig" onclick="recOriginal()">↺ ${t('recipe.original', { n: fbNum(r.portionen || 1) })}</button>`} ${r.ertrag && !/^\d+$/.test(r.ertrag) ? '(' + esc(r.ertrag) + ')' : ''}</span></div>
       <ul class="ing">${z}</ul></div>
       <div class="rc-steps"><div class="sec">${t('recipe.method')}</div>
       <button class="btn" style="width:100%;margin:4px 0 6px" onclick="cookStart()">${t('recipe.startCook')}</button>
