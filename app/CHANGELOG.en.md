@@ -2,8 +2,13 @@
 
 Newest first. The app shows the version at the bottom, tap it to open this list.
 
-## Unreleased
-- Updated foundation: Python 3.15, Anthropic package 2.25 and yt-dlp 2026.12.12, plus the latest security fixes from Alpine
+## 2.3.0 – 2027-01-01
+- Security: all packages renewed, with every security fix released for them so far, not only the serious ones: Python 3.15, SQLite 3.55, Anthropic package 2.25, yt-dlp 2026.12.12 and the latest fixes from Alpine
+- Security: Kombüse now brings a small ffmpeg of its own that can only do what the video import needs, and no pip any more. That removes a large part of the packages, and the image is smaller
+- Security: a backup whose database contains more than plain tables is refused
+- yt-dlp now updates itself without pip and checks the download
+- English: amounts in the pantry and on the shopping list use the plural (“2 cans” instead of “2 can”)
+- Videos: an address with “404” in it was sometimes reported as a deleted video
 - Videos: after an update of Kombüse the newer yt-dlp version is used again. Until now a copy the app had updated earlier stayed active, even when it was older
 - Recipes: bold text is now shown bold in the app too, while cooking, in notes and in meal prep. Until now the asterisks were visible
 - Recipes: a tap on “Original” next to the servings sets the amounts of the original recipe. What is only made whole, such as bread or cake, opens that way, and + and − count whole loaves (1×, 2×, 3×). Recipes with more than 20 servings can now be set to their original too

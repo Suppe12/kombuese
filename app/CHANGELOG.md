@@ -2,8 +2,13 @@
 
 Neueste oben. Die App zeigt die Version unten an, Antippen öffnet diese Liste.
 
-## Noch nicht veröffentlicht
-- Unterbau erneuert: Python 3.15, Anthropic-Paket 2.25 und yt-dlp 2026.12.12, dazu die neuesten Sicherheitskorrekturen von Alpine
+## 2.3.0 – 2027-01-01
+- Sicherheit: Alle Pakete erneuert, mit allen bisher veröffentlichten Sicherheitskorrekturen, nicht nur den schweren: Python 3.15, SQLite 3.55, Anthropic-Paket 2.25, yt-dlp 2026.12.12 und die neuesten Korrekturen von Alpine
+- Sicherheit: Die Kombüse bringt jetzt ein eigenes, kleines ffmpeg mit, das nur kann, was der Videoimport braucht, und kein pip mehr. Damit fällt ein großer Teil der Pakete weg, und das Image ist kleiner
+- Sicherheit: Ein Backup, dessen Datenbank mehr enthält als einfache Tabellen, wird abgelehnt
+- yt-dlp aktualisiert sich jetzt ohne pip und prüft den Download
+- Englisch: Mengen im Vorrat und auf der Einkaufsliste stehen in der Mehrzahl („2 cans“ statt „2 can“)
+- Videos: Eine Adresse, in der „404“ vorkommt, wurde manchmal als gelöschtes Video gemeldet
 - Videos: Nach einem Update der Kombüse gilt wieder die neuere yt-dlp-Version. Bisher blieb eine früher selbst aktualisierte Kopie aktiv, auch wenn sie älter war
 - Rezepte: Fett markierter Text wird jetzt auch in der App fett angezeigt, beim Kochen, in Notizen und im Mealprep. Bisher standen dort die Sternchen
 - Rezepte: Ein Tipp auf „Original“ neben den Portionen stellt die Menge des Originalrezepts ein. Was nur als ganzes Rezept zubereitet wird, etwa Brot oder Kuchen, öffnet gleich so, und + und − zählen ganze Brote (1×, 2×, 3×). Rezepte mit mehr als 20 Portionen lassen sich jetzt auch ganz zubereiten
