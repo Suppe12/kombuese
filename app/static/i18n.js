@@ -1476,6 +1476,11 @@ TEXTS.de = {
   'srv.vidStart': "{what} lässt sich nicht starten: {e}",
   'srv.vidOwnYtdlp': "KOMBUESE_YTDLP ist gesetzt: dieses Programm bitte selbst aktualisieren",
   'srv.vidUpdating': "Aktualisierung läuft schon",
+  'srv.vidUpdFailed': "yt-dlp-Aktualisierung fehlgeschlagen: {why}",
+  'srv.vidUpdPython': "{name} {version} braucht Python {python}",
+  'srv.vidUpdNone': "{name} {version}: kein Paket bei PyPI",
+  'srv.vidUpdDamaged': "{name} {version}: Download ist beschädigt",
+  'srv.vidUpdContent': "{name}: unerwarteter Inhalt",
   'srv.vidUpdated': "vor weniger als 12 Stunden aktualisiert",
   'srv.vidNoAnswer': "yt-dlp hat keine lesbare Antwort gegeben",
   'srv.vidPlaylist': "der Link ist eine Playlist ohne Videos",
@@ -1487,6 +1492,7 @@ TEXTS.de = {
   'srv.netRedirects': "zu viele Weiterleitungen",
   'srv.netHost': "Server nicht gefunden: {host}",
   'srv.netLocal': "Adresse im lokalen Netz ist nicht erlaubt: {host}",
+  'srv.netBadHost': "ungültiger Hostname",
   'srv.pushEndpoint': "Push-Adresse ist keine http(s)-Adresse",
   'srv.pushKey': "Schlüssel des Geräts ungültig",
   'srv.credKey': "Zugangsdaten nicht lesbar (falscher Schlüssel?)",
@@ -3118,6 +3124,11 @@ TEXTS.en = {
   'srv.vidStart': "{what} cannot be started: {e}",
   'srv.vidOwnYtdlp': "KOMBUESE_YTDLP is set: update that command yourself",
   'srv.vidUpdating': "update already running",
+  'srv.vidUpdFailed': "yt-dlp update failed: {why}",
+  'srv.vidUpdPython': "{name} {version} needs Python {python}",
+  'srv.vidUpdNone': "{name} {version}: no package on PyPI",
+  'srv.vidUpdDamaged': "{name} {version}: download is damaged",
+  'srv.vidUpdContent': "{name}: unexpected content",
   'srv.vidUpdated': "updated less than 12 h ago",
   'srv.vidNoAnswer': "yt-dlp gave no readable answer",
   'srv.vidPlaylist': "the link is a playlist without videos",
@@ -3129,6 +3140,7 @@ TEXTS.en = {
   'srv.netRedirects': "too many redirects",
   'srv.netHost': "host not found: {host}",
   'srv.netLocal': "address in a local network is not allowed: {host}",
+  'srv.netBadHost': "invalid host name",
   'srv.pushEndpoint': "endpoint is not an http(s) address",
   'srv.pushKey': "not an uncompressed P-256 point",
   'srv.credKey': "credentials could not be decrypted (wrong key?)",
@@ -3312,6 +3324,12 @@ TEXTS.en = {
     "Stange": "stalk", "Würfel": "cube", "Schuss": "dash", "Spritzer": "splash", "Messerspitze": "pinch", "Stk.": "pc", "Box": "box",
     "Beutel": "bag", "Flaschen": "bottles", "Boxen": "boxes", "da": "in stock",
   },
+  // plurals for units that have no plural key of their own above
+  _many: {
+    "Stück": "pcs", "Stk.": "pcs", "Bund": "bunches", "Becher": "tubs", "Tube": "tubes", "Blatt": "leaves", "Handvoll": "handfuls", "Tasse": "cups",
+    "Kopf": "heads", "Stange": "stalks", "Würfel": "cubes", "Schuss": "dashes", "Spritzer": "splashes", "Messerspitze": "pinches", "Beutel": "bags",
+    "Portion": "servings",
+  },
   _cats: {
     "Obst & Gemüse": "Fruit & vegetables", "Gewürze": "Spices", "Würzmittel & Saucen": "Condiments & sauces", "Getreide": "Grains & pasta",
     "Konserven": "Canned goods", "Backzutaten": "Baking", "Milchprodukte": "Dairy", "Fleisch": "Meat", "Backwaren": "Bread & bakery",
@@ -3347,7 +3365,10 @@ function i18nStatic(root = document) {
 // Display names of German API keys
 const UNIT_MANY = { "Packung": "Packungen", "Dose": "Dosen", "Glas": "Gläser", "Flasche": "Flaschen", "Box": "Boxen", "Scheibe": "Scheiben", "Zehe": "Zehen",
   "Knolle": "Knollen", "Zweig": "Zweige", "Prise": "Prisen" };
-const unit = (u, n) => { if (n > 1 && UNIT_MANY[u]) u = UNIT_MANY[u]; return TEXTS[LANG]._units[u] ?? u; };
+const unit = (u, n) => {
+  if (n > 1) { const many = TEXTS[LANG]._many?.[u]; if (many) return many; u = UNIT_MANY[u] || u; }
+  return TEXTS[LANG]._units[u] ?? u;
+};
 const cat = k => TEXTS[LANG]._cats[k] ?? k;
 const rcat = k => TEXTS[LANG]._rcats[k] ?? k;
 const mealType = k => ('mealType.' + k) in TEXTS.en ? t('mealType.' + k) : k;
@@ -3355,10 +3376,13 @@ const mealType = k => ('mealType.' + k) in TEXTS.en ? t('mealType.' + k) : k;
 const AMOUNT = '[\\d¼½¾⅓⅔⅛]+(?:[.,]\\d+)?(?:\\s*[–-]\\s*\\d+(?:[.,]\\d+)?)?';
 const UNITS_RE = Object.keys(TEXTS[LANG]._units).length ? new RegExp(`(${AMOUNT})\\s+(${Object.keys(TEXTS[LANG]._units).filter(k => k !== 'da')
   .map(k => k.replace('.', '\\.')).join('|')})(?=$|[\\s,;)·])`, 'g') : null;
+// "1½" → 1.5, "1–2" → 2 (the last number decides: "1–2 cans", but "½ can")
+const FRACTIONS = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
+const countOf = a => [...a.split(/[–-]/).pop().trim().replace(',', '.').matchAll(/[\d.]+|[^\d.\s]/g)].reduce((n, [x]) => n + (FRACTIONS[x] ?? (Number(x) || 0)), 0);
 function units(s) {
   if (!s || !UNITS_RE) return s;
   const one = TEXTS[LANG]._units[String(s).trim()];
-  return one !== undefined ? one : String(s).replace(UNITS_RE, (m, n, u) => `${n} ${unit(u)}`);
+  return one !== undefined ? one : String(s).replace(UNITS_RE, (m, n, u) => `${n} ${unit(u, countOf(n))}`);
 }
 // Server messages, most of them written in German, some in English: known ones appear in the language of the device, whatever
 // they come in (exact texts first, then the ones with placeholders in the order of the dictionary). Same rules as app/i18n.py

@@ -2111,7 +2111,7 @@ const startServings = (r, n) => r.ganz ? Math.max(1, Math.ceil(Math.round((n || 
 const stepServings = r => r.ganz ? r.portionen || 1 : 1, maxServings = r => Math.min(1000, r.ganz ? 10 * (r.portionen || 1) : Math.max(20, 2 * (r.portionen || 1)));  // 1000: limit of the server
 function recServings(d) { const s = stepServings(REC); SERVINGS = Math.max(s, Math.min(maxServings(REC), SERVINGS + d * s)); renderRecipe(true); }
 function recOriginal() { SERVINGS = REC.portionen || 1; renderRecipe(true); }
-const amount = (q, u) => [fmtQ(q), unit(u)].filter(Boolean).join(' ');
+const amount = (q, u) => [fmtQ(q), unit(u, q)].filter(Boolean).join(' ');
 function renderRecipe(keepScroll) {
   const r = REC, f = SERVINGS / (r.portionen || 1), el = $('#recipe'), top = el.scrollTop, n = r.naehrwerte;
   const sw = n.kcal ? swapsFor(r.slug) : [], swOf = idx => sw.find(x => x.idx === idx);
@@ -2793,7 +2793,7 @@ function renderWp() {
       <details><summary>${t('wp.allMeals', { n: v.eintraege.length })}</summary>${days.map(d => `<div class="wpday"><b>${weekday(d)} ${dd(d)}</b>${
         v.eintraege.filter(e => e.datum === d).map(e => `<div>${mealIcon(e.typ)} ${esc(e.slug ? recipeName(e.slug) : e.titel)}${e.vorrat ? ` <span class="tag ice">❄ ${fzAmt(e.vorrat.n, e.vorrat.einheit)}</span>${e.vorrat.fehlt ? ` <span class="tag warn">${t('fz.short', { n: fbNum(e.vorrat.fehlt) })}</span>` : ''}` : ''}${e.slug && e.einkaufen ? ` <span class="tag cook">${t('wp.cookTag')}</span>` : ''}</div>`).join('')}</div>`).join('')}</details>
       ${v.prep ? `<details><summary>${t('wp.prepSchedule')}</summary><p class="note">${esc(v.prep)}</p></details>` : ''}
-      ${(v.vorrat_neu || []).length ? `<p class="muted">${t('wp.freezerAfter', { list: v.vorrat_neu.map(x => `${x.anzahl} ${esc(unit(x.einheit))} ${esc(x.name)}`).join(', ') })}</p>` : ''}
+      ${(v.vorrat_neu || []).length ? `<p class="muted">${t('wp.freezerAfter', { list: v.vorrat_neu.map(x => `${x.anzahl} ${esc(unit(x.einheit, x.anzahl))} ${esc(x.name)}`).join(', ') })}</p>` : ''}
       <div class="row2"><button class="btn" id="bWpOk" ${busy ? 'disabled' : ''} onclick="wpAccept()">${t('wp.accept')}</button>
         <button class="btn ghost" onclick="wpSheet(true)">${t('wp.again')}</button><button class="btn ghost" onclick="wpDiscard()">${t('wp.discard')}</button></div></div>`;
     return;
@@ -3346,7 +3346,7 @@ function fbCalc() {
   if (b) { const s = fbSides()[b.k]; b.g = b.each * b.n / s.ml + D.today * (b.on ? b.each * b.per / s.ml : s.g); }
 }
 const fbRound = (q, u) => /^(kg|l)$/i.test(u) ? Math.round(q * 20) / 20 : /^(g|ml)$/i.test(u) ? (q < 10 ? Math.max(1, Math.round(q)) : q < 50 ? Math.round(q / 5) * 5 : Math.round(q / 10) * 10) : Math.max(.5, Math.round(q * 2) / 2);
-const fbAmount = (q, u) => q ? [/^(kg|l)$/i.test(u) ? fbNum(q) : fmtQ(q), unit(u)].filter(Boolean).join(' ') : '';
+const fbAmount = (q, u) => q ? [/^(kg|l)$/i.test(u) ? fbNum(q) : fmtQ(q), unit(u, q)].filter(Boolean).join(' ') : '';
 function fbList() {  // everything to cook: { name, menge, einheit, notiz, pack: note on packs, buy: amount to buy, old: amount in the recipe }
   const out = fbDishIng(D.r).map(z => {
     const q = z.menge * D.share, p = D.packs && z.menge ? fbPackOf(z) : null, x = p && fbPack(p, q), word = k => t('fb.pack.' + p.word, { n: k }), base = { ...z, old: z.menge, abschnitt: '' };
@@ -3823,7 +3823,7 @@ function renderFreezer() {
       return `<div class="vrow"><div class="n" onclick="fzMeal(${v.id})" style="cursor:pointer"><b>${esc(v.name)}</b>
         <small>${[v.eingefroren ? t('freezer.frozenOn', { date: dd(v.eingefroren) }) : '', v.geplant ? t('fb.planned', { n: fbNum(v.geplant) }) : ''].filter(Boolean).join(' · ')}${txt ? ' · ' : ''}</small>${txt ? `<span class="tag ${cls}">${txt}</span>` : ''}
         ${v.notiz ? `<small style="display:block">${esc(v.notiz)}</small>` : ''}</div>
-        <div class="step"><button onclick="stepFreezer(${v.id},-1)">−</button><span>${fbNum(v.anzahl)}<small>${esc(unit(v.einheit))}</small></span>
+        <div class="step"><button onclick="stepFreezer(${v.id},-1)">−</button><span>${fbNum(v.anzahl)}<small>${esc(unit(v.einheit, v.anzahl))}</small></span>
         <button onclick="stepFreezer(${v.id},1)">+</button></div></div>`;
     }).join('')).join('') + (raw.length ? `<div class="sec">${t('place.raw')}</div>` + raw.map(stockRow).join('') : '') + graveLink();
 }
@@ -3972,7 +3972,7 @@ function renderCupboard() {
       <p>${t(fridge ? 'place.fridgeEmptyInfo' : 'cupboard.emptyInfo')}</p></div>`;
   const onTheWay = !fridge && s.unterwegs.length ? `<div class="sec">${t('cupboard.onTheWay')}</div><p class="hintp">${t('cupboard.onTheWayInfo')}
     <a href="#" onclick="checkPurchases();return false">${t('cupboard.checkNow')}</a></p>` + s.unterwegs.map(u => `<div class="vrow"><div class="n"><b>${esc(u.name)}</b></div>
-      <div class="qty">${esc([u.menge ? fbNum(u.menge) : '', unit(u.einheit)].filter(Boolean).join(' '))}</div></div>`).join('') : '';
+      <div class="qty">${esc([u.menge ? fbNum(u.menge) : '', unit(u.einheit, u.menge)].filter(Boolean).join(' '))}</div></div>`).join('') : '';
   const bookings = s.buchungen.length ? `<div class="sec">${t('cupboard.recent')}</div>` + s.buchungen.map(b => `<div class="vrow"><div class="n"><small style="white-space:normal">${esc(units(srv(b.text)))}</small></div>
       ${b.rueckgaengig ? `<small class="muted">${t('cupboard.undone')}</small>` : `<button class="hbtn" onclick="undoBooking(${b.id})">↶</button>`}</div>`).join('') : '';
   $('#pantry').innerHTML = head + list + onTheWay + bookings + graveLink() +
