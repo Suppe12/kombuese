@@ -80,6 +80,26 @@ and helper scripts.
 | 18 | Medium | **Open redirect after sign-in.** `/login?next=/%09/evil.example` passed the check of `next`; browsers drop the tab, so the address became `//evil.example`. Someone who opened such a link and signed in landed on a foreign page (phishing). The redirect carried no session and no data. | The browser's own reading of the address decides, and only this origin is allowed (`nextPage()` in `login.html`). | `tests/test_login_next.py` |
 | 19 | Low | **Slow ingredient line.** A very long line of digits with a line break (signed-in members only) took quadratic time in a regular expression. | The expression now always matches (`store._LINE`). | `InputTest.test_line_break_in_an_ingredient_is_quick` |
 
+## What image scanners still show
+
+State of 2027-01-01, for the image of 2.3.0 (Grype). These 14 have no corrected version in Python or Alpine yet; each new image takes the
+fixes as soon as they exist. None of them is reachable in Kombüse as far as we can tell:
+
+| Package | Finding | Why it does not apply |
+|---|---|---|
+| busybox | CVE-2026-157324 (httpd) | Alpine's busybox is built without httpd. |
+| busybox | CVE-2026-157325 (wget) | Only used for the health check on 127.0.0.1, without credentials. |
+| OpenSSL | CVE-2026-120664 | Costs computing time, and only with a certificate from a trusted authority that carries a crafted IP address extension. |
+| SQLite | CVE-2026-152923, -154741, -154742 | Full-text search (FTS5), which Kombüse does not use. Imported backups that bring such tables are refused. |
+| Python | CVE-2026-116566 (host names with a null byte) | Kombüse refuses such names itself. |
+| Python | CVE-2026-103995, -147483 (http.client) | Wrong lengths in answers of web servers; matters for connections shared through a proxy, Kombüse opens a new one each time. |
+| Python | CVE-2026-16052, -107784, -115559, -115791, -19552 | http.cookies, tarfile on Windows, imaplib, command line tools and `ssl.get_server_certificate` are not used. |
+
+ffmpeg is built from source without the parts where most of its known holes are (filters, network, devices), so scanners do not list it.
+Two fixes that no FFmpeg release has yet are applied on top (CVE-2026-151033 in hflip, -150646 in the scaler). Three known holes are in
+parts that remain: CVE-2026-137076 and -155675 need one process to read videos of several people (here each video has its own), and
+-150003 could at most end the ffmpeg process that reads the video.
+
 ## Accepted risks
 
 | Risk | Why accepted |
@@ -94,7 +114,7 @@ and helper scripts.
 | One thread per connection, no global connection limit | Fine for a household; put a reverse proxy in front for internet exposure. The socket timeout ends idle connections. |
 | Members of a household trust each other | Every member can change recipes, the plan, the list, cards, and remove other members' "eaten" entries – by design of a shared kitchen. Script injection between members is what the fixes above prevent. |
 | Pushing an endpoint already registered by another account takes it over | Endpoints are long secret URLs known only to the browser that subscribed; the message contents are only handed out with the device's own secret. |
-| Backup import trusts the archive's SQLite database | Only instance admins (or the first visitor of an empty installation) can import; names, sizes, file types and the database integrity are checked. |
+| Backup import trusts the archive's SQLite database | Only instance admins (or the first visitor of an empty installation) can import; names, sizes, file types and the database integrity are checked. Databases with views, triggers or virtual tables are refused. |
 | Addresses set by the operator bypass the SSRF filter (ntfy server, Whisper, AI base URL, SearXNG in household 1; AI addresses the operator sets for another household; OIDC issuer and other addresses from the environment) | Set on purpose and often in the local network. Admins of other households can only use public addresses (finding 13). |
 | Credentials encryption is a construction of its own (HMAC-SHA256 as PRF in counter mode, encrypt-then-MAC, random 128-bit nonce) | Standard library only, no AES available; the construction is sound. The key is `KOMBUESE_SECRET_KEY` or `secret.key` in the data directory. |
 

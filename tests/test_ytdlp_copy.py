@@ -1,9 +1,13 @@
 """Which yt-dlp is used: the updated copy in <data>/tools/yt-dlp or the one in the image. After an image update the copy can be
-older than the image's, or hold modules compiled for the previous Python version."""
+older than the image's, or hold modules compiled for the previous Python version. And the update itself, with a made-up PyPI."""
+import hashlib
+import io
+import json
 import os
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +17,7 @@ import video  # noqa: E402
 HERE = f"{sys.version_info.major}{sys.version_info.minor}"
 
 
-class CopyTest(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -39,6 +43,8 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(cmd[1:], ["-m", "yt_dlp"])
         return "copy" if env else "image"
 
+
+class CopyTest(Base):
     def test_newer_copy(self):
         self.put(self.image, "2026.12.12")
         self.copy("2026.12.30", f"_brotli.cpython-{HERE}-x86_64-linux-musl.so", "_raw_aes.abi3.so")
@@ -70,6 +76,77 @@ class CopyTest(unittest.TestCase):
     def test_only_a_copy(self):
         self.copy("2026.12.30", "_brotli.cpython-39-x86_64-linux-musl.so")
         self.assertEqual(self.used(), "copy", "without a yt-dlp in the image the copy is better than none")
+
+
+def wheel(files):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+    return buf.getvalue()
+
+
+class UpdateTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.put(self.image, "2026.12.12")
+        self.files = {"yt_dlp/__init__.py": "", "yt_dlp/version.py": "__version__ = '2027.01.05'\n", "yt_dlp/__main__.py": "print('2027.01.05')\n",
+                      "yt_dlp-2027.1.5.dist-info/METADATA": "x"}
+        self.ejs = {"yt_dlp_ejs/__init__.py": "version = '0.9.1'\n"}
+        self.python, self.damaged, self.asked = ">=3.10", False, []
+        p = mock.patch.object(video.netsafe, "open_url", self.open_url)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def open_url(self, url, headers=None, timeout=20, max_bytes=0):
+        self.asked.append(url)
+        package = "yt-dlp-ejs" if "ejs" in url else "yt-dlp"
+        data = wheel(self.ejs if package == "yt-dlp-ejs" else self.files)
+        if url.startswith("https://pypi.org/pypi/"):
+            urls = [{"filename": "x.tar.gz", "url": "https://files.example/x.tar.gz", "digests": {"sha256": ""}},
+                    {"filename": "x-py3-none-any.whl", "url": f"https://files.example/{package}.whl", "digests": {"sha256": hashlib.sha256(data).hexdigest()}}]
+            return json.dumps({"info": {"version": "2027.1.5", "requires_python": self.python, "requires_dist": [
+                "certifi; extra == 'default'", "yt-dlp-ejs==0.9.1; extra == 'default'"]}, "urls": urls}).encode(), "", "", url
+        return data + b"x" if self.damaged else data, "", "", url
+
+    def failed(self, text):
+        r = video.update_ytdlp(force=True)
+        self.assertFalse(r["ok"])
+        self.assertIn(text, r["note"])
+        self.assertFalse(os.path.exists(self.tools + ".new"))
+        self.assertEqual(self.used(), "image")
+
+    def test_update(self):
+        self.copy("2026.12.20", "left_over.py")
+        r = video.update_ytdlp(force=True)
+        self.assertEqual((r["ok"], r["version"]), (True, "2027.01.05"), r)
+        self.assertEqual(sorted(os.listdir(self.tools)), ["yt_dlp", "yt_dlp_ejs"])
+        self.assertIn("https://pypi.org/pypi/yt-dlp-ejs/0.9.1/json", self.asked)
+        self.assertEqual(self.used(), "copy")
+
+    def test_damaged_download(self):
+        self.damaged = True
+        self.failed("damaged")
+
+    def test_needs_newer_python(self):
+        self.python = ">=3.99"
+        self.failed("needs Python 3.99")
+
+    def test_nothing_outside_the_package_is_unpacked(self):
+        self.files["yt_dlp/../../../evil.py"] = self.files["evil.py"] = "x"
+        self.assertTrue(video.update_ytdlp(force=True)["ok"])
+        self.assertEqual(sorted(os.listdir(self.tools)), ["yt_dlp", "yt_dlp_ejs"])
+        self.assertFalse(any("evil.py" in f for _, _, f in os.walk(os.path.dirname(self.tools))))
+
+    def test_not_a_package(self):
+        self.files = {"other/x.py": "x"}
+        self.failed("unexpected content")
+
+    def test_offline_keeps_the_old_copy(self):
+        self.copy("2026.12.20")
+        with mock.patch.object(video.netsafe, "open_url", side_effect=OSError("no internet")):
+            self.assertIn("no internet", video.update_ytdlp(force=True)["note"])
+        self.assertEqual(self.used(), "copy")
 
 
 if __name__ == "__main__":

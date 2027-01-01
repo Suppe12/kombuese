@@ -251,6 +251,9 @@ def _staged_households(staging):
     return sorted(int(h) for h in os.listdir(d) if _household_part(["households", h]))
 
 
+PLAIN_SQL = re.compile(r"CREATE (TABLE|INDEX|UNIQUE INDEX) ")
+
+
 def _check_db(p):
     with open(p, "rb") as f:
         if f.read(16) != b"SQLite format 3\x00":
@@ -258,6 +261,13 @@ def _check_db(p):
     try:
         c = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
         try:
+            # Kombüse only has plain tables and indexes. Views, triggers and virtual tables (full-text search) could run SQL of
+            # whoever made the file, also into holes of SQLite itself (CVE-2026-152923, -154741, -154742). The file's author writes
+            # type and sql alike, so only the exact beginnings SQLite itself stores are let through.
+            c.execute("PRAGMA trusted_schema=OFF")
+            if any(not PLAIN_SQL.match(sql) if isinstance(sql, str) else sql is not None or kind != "index"
+                   for kind, sql in c.execute("SELECT type, sql FROM sqlite_master")):
+                raise Error("Datenbank im Backup ist keine Datenbank der Kombüse")
             if c.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise Error("Datenbank im Backup ist kaputt")
             if not _tables(c) & {"cards", "rezept"}:

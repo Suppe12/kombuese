@@ -1,7 +1,7 @@
 """Recipes from cooking videos (app/video.py, docs/video.md): settings, Whisper test, the tool read_video over MCP and in
 an AI run of the link import, error paths. No internet: yt-dlp and ffmpeg are small stub scripts (KOMBUESE_YTDLP,
-KOMBUESE_FFMPEG), Whisper, the thumbnail and the AI are fake servers on 127.0.0.1. With a real ffmpeg on PATH one more
-class runs ffmpeg itself on a generated test video."""
+KOMBUESE_FFMPEG), Whisper, the thumbnail and the AI are fake servers on 127.0.0.1. With a real ffmpeg on PATH two more
+classes run ffmpeg itself on small test videos (tests/media)."""
 import http.server
 import json
 import os
@@ -22,6 +22,7 @@ except ImportError:
     from harness import ServerTestCase, free_port
     from test_pantry_photo import FakeAI, api, call, say
 
+MEDIA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "media")
 SECRET = "whisper-key-NICHT-ECHT-0123456789"
 JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00" + b"\x00" * 64 + b"\xff\xd9"
 TRANSCRIPT = "Heute machen wir Ofen-Feta-Pasta mit 400 g Nudeln und 200 g Feta."
@@ -373,16 +374,12 @@ class VideoSsrfTest(VideoBase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
 class VideoRealFfmpegTest(VideoBase):
-    """The real ffmpeg on a generated 6 s test video: sound for Whisper and stills."""
+    """The real ffmpeg on a 4 s test video: sound for Whisper and stills."""
     REAL_FFMPEG = True
 
     @classmethod
     def setUpClass(cls):
-        mp4 = os.path.join(tempfile.mkdtemp(prefix="kombuese-vmp4-"), "test.mp4")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=6:size=320x568:rate=10",
-                        "-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-shortest", "-c:v", "mpeg4", "-c:a", "aac", mp4], check=True)
-        cls.addClassCleanup(shutil.rmtree, os.path.dirname(mp4), True)
-        os.environ["VIDEO_STUB_MP4"] = mp4  # passed on to the server, and from there to the yt-dlp stub
+        os.environ["VIDEO_STUB_MP4"] = os.path.join(MEDIA, "h264.mp4")  # passed on to the server, and from there to the yt-dlp stub
         cls.addClassCleanup(os.environ.pop, "VIDEO_STUB_MP4", None)
         super().setUpClass()
 
@@ -391,11 +388,60 @@ class VideoRealFfmpegTest(VideoBase):
         res = self.read_video("/v/real")
         self.assertFalse(res["isError"], res)
         images = [b for b in res["content"] if b["type"] == "image"]
-        self.assertGreaterEqual(len(images), 3)
+        self.assertGreaterEqual(len(images), 2)
         self.assertLessEqual(len(images), 12)
         req = self.whisper.requests[n]
         self.assertIn(b'name="audio_file"', req["body"])
         self.assertGreater(len(req["body"]), 5000)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class FormatsTest(unittest.TestCase):
+    """The image brings a small ffmpeg of its own (Dockerfile): every format the video sites use must still be readable."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(MEDIA), "..", "app"))
+        import video
+        self.video = video
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+
+    def ffmpeg(self, *args):
+        r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *args], capture_output=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+
+    def test_sound_and_stills(self):
+        for name in ("h264.mp4", "hevc-hdr.mp4", "vp9.webm", "av1.mp4", "rotated.mp4"):
+            with self.subTest(name):
+                path = os.path.join(MEDIA, name)
+                sound, file, _ = self.video._audio(path, self.tmp)
+                self.assertEqual(file, "audio.mp3")
+                self.assertGreater(len(sound), 5000)
+                stills = self.video._frames(path, self.tmp, 4)
+                self.assertGreaterEqual(len(stills), 2)
+                width, height = jpeg_size(stills[0][1])
+                self.assertEqual(max(width, height), 640)
+                self.assertEqual(width > height, name == "rotated.mp4")
+
+    def test_no_sound(self):
+        with self.assertRaisesRegex(self.video.VideoError, "no sound"):
+            self.video._audio(os.path.join(MEDIA, "silent.mp4"), self.tmp)
+
+    def test_picture_and_sound_joined(self):  # what yt-dlp does when a site sends both separately
+        for picture, sound, out in (("h264.mp4", "h264.mp4", "a.mp4"), ("vp9.webm", "vp9.webm", "b.mp4"), ("vp9.webm", "vp9.webm", "c.webm"),
+                                    ("h264.mp4", "vp9.webm", "d.mkv"), ("av1.mp4", "av1.mp4", "e.mp4")):
+            with self.subTest(out):
+                path = os.path.join(self.tmp, out)
+                self.ffmpeg("-i", os.path.join(MEDIA, picture), "-i", os.path.join(MEDIA, sound), "-c", "copy", "-map", "0:v:0", "-map", "1:a:0", path)
+                self.assertGreater(len(self.video._audio(path, self.tmp)[0]), 5000)
+
+
+def jpeg_size(data):
+    i = 2
+    while data[i + 1] not in (0xC0, 0xC1, 0xC2):
+        i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
 
 
 if __name__ == "__main__":

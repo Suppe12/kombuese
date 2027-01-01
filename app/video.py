@@ -25,10 +25,12 @@ Settings per household (encrypted like the other connections); the defaults come
   KOMBUESE_VIDEO_MAX_MINUTES  longest video (default 10), KOMBUESE_VIDEO_MAX_MB largest download (default 200)
   KOMBUESE_YTDLP              yt-dlp command (default: the yt_dlp package of the image, or a newer copy in
                               <data>/tools/yt-dlp after an update), KOMBUESE_FFMPEG ffmpeg command (default ffmpeg)
-  KOMBUESE_YTDLP_AUTOUPDATE   true (default) / false: when a download fails, update yt-dlp (pip, at most every 12 h)
+  KOMBUESE_YTDLP_AUTOUPDATE   true (default) / false: when a download fails, update yt-dlp (from PyPI, at most every 12 h)
                               into <data>/tools/yt-dlp and try once more
 """
 import base64
+import hashlib
+import http.client
 import io
 import json
 import math
@@ -48,6 +50,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import wave
+import zipfile
 
 import config
 import household
@@ -315,8 +318,44 @@ def ffmpeg_version():
     return (m.group(1)[:40] if m else "?") if r.returncode == 0 else None
 
 
+PYPI = "https://pypi.org/pypi"
+MAX_PACKAGE = 40 * 1024 * 1024
+
+
+def _package(name, version=None):
+    """Newest (or this) version of a pure Python package on PyPI. → (version, wheel bytes, requirements), checked against PyPI's SHA-256"""
+    body = netsafe.open_url(f"{PYPI}/{name}/{version}/json" if version else f"{PYPI}/{name}/json", {"User-Agent": UA}, 60, 20 * 1024 * 1024)[0]
+    d = json.loads(body)
+    need = re.search(r">=\s*(\d+)\.(\d+)", d["info"].get("requires_python") or "")
+    if need and sys.version_info[:2] < (int(need[1]), int(need[2])):
+        raise VideoError(f"{name} {d['info']['version']} needs Python {need[1]}.{need[2]}")
+    wheel = next((u for u in d["urls"] if u["filename"].endswith("-py3-none-any.whl") and not u.get("yanked")), None)
+    if not wheel:
+        raise VideoError(f"{name} {d['info']['version']}: no package on PyPI")
+    data = netsafe.open_url(wheel["url"], {"User-Agent": UA}, 120, MAX_PACKAGE)[0]
+    if hashlib.sha256(data).hexdigest() != wheel["digests"]["sha256"]:
+        raise VideoError(f"{name} {d['info']['version']}: download is damaged")
+    return d["info"]["version"], data, d["info"].get("requires_dist") or []
+
+
+def _fetch_ytdlp(folder):
+    """Unpack yt-dlp and the yt-dlp-ejs version it asks for into folder. Its other packages come from the image. A wheel is a zip
+    that only needs unpacking, so the image does without pip (and without the old copies of other packages pip carries along)."""
+    _, data, needs = _package("yt-dlp")
+    parts = [("yt_dlp", data)]
+    ejs = next((m[1] for m in (re.match(r"yt-dlp-ejs\s*==\s*([\w.]+)", r) for r in needs) if m), None)
+    if ejs:
+        parts.append(("yt_dlp_ejs", _package("yt-dlp-ejs", ejs)[1]))
+    for package, data in parts:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            members = [m for m in z.infolist() if m.filename.split("/")[0] == package and ".." not in m.filename.split("/")]
+            if not members or sum(m.file_size for m in members) > 5 * MAX_PACKAGE:
+                raise VideoError(f"{package}: unexpected content")
+            z.extractall(folder, members)
+
+
 def update_ytdlp(force=False):
-    """pip install -U yt-dlp into <data>/tools/yt-dlp (no root needed). → {ok, version, note}"""
+    """Newest yt-dlp from PyPI into <data>/tools/yt-dlp (no root needed). → {ok, version, note}"""
     if _env("KOMBUESE_YTDLP"):
         return {"ok": False, "note": "KOMBUESE_YTDLP is set: update that command yourself", "version": ytdlp_version()}
     if _update["running"]:
@@ -327,12 +366,11 @@ def update_ytdlp(force=False):
     try:
         tmp = _tools_dir() + ".new"
         shutil.rmtree(tmp, ignore_errors=True)
-        r = _run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-cache-dir", "--quiet",
-                  "--upgrade", "--target", tmp, "yt-dlp[default]"], 300)
-        if r.returncode != 0:
+        try:
+            _fetch_ytdlp(tmp)
+        except (VideoError, netsafe.Blocked, OSError, ValueError, KeyError, zipfile.BadZipFile, http.client.HTTPException) as e:
             shutil.rmtree(tmp, ignore_errors=True)
-            note = r.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or ["pip failed"]
-            _update["last"] = {"ok": False, "note": note[0][:300]}
+            _update["last"] = {"ok": False, "note": f"yt-dlp update failed: {e}"[:300]}
             return {**_update["last"], "version": ytdlp_version()}
         old = _tools_dir() + ".old"
         shutil.rmtree(old, ignore_errors=True)
@@ -369,7 +407,7 @@ def _ytdlp_error(stderr, url):
     low = t.lower()
     if re.search(r"login|log in|sign in|cookies|rate-limit|empty media response|authentication|checkpoint", low):
         why = "the site wants a login or blocks downloads without one (Instagram does this often)"
-    elif re.search(r"private|this video is unavailable|content isn.t available|not available|removed|deleted|404", low):
+    elif re.search(r"private|this video is unavailable|content isn.t available|not available|removed|deleted|\b404\b", low):
         why = "the video is private, deleted or not available in this region"
     elif "unsupported url" in low:
         why = "this link is not a video yt-dlp knows"

@@ -30,6 +30,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def _addresses(host, port):
     """Resolve host; refuse it if any of its addresses is not a public one. → getaddrinfo entries"""
+    if "\0" in str(host):  # getaddrinfo would stop reading there (CVE-2026-116566, fixed in Python 3.15.4)
+        raise Blocked("invalid host name")
     try:
         infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror:

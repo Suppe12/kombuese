@@ -89,7 +89,7 @@ An empty Whisper address in the app falls back to `KOMBUESE_WHISPER_URL`.
 
 ## Resources
 
-- Kombüse container: ffmpeg, yt-dlp and QuickJS make the image about 250 MB larger. While a video is read, ffmpeg
+- Kombüse container: ffmpeg, yt-dlp and QuickJS make the image larger (see below for the small ffmpeg). While a video is read, ffmpeg
   needs up to about 200 MB of RAM; the example sets `mem_limit: 512m`. At most two videos are processed at a time.
 - Whisper `small` on the CPU: about 1 GB of RAM; a 1-minute video takes roughly 20–60 seconds on a small server.
   `base` is faster and less exact, `medium` better and about three times slower.
@@ -101,13 +101,16 @@ Video sites change often, and then yt-dlp needs an update. The image pins a vers
 (`requirements.txt`, the build argument `YTDLP_VERSION` overrides it). On top of that:
 
 - When a download fails (not for login walls or private videos), the app updates yt-dlp by itself, at most every
-  12 hours: `pip install -U "yt-dlp[default]"` from PyPI into `<data>/tools/yt-dlp`, without root. That copy is used
+  12 hours: it loads the newest yt-dlp from PyPI, compares the checksum and unpacks it into `<data>/tools/yt-dlp`, without root and without pip. That copy is used
   from then on, also after a restart, until an image brings a newer version or another Python.
   Switch it off in the settings or with `KOMBUESE_YTDLP_AUTOUPDATE=false` if the container should not install anything from the internet.
 - **Settings → Video & Whisper → Update yt-dlp** does the same at once and shows the version.
 - Or build the image yourself with a newer pin (`build: .` instead of `image:` in the compose file):
   `docker compose build --build-arg YTDLP_VERSION=2026.12.01`.
 - To go back to the image's version, delete `<data>/tools/yt-dlp`.
+
+The image has an ffmpeg of its own with only what the video import needs (H.264, HEVC, VP8/VP9, AV1 and the usual sound formats; no
+network access, hardly any filters), see the first part of the `Dockerfile`. Another one: `KOMBUESE_FFMPEG`.
 
 YouTube needs a JavaScript runtime for yt-dlp; the image brings the small QuickJS (`qjs`). If YouTube downloads fail
 with "JS challenge" errors, update yt-dlp first.

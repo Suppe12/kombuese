@@ -62,6 +62,11 @@ class RebindingTest(unittest.TestCase):
                 with self.assertRaises(netsafe.Blocked, msg=addr):
                     netsafe.check("http://x.example/")
 
+    def test_null_byte_in_the_host_name(self):  # getaddrinfo would only see "127.0.0.1" or "public.example"
+        with mock.patch("socket.getaddrinfo", lambda *a, **k: self.fail("must not be looked up")):
+            with self.assertRaises(netsafe.Blocked):
+                netsafe._addresses("public.example\0.evil.example", 80)
+
 
 if __name__ == "__main__":
     unittest.main()

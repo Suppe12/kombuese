@@ -2,7 +2,10 @@
 import gzip
 import io
 import json
+import os
+import sqlite3
 import tarfile
+import tempfile
 import unittest
 
 try:
@@ -144,6 +147,21 @@ class BackupTest(ServerTestCase):
         def with_manifest(**change):
             return build({**files, "manifest.json": json.dumps({**man, **change}).encode()})
 
+        forged = "PRAGMA writable_schema=ON; INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql) "
+
+        def with_sql(sql):
+            """the real database plus something Kombüse never creates"""
+            with tempfile.TemporaryDirectory() as d:
+                p = os.path.join(d, "x.db")
+                with open(p, "wb") as f:
+                    f.write(files["food-tinder.db"])
+                c = sqlite3.connect(p)
+                c.executescript(sql)
+                c.commit()
+                c.close()
+                with open(p, "rb") as f:
+                    return build({**files, "food-tinder.db": f.read()})
+
         link = tarfile.TarInfo("img/1.jpg")
         link.type, link.linkname = tarfile.SYMTYPE, "/etc/passwd"
         cases = {
@@ -158,6 +176,13 @@ class BackupTest(ServerTestCase):
             "unknown format version": (with_manifest(format_version=2), "nicht unterstützt"),
             "no manifest": (build({k: v for k, v in files.items() if k != "manifest.json"}), "manifest.json fehlt"),
             "broken database": (build({**files, "food-tinder.db": b"SQLite format 3\x00" + b"kaputt" * 200}), "Datenbank"),
+            "view": (with_sql("CREATE VIEW boese AS SELECT 1"), "keine Datenbank der Kombüse"),
+            "trigger": (with_sql("CREATE TRIGGER boese AFTER INSERT ON cards BEGIN DELETE FROM cards; END"), "keine Datenbank der Kombüse"),
+            "virtual table": (with_sql("create  virtual table boese using fts5(x)"), "keine Datenbank der Kombüse"),
+            "view that says it is a table": (with_sql(forged + "VALUES ('table', 'boese', 'boese', 0, 'CREATE VIEW boese AS SELECT 1')"), "Datenbank im Backup ist k"),
+            "hidden virtual table": (with_sql(forged + "VALUES ('table', 'boese', 'boese', 0, 'CREATE/**/VIRTUAL TABLE boese USING fts5(x)')"), "Datenbank im Backup ist k"),
+            "trigger that says it is an index": (with_sql(forged + "VALUES ('index', 'boese', 'cards', 0, 'create trigger boese after insert on cards begin select 1; end')"),
+                                                 "Datenbank im Backup ist k"),
             "not a database": (build({**files, "food-tinder.db": b"kaputt" * 200}), "Datenbank im Backup ist kaputt"),
             "no database": (build({k: v for k, v in files.items() if k != "food-tinder.db"}), "Datenbank fehlt"),
             "oversized key": (build({**files, "secret.key": b"k" * 64}), "zu groß"),
