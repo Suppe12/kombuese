@@ -13,9 +13,10 @@ ARG FFMPEG_VERSION=9.1-71-g6642cd7
 ARG FFMPEG_FIXES="24f8e5dc69c12bb0eb8bcf471ff00fbb0c9ac49d 9b549fe43de316f360614e47a0a86f0787812a24"
 RUN apk add --no-cache build-base nasm pkgconf git dav1d-dev lame-dev zlib-dev \
  && mkdir /src && cd /src && git init -q \
- && git fetch -q --depth 1 https://github.com/FFmpeg/FFmpeg.git "$FFMPEG_COMMIT" && git checkout -q FETCH_HEAD \
- && for fix in $FFMPEG_FIXES; do git fetch -q --depth 2 https://github.com/FFmpeg/FFmpeg.git "$fix" \
-      && git diff "$fix^" "$fix" -- '*.c' '*.h' > /tmp/fix.patch && test -s /tmp/fix.patch && git apply /tmp/fix.patch || exit 1; done \
+ && git -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 2 https://github.com/FFmpeg/FFmpeg.git "$FFMPEG_COMMIT" $FFMPEG_FIXES \
+ && git checkout -q "$FFMPEG_COMMIT" \
+ && for fix in $FFMPEG_FIXES; do git diff "$fix^" "$fix" -- '*.c' '*.h' > /tmp/fix.patch && test -s /tmp/fix.patch \
+      && git apply /tmp/fix.patch || exit 1; done \
  && rm -rf .git && echo "$FFMPEG_VERSION" | tee VERSION RELEASE
 RUN cd /src && ./configure --prefix=/out --disable-everything --disable-autodetect --disable-network --disable-avdevice \
       --disable-doc --disable-debug --disable-ffplay --enable-zlib --enable-libdav1d --enable-libmp3lame \
